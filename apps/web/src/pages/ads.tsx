@@ -110,6 +110,8 @@ export function AdsPage({ kind }: { kind: Kind }) {
     count("Vendas", "sales_count"),
     ...(kind !== "adset" ? [money("Comissão prevista", "expected_commission")] : []),
     ...(kind === "campaign" ? [{ title: "ROI", className: "text-center", value: (r: any) => (r.roi === null ? "-" : `${formatNumber(r.roi)}x`), sort: (r: any) => Number(r.roi ?? 0) }] : []),
+    count("Vendas nos registros", "record_sales"),
+    money("Comissão nos registros", "record_commission"),
     actions,
   ];
 
@@ -124,6 +126,7 @@ export function AdsPage({ kind }: { kind: Kind }) {
       }
     >
       <div className="green-crm-content-panel">
+        <div className="text-off mb-2">Investimento, leads, vendas, comissão prevista e ROI são digitados. As colunas "nos registros" vêm das vendas dos leads com o mesmo ID externo.</div>
         <form className="row align-items-end" onSubmit={(e) => { e.preventDefault(); setApplied({ ...filters.values }); }}>
           {kind !== "campaign" && <Field label="Campanha" col={3}><select className="form-select" {...filters.bind("campaign_id")}><Options items={options.data?.campaigns ?? []} blank="- Campanha -" /></select></Field>}
           <Field label="Status" col={3}><select className="form-select" {...filters.bind("status")}><Options items={STATUS_OPTIONS} blank="Status" /></select></Field>
@@ -150,12 +153,20 @@ export function RoiPage() {
     { title: "Anúncio (ID)", value: (r) => r.ad_id || "-" },
     { title: "Valor venda", className: "text-end", value: (r) => formatMoney(r.sale_value), sort: (r) => Number(r.sale_value) },
     { title: "Comissão prevista", className: "text-end", value: (r) => formatMoney(r.expected_commission), sort: (r) => Number(r.expected_commission) },
+    { title: "Comissão recebida", className: "text-end", value: (r) => formatMoney(r.received_commission), sort: (r) => Number(r.received_commission) },
     { title: "Data", value: (r) => formatDate(r.sale_date), sort: (r) => r.sale_date ?? "" },
   ];
+  // Soma em centavos para não acumular erro de ponto flutuante.
+  const total = (key: string) => (list.data?.data ?? []).reduce((sum, r) => sum + Math.round(Number(r[key]) * 100), 0) / 100;
   return (
     <Page title="Anúncios — ROI por venda" actions={<>{links([["ad_campaigns", "Campanhas"], ["ads", "Criativos"]])}</>}>
       <div className="green-crm-content-panel">
         <div className="text-off mb-2">Vendas cujo lead veio de campanha/anúncio rastreado, com a comissão prevista somada. Base para o ROI consolidado da próxima etapa.</div>
+        {list.data && (
+          <div className="mb-2" data-testid="roi-totals">
+            <strong>{list.data.data.length} venda(s)</strong> · Valor vendido {formatMoney(total("sale_value"))} · Comissão prevista {formatMoney(total("expected_commission"))} · Recebida {formatMoney(total("received_commission"))}
+          </div>
+        )}
         <DataTable columns={columns} rows={list.data?.data} rowKey={(r) => r.sale_id} error={list.error} onRefresh={() => list.refetch()} />
       </div>
     </Page>

@@ -125,6 +125,7 @@ export function DashboardPage() {
     >
       <div className="green-crm-content-panel">
         <FilterPanel key={params.toString()} current={current} onApply={(values) => setParams(new URLSearchParams(Object.entries(values).filter(([, v]) => v)))} />
+        <div className="text-off small mb-2">O período considera a criação dos leads, a data das vendas e o vencimento de comissões e tarefas.</div>
         <Loading query={board}>
           {({ data, blocks }) => (
             <>
@@ -146,7 +147,7 @@ export function DashboardPage() {
                   { head: "Valor", end: true, cell: (r) => formatMoney(r.total_value) },
                 ]} />
                 <Block title="Comissão por competência" rows={blocks.commission_by_competence!} empty="Nenhuma comissao no filtro." columns={[
-                  { head: "Competencia", cell: (r) => `${String(r.due_month).padStart(2, "0")}/${r.due_year}` },
+                  { head: "Competencia", cell: (r) => (r.due_year ? `${String(r.due_month).padStart(2, "0")}/${r.due_year}` : "Anteriores") },
                   { head: "Prevista", end: true, cell: (r) => formatMoney(r.expected_amount) },
                   { head: "Recebida", end: true, cell: (r) => formatMoney(r.received_amount) },
                 ]} />
@@ -177,10 +178,10 @@ export function DashboardPage() {
                 ]} />
                 <Block wide title="Tarefas atrasadas" rows={blocks.overdue_tasks!} empty="Nenhuma tarefa atrasada." columns={[
                   { head: "Tarefa", cell: (r) => r.title },
-                  { head: "Cliente", cell: (r) => r.client_name },
+                  { head: "Cliente", cell: (r) => r.client_name || "-" },
                   { head: "Vencimento", cell: (r) => formatDate(r.due_date, true) },
                   { head: "Responsavel", cell: (r) => r.responsible_name || "-" },
-                  { head: "Acao", cell: (r) => <OpenLead id={r.lead_id} /> },
+                  { head: "Acao", cell: (r) => (r.lead_id ? <OpenLead id={r.lead_id} /> : <span className="text-off">-</span>) },
                 ]} />
               </div>
             </>

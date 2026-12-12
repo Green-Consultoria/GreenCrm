@@ -1,12 +1,13 @@
 /** Porte do motor de comissões (green_helper + Green_commission_installments_model, R057–R066). */
 import { Decimal } from "decimal.js";
 import {
-  addMonths, competence, formatNumber, parseDateTimeInput, parseMoney, paymentStatus, round, sanitizeSchedule, text, toInt, validCommissionType,
+  addMonths, competence, formatMoney, formatNumber, parseDateTimeInput, parseMoney, paymentStatus, round, sanitizeSchedule, text, toInt, validCommissionType,
   type ScheduleItem,
 } from "@green/domain";
 import { Where, type Db, type Row } from "../db";
 import { BusinessError, notFound } from "../errors";
 import { audit } from "./audit";
+import { EXPECTED_VALUE, money, OPEN, OPEN_VALUE, OVERDUE, RECEIVED_VALUE } from "./commission-sql";
 import { activeVersionForDate, findMatchingRule, ruleInstallments } from "./grades";
 import { addSystemInteraction } from "./leads";
 
@@ -58,35 +59,77 @@ export async function resolveCommission(
   return { ...result, status: "ok" };
 }
 
+// ---- Agenda da venda ----
+
+export const CANCELLED_SALE = ["Cancelada", "Estornada"];
+const ADJUSTMENT_LABEL = "Ajuste manual";
+
+export interface ScheduleResult {
+  created: number;
+  updated: number;
+  unchanged: number;
+  /** Já tinham recebimento ou estorno: ficaram como estavam e ocupam o lugar na nova agenda. */
+  preserved: number;
+  /** Novo cálculo menos o previsto das parcelas recebidas que foram mantidas. */
+  preservedDifference: string;
+  cancelled: number;
+}
+
+export const scheduleCount = (r: ScheduleResult) => r.created + r.updated + r.unchanged;
+
+export function scheduleDetails(r: ScheduleResult): string {
+  const notes: string[] = [];
+  if (r.preserved) notes.push(`${r.preserved} já recebida(s) ou estornada(s) mantida(s) sem duplicar.`);
+  if (!new Decimal(r.preservedDifference).isZero()) notes.push(`O novo cálculo difere em ${formatMoney(r.preservedDifference)} nessas parcelas: se for devido, registre um ajuste.`);
+  if (r.cancelled) notes.push(`${r.cancelled} parcela(s) em aberto fora da nova agenda cancelada(s).`);
+  return notes.map((n) => ` ${n}`).join("");
+}
+
+/** Comissão se identifica pelo número da parcela; bônus e demais, pelo tipo. */
+const slot = (row: Row) => (row.commission_type === "comissao" ? `comissao:${row.installment_no}` : String(row.commission_type));
+const settled = (row: Row) =>
+  ["Recebido", "Divergente", "Estornado"].includes(row.status) || (row.status === "Cancelado" && !new Decimal(row.received_amount).isZero());
+const rank = (row: Row) => (settled(row) ? 0 : row.status === "Parcial" ? 1 : 2);
+
+const NUMERIC = new Set(["commission_rule_id", "installment_no", "due_month", "due_year", "base_amount", "commission_rate", "expected_amount", "legacy_rate", "legacy_amount"]);
+const same = (row: Row, next: Row) =>
+  Object.entries(next).every(([key, value]) => {
+    const old = row[key] ?? null;
+    if (value === null || old === null) return value === old;
+    return NUMERIC.has(key) ? new Decimal(old).equals(value) : String(old) === String(value);
+  });
+
 /**
- * generate_for_sale: cancela por status o que está Previsto/A receber e grava a nova agenda.
+ * Concilia a agenda da venda com a nova, sem duplicar valores (gerar de novo não muda nada):
+ * - recebidas, divergentes e estornadas ficam como estão e ocupam o seu lugar;
+ * - parcial guarda o pagamento e passa a esperar o novo valor;
+ * - em aberto é atualizada no lugar;
+ * - o que sobrou em aberto é cancelado. Ajustes manuais não são tocados.
  * Deve rodar dentro de transação. Devolve null se a venda não existir.
  */
-export async function generateForSale(db: Db, saleId: number, schedule: ScheduleItem[], userId: number): Promise<number | null> {
+export async function generateForSale(db: Db, saleId: number, schedule: ScheduleItem[], userId: number): Promise<ScheduleResult | null> {
   const sale = await db.one("select * from green.sales where id=$1 and not deleted for update", [saleId]);
   if (!sale) return null;
-  await db.exec(
-    "update green.commission_installments set status='Cancelado', updated_by=$2 where sale_id=$1 and status in ('Previsto','A receber')",
-    [saleId, userId],
-  );
+  if (CANCELLED_SALE.includes(sale.status)) {
+    throw new BusinessError("A venda está cancelada ou estornada: não é possível gerar comissões. Se houver valor a registrar, use um ajuste manual.");
+  }
+
   const now = competence(await today(db));
-  let count = 0;
-  for (const [index, item] of schedule.entries()) {
+  const items = schedule.flatMap((item, index): Row[] => {
     const type = validCommissionType(item.commission_type);
-    const rate = item.commission_rate || null;
+    const rate = item.commission_rate ? round(item.commission_rate, 4).toFixed(4) : null;
     const legacyAmount = item.legacy_amount ?? null;
     const expected =
       item.expected_amount !== null && item.expected_amount !== undefined && item.expected_amount !== ""
         ? new Decimal(item.expected_amount)
         : rate === null
           ? new Decimal(0)
-          : new Decimal(sale.sale_value).times(rate);
-    if (expected.lte(0) && type !== "estorno" && legacyAmount === null) continue;
+          : new Decimal(sale.sale_value).times(item.commission_rate!);
+    if (expected.lte(0) && type !== "estorno" && legacyAmount === null) return [];
 
     const month = item.due_month || now.due_month;
     const year = item.due_year || now.due_year;
-    await db.insert("commission_installments", {
-      sale_id: saleId,
+    return [{
       commission_rule_id: item.commission_rule_id || null,
       installment_no: item.installment_no ?? index + 1,
       installment_label: item.installment_label || null,
@@ -97,22 +140,77 @@ export async function generateForSale(db: Db, saleId: number, schedule: Schedule
       base_amount: sale.sale_value,
       commission_rate: rate,
       expected_amount: round(expected).toFixed(2),
-      legacy_rate: item.legacy_rate ?? rate,
+      legacy_rate: item.legacy_rate ? round(item.legacy_rate, 4).toFixed(4) : rate,
       legacy_amount: legacyAmount,
       legacy_month_name: item.legacy_month_name?.trim() || null,
-      status: "Previsto",
       notes: item.notes ?? null,
-      created_by: userId,
-      updated_by: userId,
-    });
-    count++;
+    }];
+  });
+
+  const types = new Set(["comissao", ...items.map((i) => i.commission_type)]);
+  const current = (await db.query("select * from green.commission_installments where sale_id=$1 and not deleted order by id for update", [saleId]))
+    .filter((row) => types.has(row.commission_type) && row.installment_label !== ADJUSTMENT_LABEL && (row.status !== "Cancelado" || settled(row)));
+  const pool = new Map<string, Row[]>();
+  for (const row of current.sort((a, b) => rank(a) - rank(b) || a.id - b.id)) pool.set(slot(row), [...(pool.get(slot(row)) ?? []), row]);
+
+  const result = { created: 0, updated: 0, unchanged: 0, preserved: 0, cancelled: 0 };
+  let difference = new Decimal(0);
+  for (const item of items) {
+    const row = pool.get(slot(item))?.shift();
+    if (!row) {
+      await db.insert("commission_installments", { ...item, sale_id: saleId, status: "Previsto", created_by: userId, updated_by: userId });
+      result.created++;
+      continue;
+    }
+    if (settled(row)) {
+      result.preserved++;
+      if (row.status === "Recebido" || row.status === "Divergente") difference = difference.plus(item.expected_amount).minus(row.expected_amount);
+      continue;
+    }
+    const next: Row = { ...item, installment_label: item.installment_label ?? row.installment_label, notes: item.notes ?? row.notes };
+    if (row.status === "Parcial") next.status = paymentStatus(row.received_amount, item.expected_amount);
+    if (same(row, next)) {
+      result.unchanged++;
+      continue;
+    }
+    await db.update("commission_installments", row.id, { ...next, updated_by: userId });
+    result.updated++;
   }
-  return count;
+
+  for (const row of [...pool.values()].flat()) {
+    if (settled(row)) continue;
+    await db.update("commission_installments", row.id, { status: "Cancelado", updated_by: userId });
+    result.cancelled++;
+  }
+  return { ...result, preservedDifference: difference.toFixed(2) };
+}
+
+/**
+ * Venda cancelada ou estornada: encerra o saldo que ainda ia vencer. O que já entrou continua registrado,
+ * o que venceu fica para conferência e devoluções lançadas (valores negativos) não são apagadas.
+ * Nenhum estorno é criado.
+ */
+export async function cancelFutureInstallments(db: Db, saleId: number, userId: number): Promise<{ cancelled: number; overdueKept: number }> {
+  const rows = await db.query(
+    `select i.id, i.status, i.expected_amount, i.received_amount, ${OVERDUE} is true as overdue from green.commission_installments i
+      where i.sale_id=$1 and not i.deleted and ${OPEN} and i.commission_type <> 'estorno' and i.expected_amount >= 0
+      order by i.id for update`,
+    [saleId],
+  );
+  const future = rows.filter((r) => !r.overdue);
+  const overdueKept = rows.length - future.length;
+  if (future.length) {
+    await db.exec("update green.commission_installments set status='Cancelado', updated_by=$2 where id = any($1::int[])", [future.map((r) => r.id), userId]);
+    await audit(db, "sale", saleId, "commissions_cancelled_with_sale", future, { cancelled: future.map((r) => r.id), overdue_kept: overdueKept }, userId);
+  }
+  return { cancelled: future.length, overdueKept };
 }
 
 export interface GradeGeneration {
   status: "no_sale" | "no_grade" | "no_version" | "no_rule" | "ok";
   count: number;
+  /** Frases sobre o que foi mantido ou cancelado na conciliação. */
+  details: string;
   multiplier: string | null;
   version_id: number | null;
   rule_id: number | null;
@@ -120,13 +218,13 @@ export interface GradeGeneration {
 
 /** green_generate_commission_for_sale: congela a versão usada na venda. */
 export async function generateFromGrade(database: Db, saleId: number, gradeId: number, userId: number): Promise<GradeGeneration> {
-  const empty = { count: 0, multiplier: null, version_id: null, rule_id: null };
+  const empty = { count: 0, details: "", multiplier: null, version_id: null, rule_id: null };
   return database.tx(async (db) => {
     const sale = await db.one(
       `select s.*, o.name as operator_name, p.product_type as plan_product_type from green.sales s
          left join green.operators o on o.id=s.operator_id
          left join green.plans p on p.id=s.plan_id
-        where s.id=$1 and not s.deleted`,
+        where s.id=$1 and not s.deleted for update of s`,
       [saleId],
     );
     if (!sale) return { status: "no_sale", ...empty };
@@ -151,10 +249,11 @@ export async function generateFromGrade(database: Db, saleId: number, gradeId: n
         commission_status: "comissao_nao_configurada",
         updated_by: userId,
       });
-      return { status: resolved.status, count: 0, multiplier: null, version_id: versionId, rule_id: ruleId };
+      return { status: resolved.status, count: 0, details: "", multiplier: null, version_id: versionId, rule_id: ruleId };
     }
 
-    const count = (await generateForSale(db, saleId, resolved.schedule, userId)) ?? 0;
+    const schedule = (await generateForSale(db, saleId, resolved.schedule, userId))!;
+    const count = scheduleCount(schedule);
     await db.update("sales", saleId, {
       commission_grade_id: gradeId,
       commission_grade_version_id: versionId,
@@ -163,13 +262,13 @@ export async function generateFromGrade(database: Db, saleId: number, gradeId: n
       updated_by: userId,
     });
     await audit(db, "sale", saleId, "commission_generated_from_grade", null,
-      { grade_id: gradeId, grade_version_id: versionId, rule_id: ruleId, multiplier: resolved.multiplier, installments: count }, userId);
-    return { status: "ok", count, multiplier: resolved.multiplier, version_id: versionId, rule_id: ruleId };
+      { grade_id: gradeId, grade_version_id: versionId, rule_id: ruleId, multiplier: resolved.multiplier, ...schedule }, userId);
+    return { status: "ok", count, details: scheduleDetails(schedule), multiplier: resolved.multiplier, version_id: versionId, rule_id: ruleId };
   });
 }
 
 /** R061: geração manual a partir do modal (agenda em linhas + bônus opcional). */
-export async function generateManual(database: Db, input: Input, userId: number): Promise<number> {
+export async function generateManual(database: Db, input: Input, userId: number): Promise<string> {
   const saleId = toInt(input.sale_id) || toInt(input.id);
   return database.tx(async (db) => {
     const date = await today(db);
@@ -189,10 +288,10 @@ export async function generateManual(database: Db, input: Input, userId: number)
       );
     }
     if (!saleId || !schedule.length) throw new BusinessError("Informe a venda e ao menos uma parcela.");
-    const count = await generateForSale(db, saleId, schedule, userId);
-    if (count === null) throw new BusinessError("Nao foi possivel gerar. Verifique venda ou parcelas ja recebidas.");
-    await audit(db, "sale", saleId, "commission_generated", null, schedule, userId);
-    return count;
+    const result = await generateForSale(db, saleId, schedule, userId);
+    if (result === null) throw new BusinessError("Nao foi possivel gerar. Verifique venda ou parcelas ja recebidas.");
+    await audit(db, "sale", saleId, "commission_generated", null, { schedule, ...result }, userId);
+    return `${scheduleCount(result)} parcela(s) gerada(s).${scheduleDetails(result)}`;
   });
 }
 
@@ -216,18 +315,18 @@ function commissionFilters(filters: Input) {
   if (saleCode) w.add(`green.contains(s.sale_code, ${w.param(saleCode)})`);
   const client = String(filters.client_search ?? "");
   if (client) w.add(`green.contains(c.name, ${w.param(client)})`);
-  if (toInt(filters.only_overdue)) w.add("i.due_date < current_date and i.status not in ('Recebido','Cancelado','Estornado')");
-  if (toInt(filters.only_divergent)) w.add("i.received_amount > 0 and round(i.received_amount - i.expected_amount, 2) <> 0");
+  if (toInt(filters.only_overdue)) w.add(OVERDUE);
+  if (toInt(filters.only_divergent)) w.add("i.status not in ('Cancelado','Estornado') and i.received_amount > 0 and round(i.received_amount - i.expected_amount, 2) <> 0");
   return w;
 }
 
 export function listInstallments(db: Db, filters: Input = {}) {
   const w = commissionFilters(filters);
   return db.query(
-    `select i.*, i.received_amount - i.expected_amount as difference_amount, s.sale_code, s.sale_value, s.plan_name, s.lead_id, s.consultant_id,
+    `select i.*, (${RECEIVED_VALUE} - ${EXPECTED_VALUE})::numeric(14,2) as difference_amount, s.sale_code, s.sale_value, s.plan_name, s.lead_id, s.consultant_id,
             c.name as client_name, o.name as operator_name, nullif(trim(u.first_name || ' ' || u.last_name), '') as consultant_name
        from green.commission_installments i
-       join green.sales s on s.id=i.sale_id
+       join green.sales s on s.id=i.sale_id and not s.deleted
        join green.clients c on c.id=s.client_id
        left join green.operators o on o.id=s.operator_id
        left join green.profiles u on u.id=s.consultant_id and not u.deleted
@@ -239,8 +338,8 @@ export function listInstallments(db: Db, filters: Input = {}) {
 
 export const getInstallment = async (db: Db, id: number): Promise<Row | null> => (id > 0 ? ((await listInstallments(db, { id }))[0] ?? null) : null);
 
-/** get_totals: "Divergente" conta como recebido e fica fora do aberto/vencido. */
-export async function totals(db: Db, filters: Input = {}) {
+/** Recorte dos totais: filtros da lista mais período (vencimento) e dados do lead. */
+export function commissionScope(filters: Input = {}) {
   const w = commissionFilters(filters);
   for (const [field, op] of [["date_from", ">="], ["date_to", "<="]] as const) {
     const value = text(filters[field]);
@@ -252,23 +351,26 @@ export async function totals(db: Db, filters: Input = {}) {
   }
   const temperature = text(filters.temperature);
   if (temperature) w.add(`l.temperature=${w.param(temperature)}`);
+  return w;
+}
 
-  const live = "i.status not in ('Cancelado','Estornado')";
-  const open = "i.status not in ('Recebido','Cancelado','Estornado','Divergente')";
-  const sum = (condition: string, value: string) => `coalesce(sum(case when ${condition} then ${value} else 0 end), 0)::numeric(14,2)`;
+export const COMMISSION_FROM = `from green.commission_installments i
+  join green.sales s on s.id=i.sale_id and not s.deleted
+  join green.clients c on c.id=s.client_id
+  left join green.leads l on l.id=s.lead_id and not l.deleted`;
+
+/** get_totals: "Divergente" conta como recebido e fica fora do aberto/vencido. */
+export async function totals(db: Db, filters: Input = {}) {
+  const w = commissionScope(filters);
   return (await db.one(
-    `select ${sum(live, "i.expected_amount")} as expected_amount_total,
-            ${sum("i.status in ('Recebido','Parcial','Divergente')", "i.received_amount")} as received_amount_total,
-            ${sum(open, "i.expected_amount - i.received_amount")} as open_amount_total,
-            ${sum(`i.due_date < current_date and ${open}`, "i.expected_amount - i.received_amount")} as overdue_amount_total,
-            ${sum(live, "i.received_amount - i.expected_amount")} as difference_amount_total,
-            ${sum(`i.commission_type='bonus' and ${live}`, "i.expected_amount")} as bonus_expected_total,
-            ${sum("i.commission_type='estorno' and i.status <> 'Cancelado'", "i.expected_amount")} as reversal_amount_total
-       from green.commission_installments i
-       join green.sales s on s.id=i.sale_id
-       join green.clients c on c.id=s.client_id
-       left join green.leads l on l.id=s.lead_id and not l.deleted
-      where not i.deleted${w.and()}`,
+    `select ${money(EXPECTED_VALUE)} as expected_amount_total,
+            ${money(RECEIVED_VALUE)} as received_amount_total,
+            ${money(OPEN_VALUE)} as open_amount_total,
+            ${money(OPEN_VALUE, "i.due_date < current_date")} as overdue_amount_total,
+            ${money(`${RECEIVED_VALUE} - ${EXPECTED_VALUE}`)} as difference_amount_total,
+            ${money(EXPECTED_VALUE, "i.commission_type='bonus'")} as bonus_expected_total,
+            ${money("i.expected_amount", "i.commission_type='estorno' and i.status <> 'Cancelado'")} as reversal_amount_total
+       ${COMMISSION_FROM} where not i.deleted${w.and()}`,
     w.params,
   ))!;
 }
@@ -293,8 +395,9 @@ export async function registerPayment(database: Db, input: Input, userId: number
     await db.update("commission_installments", id, {
       received_amount: total.toFixed(2),
       paid_at: paidAt,
-      payment_method: text(input.payment_method),
-      notes: text(input.notes),
+      // Campo em branco não apaga o que já estava registrado.
+      payment_method: text(input.payment_method) ?? undefined,
+      notes: text(input.notes) ?? undefined,
       status: paymentStatus(total, row.expected_amount),
       updated_by: userId,
     });
@@ -309,10 +412,16 @@ export async function registerPayment(database: Db, input: Input, userId: number
 
 export async function cancelInstallment(database: Db, id: number, notes: unknown, userId: number): Promise<void> {
   await database.tx(async (db) => {
-    if (!(await lockInstallment(db, id))) throw notFound("Parcela inválida.");
+    const row = await lockInstallment(db, id);
+    if (!row) throw notFound("Parcela inválida.");
+    if (row.status === "Cancelado") return;
+    if (["Recebido", "Divergente", "Estornado"].includes(row.status)) {
+      throw new BusinessError("Parcela já recebida ou estornada não pode ser cancelada. Se o valor foi devolvido, use o estorno.");
+    }
     // O PHP gravava observação vazia ao cancelar pela lista; aqui a existente é mantida.
+    // Numa parcial, só o saldo deixa de ser esperado: o que entrou continua contando.
     await db.update("commission_installments", id, { status: "Cancelado", notes: text(notes) ?? undefined, updated_by: userId });
-    await audit(db, "commission", id, "commission_cancelled", null, null, userId);
+    await audit(db, "commission", id, "commission_cancelled", { status: row.status, expected_amount: row.expected_amount, received_amount: row.received_amount }, null, userId);
   });
 }
 
@@ -320,7 +429,9 @@ export async function reverseInstallment(database: Db, id: number, notesInput: u
   const notes = String(notesInput ?? "").trim();
   if (!notes) throw new BusinessError("Informe a justificativa do estorno.");
   await database.tx(async (db) => {
-    if (!(await lockInstallment(db, id))) throw new BusinessError("Parcela inválida.");
+    const row = await lockInstallment(db, id);
+    if (!row) throw new BusinessError("Parcela inválida.");
+    if (row.status === "Estornado") throw new BusinessError("Parcela já estornada.");
     const before = await getInstallment(db, id);
     await db.update("commission_installments", id, { status: "Estornado", notes, updated_by: userId });
     await audit(db, "commission", id, "commission_reversed", before, await getInstallment(db, id), userId);
@@ -344,7 +455,7 @@ export async function createAdjustment(database: Db, input: Input, userId: numbe
     const id = await db.insert("commission_installments", {
       sale_id: saleId,
       installment_no: Number(last!.n) + 1,
-      installment_label: "Ajuste manual",
+      installment_label: ADJUSTMENT_LABEL,
       commission_type: "ajuste",
       due_month: month,
       due_year: year,

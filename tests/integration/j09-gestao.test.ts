@@ -133,7 +133,8 @@ describe("R001–R003 · painel", () => {
   it("calcula indicadores e blocos com os filtros do legado", async () => {
     const body = (await admin.get("/api/dashboard")).body;
     expect(body.data).toMatchObject({
-      total_leads: 3, total_sales: 2, total_sale_value: "2200.00", average_ticket: "1100.00", conversion_rate: 66.67,
+      // 1 dos 3 leads virou venda; a venda sem lead não entra na conversão.
+      total_leads: 3, total_sales: 2, total_sale_value: "2200.00", average_ticket: "1100.00", conversion_rate: 33.33,
       upcoming_renewals: 3, pending_implantations: 2, leads_sem_contato: expect.any(Number),
     });
     expect(body.blocks.sales_by_operator.map((r: any) => [r.label, r.total_sales, r.total_value])).toEqual([["BRADESCO", 1, "1500.00"], ["AMIL", 1, "700.00"]]);

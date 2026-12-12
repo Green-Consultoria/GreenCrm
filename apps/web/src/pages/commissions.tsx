@@ -94,7 +94,7 @@ export function CommissionsPage() {
     { title: "%", value: (c) => c.commission_rate, className: "text-end" },
     { title: "Esperado", value: (c) => formatNumber(c.expected_amount), sort: (c) => Number(c.expected_amount), className: "text-end" },
     { title: "Recebido", value: (c) => formatNumber(c.received_amount), sort: (c) => Number(c.received_amount), className: "text-end" },
-    { title: "Diferença", value: (c) => formatNumber(c.difference_amount), sort: (c) => Number(c.difference_amount), cell: (c) => <Difference value={c.difference_amount} />, className: "text-end" },
+    { title: "Diferença", value: (c) => formatNumber(c.difference_amount), sort: (c) => Number(c.difference_amount), cell: (c) => (["Cancelado", "Estornado"].includes(c.status) ? <span className="text-off">-</span> : <Difference value={c.difference_amount} />), className: "text-end" },
     { title: "Status", value: (c) => c.status, cell: (c) => <Badge className={COMMISSION_STATUSES[c.status as keyof typeof COMMISSION_STATUSES] ?? "bg-secondary"}>{c.status}</Badge> },
     { title: "Pagamento", value: (c) => (c.paid_at ? formatDate(c.paid_at, true) : ""), sort: (c) => c.paid_at ?? "" },
     {
@@ -104,10 +104,10 @@ export function CommissionsPage() {
         <div className="green-crm-action-group">
           <IconButton title="Ver venda" onClick={() => modal((close) => <SaleModal id={c.sale_id} onClose={close} />)}><Eye size={16} /></IconButton>
           {!["Recebido", "Cancelado", "Estornado"].includes(c.status) && (
-            <>
-              <IconButton title="Dar baixa" onClick={() => modal((close) => <PaymentModal installment={c} onClose={close} />)}><CircleCheck size={16} /></IconButton>
-              <IconButton title="Cancelar" onClick={() => action(() => post(`/commissions/${c.id}/cancel`, {}), { title: "Cancelar esta parcela de comissão?", label: "Cancelar parcela" })}><CircleX size={16} /></IconButton>
-            </>
+            <IconButton title="Dar baixa" onClick={() => modal((close) => <PaymentModal installment={c} onClose={close} />)}><CircleCheck size={16} /></IconButton>
+          )}
+          {["Previsto", "A receber", "Parcial"].includes(c.status) && (
+            <IconButton title="Cancelar" onClick={() => action(() => post(`/commissions/${c.id}/cancel`, {}), { title: "Cancelar esta parcela de comissão?", label: "Cancelar parcela" })}><CircleX size={16} /></IconButton>
           )}
           {["Recebido", "Parcial", "Divergente"].includes(c.status) && (
             <IconButton title="Estornar" onClick={() => modal((close) => <ReverseModal id={c.id} onClose={close} />)}><RotateCcw size={16} /></IconButton>

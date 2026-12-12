@@ -1,6 +1,7 @@
 /** Porte de Green_data_quality_model (R007–R008). */
 import { toInt } from "@green/domain";
 import type { Db } from "../db";
+import { OVERDUE } from "./commission-sql";
 
 export type QualityType = "client" | "lead" | "sale" | "commission";
 
@@ -60,10 +61,10 @@ const saleChecks = (days: number): Check[] => [
 ];
 
 const COMMISSION_CHECKS: Check[] = [
-  ["i.expected_amount=0", "expected_amount = 0", "alta", "Revisar valor esperado da comissao"],
+  ["i.expected_amount=0 and i.status not in ('Cancelado','Estornado')", "expected_amount = 0", "alta", "Revisar valor esperado da comissao"],
   ["i.status='Parcial'", "recebida parcialmente", "media", "Conferir baixa parcial"],
-  ["i.due_date < current_date and i.status not in ('Recebido','Cancelado','Estornado')", "vencida e nao recebida", "alta", "Cobrar ou dar baixa da comissao"],
-  ["i.received_amount > 0 and round(i.received_amount - i.expected_amount, 2) <> 0", "divergencia entre recebido e esperado", "alta", "Conciliar diferenca da comissao"],
+  [OVERDUE, "vencida e nao recebida", "alta", "Cobrar ou dar baixa da comissao"],
+  ["i.status not in ('Cancelado','Estornado') and i.received_amount > 0 and round(i.received_amount - i.expected_amount, 2) <> 0", "divergencia entre recebido e esperado", "alta", "Conciliar diferenca da comissao"],
 ];
 
 export async function dataQuality(db: Db, days: unknown = 30): Promise<QualityRow[]> {

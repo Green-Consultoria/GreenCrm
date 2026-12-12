@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { commissions, queries, quotes, sales, type Database } from "@green/db";
-import { toInt } from "@green/domain";
+import { can, toInt } from "@green/domain";
 import { requirePermission } from "../auth";
 import { body, done, param, query, saved } from "./util";
 
@@ -37,13 +37,10 @@ export function commerceRoutes(app: FastifyInstance, db: Database) {
   app.route({ method: ["GET", "POST"], url: "/sales/search-leads", handler: async (r) => sales.searchLeads(db, body(r).q || query(r).q) });
   app.route({ method: ["GET", "POST"], url: "/sales/search-clients", handler: async (r) => sales.searchClients(db, body(r).q || query(r).q) });
   app.post("/sales", async (r) => {
-    const result = await sales.saveSale(db, body(r), r.user.id);
+    const result = await sales.saveSale(db, body(r), r.user.id, { canRecalculate: can(r.user, "green_crm_recalculate_commissions", true) });
     return saved(result.id, result.message);
   });
-  app.post("/sales/:id/cancel", async (r) => {
-    await sales.cancelSale(db, param(r), r.user.id);
-    return done("Venda cancelada com sucesso.");
-  });
+  app.post("/sales/:id/cancel", async (r) => done(await sales.cancelSale(db, param(r), r.user.id)));
   app.post("/sales/preview-commission", async (r) => ({ success: true, ...(await sales.previewCommission(db, body(r))) }));
   app.post("/sales/:id/recalculate", async (r) => {
     requirePermission(r, "green_crm_recalculate_commissions", true, "Sem permissão para recalcular comissões.");
@@ -63,7 +60,7 @@ export function commerceRoutes(app: FastifyInstance, db: Database) {
     sale: await sales.getSale(db, param(r)),
     installments: param(r) ? await commissions.listInstallments(db, { sale_id: param(r) }) : [],
   }));
-  app.post("/commissions/generate", async (r) => done(`${await commissions.generateManual(db, body(r), r.user.id)} parcela(s) gerada(s).`));
+  app.post("/commissions/generate", async (r) => done(await commissions.generateManual(db, body(r), r.user.id)));
   app.get("/commissions/:id", async (r) => ({ data: await commissions.getInstallment(db, param(r)) }));
   app.post("/commissions/:id/payment", async (r) => {
     await commissions.registerPayment(db, { ...body(r), id: param(r) }, r.user.id);

@@ -4,9 +4,27 @@ Fases 2 e 3 entregues localmente (2026-12-12). `node conferir.mjs`: R 129/129, V
 Nada foi publicado e nenhum sistema externo foi acessado.
 
 ## Próxima ação
-Depende do responsável: (1) V40–V42 (código morto no legado): dispensar ou acrescentar ao painel;
-(2) decidir D-005, D-007, D-008, D-016, D-017; (3) janela de homologação (docs/DEPLOY.md e docs/MIGRACAO.md)
-com Supabase, Railway, Meta, exportação real e acesso ao sistema antigo para comparar a aparência.
+Etapa 2, aprovada pelo responsável em 2026-12-12 (nada de publicar ou tocar em produção):
+1. V40–V42: dispensadas por decisão de escopo (não contam como implementadas).
+2. D-017: senha privada só para o dono e pessoas autorizadas.
+3. D-007: recálculo sem duplicar, preservando recebidas e parciais, idempotente.
+4. D-008: cancelar venda cancela parcelas futuras pendentes, sem estorno automático.
+5. D-016: filtros e indicadores do painel e do ROI conciliáveis com os registros.
+6. D-005/D-021: todas as permissões valendo no backend e na interface; perfis por cargo com exceção por pessoa.
+Depois: auditoria técnica completa, teste de regressão por correção, preparo Supabase/Railway e relatório.
+
+Em curso: migração 0006 (cargos e autorização de senha) e regras de comissão.
+
+Desenho (reversível):
+- Parcela estornada não conta; cancelada conta só o que entrou (previsto = recebido). Uma regra única em
+  commission-sql.ts usada por comissões, painel, ROI e ficha.
+- Recálculo concilia no lugar por (tipo, parcela): recebida/divergente/estornada intocadas; parcial guarda o
+  pagamento e passa a esperar o novo valor; aberta é atualizada; sobra é cancelada; ajuste manual não é tocado.
+- Cancelar/estornar venda cancela parcelas com saldo e vencimento de hoje em diante; vencidas ficam para conferência.
+- Senha privada: dono e autorizados; nem administrador. Só o dono muda dono, visibilidade e autorizados.
+- Cargos em green.access_roles; profiles.permissions vira exceção por pessoa. Rotas com mapa único que nega o
+  que não estiver listado.
+Cuidado: há um `pnpm dev` do usuário no ar (portas 3000, 5173, 54329). Não encerrar.
 
 ## Feito
 - Fundação: workspace pnpm, migrações SQL (schema privado, RLS, papéis), auth local/Supabase, permissões.

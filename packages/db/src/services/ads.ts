@@ -2,11 +2,14 @@
 import { isNumericString, parseMoney, text, toInt } from "@green/domain";
 import { Where, type Db, type Row } from "../db";
 import { BusinessError, notFound } from "../errors";
+import { EXPECTED_VALUE, money, RECEIVED_VALUE } from "./commission-sql";
 import type { Input } from "./leads";
 
 export type AdKind = "campaign" | "adset" | "ad";
 const TABLES: Record<AdKind, string> = { campaign: "ad_campaigns", adset: "ad_sets", ad: "ads" };
 const STATUSES = ["active", "paused", "archived", "unknown"];
+const LEAD_COLUMN: Record<AdKind, string> = { campaign: "campaign_id", adset: "adset_id", ad: "ad_id" };
+const LIVE_SALE = "not s.deleted and s.status not in ('Cancelada','Estornada')";
 
 /** _valid_type: qualquer valor desconhecido vira campanha. */
 export const adKind = (value: unknown): AdKind => (value === "adset" || value === "ad" ? value : "campaign");
@@ -33,9 +36,17 @@ export function listAds(db: Db, kind: AdKind, filters: Input = {}) {
 
   const campaign = kind === "campaign" ? "" : "left join green.ad_campaigns cp on cp.id=a.campaign_id and not cp.deleted";
   const adset = kind === "ad" ? "left join green.ad_sets st on st.id=a.adset_id and not st.deleted" : "";
-  const columns = `a.*${kind === "campaign" ? "" : ", cp.name as campaign_name"}${kind === "ad" ? ", st.name as adset_name" : ""}`;
+  const columns = `a.*, calc.record_sales, calc.record_commission${kind === "campaign" ? "" : ", cp.name as campaign_name"}${kind === "ad" ? ", st.name as adset_name" : ""}`;
+  // Os números digitados continuam como estão; ao lado vai o que os registros mostram para o mesmo ID externo.
+  const records = `left join lateral (
+    select count(distinct s.id) as record_sales, ${money(EXPECTED_VALUE, "i.id is not null")} as record_commission
+      from green.leads l
+      join green.sales s on s.lead_id=l.id and ${LIVE_SALE}
+      left join green.commission_installments i on i.sale_id=s.id and not i.deleted
+     where not l.deleted and coalesce(a.external_id,'') <> '' and l.${LEAD_COLUMN[kind]}=a.external_id
+  ) calc on true`;
   return db.query(
-    `select ${columns} from green.${TABLES[kind]} a ${adset} ${campaign}
+    `select ${columns} from green.${TABLES[kind]} a ${adset} ${campaign} ${records}
       where not a.deleted${w.and()} order by green.fold(a.name), a.id desc`,
     w.params,
   );
@@ -95,16 +106,19 @@ export async function deleteAd(db: Db, kind: AdKind, id: number, userId: number)
   }
 }
 
-/** get_roi_by_sale. Como no legado, soma também parcelas canceladas/estornadas não excluídas. */
+/** get_roi_by_sale. Comissão pela mesma regra do painel: cancelada e estornada não inflam o previsto. */
 export const roiBySale = (db: Db) =>
   db.query(
     `select s.id as sale_id, s.sale_code, s.sale_date, s.sale_value, c.name as client_name, o.name as operator_name, s.plan_name,
-            l.campaign_id, l.adset_id, l.ad_id,
-            coalesce((select sum(i.expected_amount) from green.commission_installments i where i.sale_id=s.id and not i.deleted), 0)::numeric(14,2) as expected_commission
+            l.campaign_id, l.adset_id, l.ad_id, totals.expected_commission, totals.received_commission
        from green.sales s
        join green.leads l on l.id=s.lead_id and not l.deleted
-       join green.clients c on c.id=s.client_id and not c.deleted
-       left join green.operators o on o.id=s.operator_id and not o.deleted
-      where not s.deleted and s.status not in ('Cancelada','Estornada') and (l.campaign_id is not null or l.ad_id is not null)
+       join green.clients c on c.id=s.client_id
+       left join green.operators o on o.id=s.operator_id
+       left join lateral (
+         select ${money(EXPECTED_VALUE)} as expected_commission, ${money(RECEIVED_VALUE)} as received_commission
+           from green.commission_installments i where i.sale_id=s.id and not i.deleted
+       ) totals on true
+      where ${LIVE_SALE} and (l.campaign_id is not null or l.ad_id is not null)
       order by s.sale_date desc, s.id desc`,
   );

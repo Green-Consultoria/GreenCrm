@@ -67,13 +67,12 @@ describe("J07 · baixas, recálculo, ajuste, estorno e cancelamento", () => {
 
     const before = await installments();
     const res = await admin.post(`/api/sales/${saleId}/recalculate`);
-    expect(res.body.message).toBe("3 parcela(s) recalculada(s). Parcelas já recebidas foram preservadas.");
-    const after = await installments();
-    expect(after.slice(0, 3).map((i) => [i.status, i.received_amount])).toEqual(before.map((i) => [i.status, i.received_amount]));
-    // Comportamento do PHP: a agenda completa é recriada ao lado das recebidas (D-007).
-    expect(after.slice(3).map((i) => i.status)).toEqual(["Previsto", "Previsto", "Previsto"]);
+    expect(res.body.message).toBe("1 parcela(s) recalculada(s). Parcelas já recebidas foram preservadas. 2 já recebida(s) ou estornada(s) mantida(s) sem duplicar.");
+    // Nada é recriado ao lado das recebidas: a agenda continua com as mesmas três linhas (D-007 corrigida).
+    expect(await installments()).toEqual(before);
     await admin.post(`/api/sales/${saleId}/recalculate`);
-    expect((await installments()).filter((i) => i.status === "Cancelado")).toHaveLength(3);
+    expect(await installments()).toEqual(before);
+    expect((await summary()).expected_amount_total).toBe("1500.00");
   });
 
   it("ajuste manual, estorno e cancelamento fecham com os totais", async () => {
@@ -82,26 +81,28 @@ describe("J07 · baixas, recálculo, ajuste, estorno e cancelamento", () => {
     const rows = await installments();
     expect(rows.find((i) => i.id === adjustment)).toMatchObject({ commission_type: "ajuste", expected_amount: "-100.00", due_date: "2026-04-10", installment_label: "Ajuste manual", installment_no: 4 });
 
-    const open = rows.filter((i) => i.status === "Previsto" && i.commission_type === "comissao");
+    expect((await admin.post(`/api/commissions/${rows[1].id}/cancel`)).body.message).toContain("não pode ser cancelada");
     expect((await admin.post(`/api/commissions/${rows[0].id}/reverse`, {})).body.message).toBe("Informe a justificativa do estorno.");
     await admin.post(`/api/commissions/${rows[0].id}/reverse`, { notes: "cancelamento do cliente" });
-    for (const item of open) expect((await admin.post(`/api/commissions/${item.id}/cancel`)).status).toBe(200);
+    // Cancelar a parcial encerra o saldo de 400: os 100 recebidos continuam contando.
+    expect((await admin.post(`/api/commissions/${rows[2].id}/cancel`)).status).toBe(200);
     expect((await admin.post("/api/commissions/999999/cancel")).status).toBe(404);
 
-    // Vivas: Divergente 500/600, Parcial 500/100 e ajuste -100/0.
-    expect(await summary()).toMatchObject({ expected_amount_total: "900.00", received_amount_total: "700.00", open_amount_total: "300.00", difference_amount_total: "-200.00" });
+    // Contam: Divergente 500/600, parcial cancelada 100/100 e ajuste -100/0.
+    expect(await summary()).toMatchObject({ expected_amount_total: "500.00", received_amount_total: "700.00", open_amount_total: "-100.00", difference_amount_total: "200.00" });
   });
 
-  it("geração manual cancela o previsto e acrescenta o bônus", async () => {
+  it("geração manual mantém o que já foi recebido ou estornado e acrescenta o bônus", async () => {
     expect((await admin.post("/api/commissions/generate", { sale_id: saleId, schedule: [] })).body.message).toBe("Informe a venda e ao menos uma parcela.");
     const res = await admin.post("/api/commissions/generate", {
       sale_id: saleId,
       schedule: [{ installment_no: 1, commission_rate: "1", expected_amount: "1.000,00", due_month: 5, due_year: 2026, commission_type: "comissao" }],
       bonus_amount: "150,00",
     });
-    expect(res.body.message).toBe("2 parcela(s) gerada(s).");
+    expect(res.body.message).toBe("1 parcela(s) gerada(s). 1 já recebida(s) ou estornada(s) mantida(s) sem duplicar.");
     const rows = await installments();
-    expect(rows.find((i) => i.id && i.commission_type === "ajuste")!.status).toBe("Cancelado");
+    // Ajuste lançado à mão não é descartado pela nova agenda.
+    expect(rows.find((i) => i.commission_type === "ajuste")!.status).toBe("Previsto");
     expect((await summary("&commission_type=bonus")).bonus_expected_total).toBe("150.00");
   });
 });

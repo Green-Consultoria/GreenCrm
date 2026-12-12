@@ -6,9 +6,9 @@ import {
 } from "@green/domain";
 import type { Db, Row } from "../db";
 import { BusinessError, notFound } from "../errors";
-import { logChanges } from "./audit";
+import { audit, logChanges } from "./audit";
 import { statusIdByTitle } from "./catalog";
-import { generateFromGrade, resolveCommission, today } from "./commissions";
+import { cancelFutureInstallments, CANCELLED_SALE, generateFromGrade, resolveCommission, today } from "./commissions";
 import { addSystemInteraction, clientCode, findExistingClient, getLead, listLeads } from "./leads";
 import { listSales } from "./queries";
 
@@ -160,7 +160,14 @@ const AUDITED = [
   "commission_grade_id", "implantation_date", "fidelity_until", "contract_number", "consultant_id", "status", "implantation_status", "notes",
 ];
 
-export async function saveSale(database: Db, input: Input, userId: number): Promise<{ id: number; message: string }> {
+const cancellationDetails = ({ cancelled, overdueKept }: { cancelled: number; overdueKept: number }) =>
+  [
+    cancelled ? `${cancelled} parcela(s) futura(s) cancelada(s).` : "",
+    overdueKept ? `${overdueKept} vencida(s) em aberto mantida(s) para conferência.` : "",
+  ].filter(Boolean).map((n) => ` ${n}`).join("");
+
+/** canRecalculate: trocar a grade de uma venda que já tem parcelas é um recálculo. */
+export async function saveSale(database: Db, input: Input, userId: number, { canRecalculate = false } = {}): Promise<{ id: number; message: string }> {
   return database.tx(async (db) => {
     const id = toInt(input.id);
     const old = id ? await getSale(db, id) : null;
@@ -219,6 +226,15 @@ export async function saveSale(database: Db, input: Input, userId: number): Prom
       deleted: false,
     };
 
+    const hasInstallments = !!id && !!(await db.one(
+      "select 1 from green.commission_installments where sale_id=$1 and not deleted and status <> 'Cancelado' limit 1", [id]));
+    const gradeChanged = !!gradeId && (!id || (old?.commission_grade_id ?? 0) !== gradeId);
+    const cancelled = CANCELLED_SALE.includes(data.status);
+    const wasCancelled = !!old && CANCELLED_SALE.includes(old.status);
+    if (gradeChanged && hasInstallments && !cancelled && !canRecalculate) {
+      throw new BusinessError("Trocar a grade desta venda recalcula as comissões: é preciso a permissão de recalcular.", 403);
+    }
+
     let saveId = id;
     if (id) {
       await db.update("sales", id, data);
@@ -232,12 +248,18 @@ export async function saveSale(database: Db, input: Input, userId: number): Prom
 
     // Só gera na criação ou quando a grade muda: venda existente não muda sozinha.
     let message = "Venda salva com sucesso.";
-    if (gradeId && (!id || (old?.commission_grade_id ?? 0) !== gradeId)) {
+    if (cancelled) {
+      // Só na passagem para cancelada: ajustes lançados depois continuam valendo.
+      if (!wasCancelled) message += cancellationDetails(await cancelFutureInstallments(db, saveId, userId));
+    } else if (gradeChanged) {
       const result = await generateFromGrade(db, saveId, gradeId, userId);
-      if (result.status === "ok") message = `Venda salva. ${result.count} parcela(s) de comissão gerada(s) (multiplicador ${multiplierText(result.multiplier ?? 0)}).`;
+      if (result.status === "ok") message = `Venda salva. ${result.count} parcela(s) de comissão gerada(s) (multiplicador ${multiplierText(result.multiplier ?? 0)}).${result.details}`;
       else if (result.status === "no_version") message = "Venda salva, mas nenhuma versão da grade vigente na data da venda. Configure a comissão manualmente.";
       else message = "Venda salva, mas nenhuma regra de comissão encontrada para esta venda. Configure manualmente.";
+    } else if (hasInstallments && !wasCancelled && !new Decimal(old!.sale_value).equals(data.sale_value)) {
+      message += " O valor da venda mudou: use Recalcular comissão para atualizar as parcelas.";
     }
+    if (wasCancelled && !cancelled) message += " Venda reativada: as parcelas canceladas não voltam sozinhas, gere ou recalcule as comissões.";
 
     if (leadId) {
       await markLeadAsSold(db, leadId, userId);
@@ -247,10 +269,14 @@ export async function saveSale(database: Db, input: Input, userId: number): Prom
   });
 }
 
-export async function cancelSale(db: Db, id: number, userId: number): Promise<void> {
-  if (!id || !(await db.exec("update green.sales set status='Cancelada', implantation_status='cancelada', updated_by=$2 where id=$1 and not deleted", [id, userId]))) {
-    throw new BusinessError("Venda invalida.");
-  }
+export async function cancelSale(database: Db, id: number, userId: number): Promise<string> {
+  return database.tx(async (db) => {
+    const sale = await db.one("select status, implantation_status from green.sales where id=$1 and not deleted for update", [id]);
+    if (!sale) throw new BusinessError("Venda invalida.");
+    await db.update("sales", id, { status: "Cancelada", implantation_status: "cancelada", updated_by: userId });
+    if (sale.status !== "Cancelada") await audit(db, "sale", id, "sale_cancelled", sale, { status: "Cancelada" }, userId);
+    return `Venda cancelada com sucesso.${cancellationDetails(await cancelFutureInstallments(db, id, userId))}`;
+  });
 }
 
 // ---- Prévia e recálculo ----
@@ -294,7 +320,7 @@ export async function recalculateCommission(database: Db, id: number, userId: nu
     await db.exec("insert into green.audit_logs (entity_type, entity_id, action, new_data, user_id) values ('sale',$1,'commission_recalculated',$2,$3)",
       [id, JSON.stringify(result), userId]);
     return result.status === "ok"
-      ? `${result.count} parcela(s) recalculada(s). Parcelas já recebidas foram preservadas.`
+      ? `${result.count} parcela(s) recalculada(s). Parcelas já recebidas foram preservadas.${result.details}`
       : "Recalculado, mas nenhuma regra compatível foi encontrada. Configure manualmente.";
   });
 }
