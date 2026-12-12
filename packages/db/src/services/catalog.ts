@@ -9,7 +9,7 @@ export const listStatuses = (db: Db) => db.query("select * from green.lead_statu
 export const listPlans = (db: Db) =>
   db.query(
     `select p.*, o.name as operator_name from green.plans p left join green.operators o on o.id=p.operator_id
-      where not p.deleted order by o.name, p.name`,
+      where not p.deleted order by green.fold(o.name) nulls first, green.fold(p.name), p.id`,
   );
 
 async function saveRecord(db: Db, table: string, id: number, data: Record<string, unknown>, duplicate: string): Promise<number> {

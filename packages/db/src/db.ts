@@ -32,7 +32,7 @@ function wrap(runner: Runner, tx: Db["tx"] | null): Db {
     async query<T extends Row>(sql: string, params: Params = []) {
       return (await runner.query(sql, params as any[])).rows as T[];
     },
-    async one<T extends Row>(sql: string, params: Params = []) {
+    async one<T extends Row>(sql: string, params: Params = []): Promise<T | null> {
       return ((await runner.query(sql, params as any[])).rows[0] as T) ?? null;
     },
     async exec(sql: string, params: Params = []) {

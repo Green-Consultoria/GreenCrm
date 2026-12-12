@@ -1,14 +1,14 @@
 import type { FastifyInstance } from "fastify";
-import { catalog, listMembers, type Database } from "@green/db";
+import { catalog, grades, listMembers, type Database } from "@green/db";
 import { body, saved } from "./util";
 
 /** R108–R119. Como no PHP, as configurações exigem apenas usuário da equipe. */
 export function catalogRoutes(app: FastifyInstance, db: Database) {
   app.get("/lookups", async () => {
-    const [statuses, sources, operators, plans, members] = await Promise.all([
-      catalog.listStatuses(db), catalog.listSources(db), catalog.listOperators(db), catalog.listPlans(db), listMembers(db),
+    const [statuses, sources, operators, plans, members, commissionGrades] = await Promise.all([
+      catalog.listStatuses(db), catalog.listSources(db), catalog.listOperators(db), catalog.listPlans(db), listMembers(db), grades.gradeOptions(db),
     ]);
-    return { statuses, sources, operators, plans, members };
+    return { statuses, sources, operators, plans, members, grades: commissionGrades };
   });
 
   app.get("/settings/statuses", async () => ({ data: await catalog.listStatuses(db) }));

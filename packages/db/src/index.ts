@@ -8,4 +8,8 @@ export * as catalog from "./services/catalog";
 export * as leads from "./services/leads";
 export * as tasks from "./services/tasks";
 export * as queries from "./services/queries";
+export * as grades from "./services/grades";
+export * as commissions from "./services/commissions";
+export * as sales from "./services/sales";
+export * as quotes from "./services/quotes";
 export * from "./services/record";

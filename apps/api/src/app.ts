@@ -8,6 +8,8 @@ import { BusinessError, type Database } from "@green/db";
 import { authenticate, createVerifier, publicAuthRoutes, sessionRoutes } from "./auth";
 import type { Config } from "./config";
 import { catalogRoutes } from "./routes/catalog";
+import { commerceRoutes } from "./routes/commerce";
+import { gradeRoutes } from "./routes/grades";
 import { leadRoutes } from "./routes/leads";
 import { taskRoutes } from "./routes/tasks";
 
@@ -82,6 +84,8 @@ export async function buildApp({ db, config, webRoot, logger = false }: AppDeps)
       catalogRoutes(api, db);
       leadRoutes(api, db);
       taskRoutes(api, db);
+      commerceRoutes(api, db);
+      gradeRoutes(api, db);
     },
     { prefix: "/api" },
   );

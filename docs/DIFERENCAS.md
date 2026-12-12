@@ -1,0 +1,17 @@
+# Diferenças conhecidas em relação ao legado
+
+Referência: revisão em `referencia/REVISAO`. "Corrigido" = o novo se comporta de outra forma de propósito.
+"Mantido" = o comportamento do PHP foi reproduzido, mas merece uma decisão sua.
+
+| ID | Situação | O que o PHP faz | O que o Green novo faz |
+|---|---|---|---|
+| D-001 | Corrigido (crítico para migrar) | Várias telas chamam `green_crm_install_or_update()` a cada requisição; `seeds.sql` marca `deleted=1` em operadoras com id fora de 1–6 e origens fora de 1–7. | Semente roda uma vez e nunca apaga. **Na migração, conferir operadoras/origens excluídas indevidamente.** |
+| D-002 | Corrigido | Salvar lead apaga documento, razão social e contato do cliente achado por duplicidade, e zera as notas do cliente. | Campo vazio não apaga dado existente; notas do cliente não são sobrescritas. |
+| D-003 | Corrigido | Editar lead apaga o follow-up agendado (o formulário não envia o campo). | Mantém o follow-up quando não é enviado. |
+| D-004 | Corrigido | Salvar plano falha (coluna inexistente `plan_name`, sem `operator_id`). | Plano exige operadora e é salvo. |
+| D-005 | Mantido | As flags "gerenciar leads", "gerenciar vendas", "gerenciar comissões" e "gerenciar configurações" (fora anúncios) existem na tela de permissões, mas não são conferidas: basta ser da equipe. | Igual. Decidir se devem passar a bloquear. |
+| D-006 | Corrigido | Cada clique em "Converter em venda" numa cotação aceita cria outra venda. | Recusa a segunda conversão enquanto houver venda não cancelada da mesma cotação. |
+| D-007 | Mantido | Recalcular comissões recria a agenda inteira, inclusive parcelas que já foram recebidas (o previsto passa a contar em dobro). | Igual. **Recomendado rever antes de produção.** |
+| D-008 | Mantido | Cancelar uma venda não cancela as parcelas de comissão. | Igual. Decidir se deve cancelar. |
+| D-009 | Corrigido | Cancelar parcela pela lista apaga a observação dela. | Mantém a observação. |
+| D-010 | Corrigido | Venda com "cliente rápido" que falha na validação deixa o cliente criado sem venda, e sem código. | Tudo numa transação; o cliente criado recebe `CLI-AAAA-000000`. |

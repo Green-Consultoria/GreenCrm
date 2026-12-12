@@ -70,7 +70,7 @@ export async function requireLead(db: Db, id: number): Promise<Row> {
   return lead;
 }
 
-async function findExistingClient(db: Db, document: ReturnType<typeof normalizeDocument>, phone: string | null, email: string | null): Promise<Row | null> {
+export async function findExistingClient(db: Db, document: ReturnType<typeof normalizeDocument>, phone: string | null, email: string | null): Promise<Row | null> {
   if (document.documentNumber) {
     const row = await db.one("select * from green.clients where document_type=$1 and document_number=$2 and not deleted order by id limit 1", [document.documentType, document.documentNumber]);
     if (row) return row;
