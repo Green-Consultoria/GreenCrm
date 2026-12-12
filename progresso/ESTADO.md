@@ -1,41 +1,40 @@
 # Retomada
 
-Fase 2 · fatias C (cotações, venda, implantação) e D (grades e comissões) em construção (2026-12-12).
+Fase 2 · fatias A–D entregues com interface; início da fatia E (importação) (2026-12-12).
 
 ## Próxima ação
-Interface web (apps/web): casca (login, menu, tema), componentes comuns e telas das fatias A–D; depois e2e.
-Em seguida: E (importação), F (reajustes, pendências, anúncios, painel), G (cofre), H (Meta + worker).
+E: importação XLSX/XLS/CSV (rotas R030–R033, prévia × confirmação, sem confirmação duplicada) com J08.
+Depois: F (reajustes, pendências, anúncios, painel; J04 e J09), G (cofre; J10), H (Meta + worker; J11),
+migração MySQL com dados sintéticos (J12), Dockerfile/README/DEPLOY, e por último progresso/itens.json.
 
 ## Feito
 - Fundação: workspace pnpm, migrações SQL (schema privado, RLS, papéis), auth local/Supabase, permissões.
-- Fatias A–D **somente no servidor**: cadastros, clientes, ficha, tarefas, funil, cotações, vendas, checklist,
-  grades e comissões. J01, J02, J05, J06 e J07 cobertas na API (39/39 testes). Falta a interface de todas.
-- Ainda sem interface web, worker, lint, build e e2e. `progresso/itens.json` ainda não preenchido (nada é
-  marcado como validado antes de existir a tela).
+- Fatias A–D completas (API + interface): leads, ficha com 11 abas, funil, tarefas, cotações, vendas,
+  checklist, grades, comissões, configurações. Build, lint e typecheck limpos.
+- Testes: `npx vitest run` 39/39; `npx playwright test` 16/16 (1440×900 e 390×844): J01, J02, J03, J05, J06/J07 (tela).
+- `node scripts/build.mjs` + fumaça do pacote (migrate, seed, create-user, api) OK.
+- Ainda sem: worker, telas E–H, Dockerfile, .env.example, README. `progresso/itens.json` não preenchido
+  (preencher com evidência por rota exercitada nos testes; nada marcado sem prova).
 
-## Ambiente encontrado
-- Node 23.11.1, pnpm 10.15.0, git 2.46. Sem Docker, psql ou Supabase CLI.
-- Banco de testes: PostgreSQL 17 real via pacote `embedded-postgres` (sem instalação no sistema).
-- Supabase hospedado/Auth real e RLS no projeto Supabase: PENDENTES (sem acesso).
+## Ambiente
+- Node 23.11.1, pnpm 10.15.0, git 2.46. Sem Docker, psql ou Supabase CLI. PostgreSQL 17 via `embedded-postgres`.
+- Playwright: Chromium v1259 instalado em 2026-12-12 (`npx playwright install chromium`).
+- Dev local: `pnpm dev` (banco em .pgdata, imprime a senha do admin na primeira vez).
 
 ## Decisões reversíveis
 1. Tabelas no schema privado `green` (sem prefixo `green_`), RLS ligado, sem acesso a anon/authenticated.
-2. IDs de usuário inteiros em `green.profiles` (preserva owner_id/created_by do legado) + `auth_user_id` UUID.
-3. Autenticação `supabase` (produção) ou `local` (desenvolvimento/testes, recusada com NODE_ENV=production).
-4. Permissões aplicadas exatamente nos pontos onde o PHP as aplica (ver docs/DIFERENCAS.md).
-5. Seeds rodam uma vez/idempotentes, sem o soft delete destrutivo do legado (ver divergência D-001).
+2. IDs de usuário inteiros em `green.profiles` (preserva owner_id/created_by) + `auth_user_id` UUID.
+3. Autenticação `supabase` (produção) ou `local` (dev/teste, recusada com NODE_ENV=production).
+4. Permissões aplicadas exatamente onde o PHP aplica (docs/DIFERENCAS.md).
+5. Seeds idempotentes, sem o soft delete destrutivo do legado (D-001).
 
 ## Divergências
-Ver `docs/DIFERENCAS.md` (D-001 a D-010). D-001 é crítica para a migração; D-007 pede decisão do usuário.
+`docs/DIFERENCAS.md` (D-001 a D-012). D-001 crítica para a migração; D-005, D-007 e D-008 pedem decisão do usuário.
 
 ## Bloqueios externos
-Sem credenciais Supabase/Railway/Meta. Trabalhar localmente. Sem ambiente legado para comparação visual.
-
-## Último comando e próximo
-- Último: `npx vitest run` → 39/39; `npx tsc -p tsconfig.json` sem erros.
-- Próximo: criar apps/web e rodar `pnpm typecheck` e `pnpm build`.
+Sem credenciais Supabase/Railway/Meta. Sem ambiente legado para comparação visual.
 
 ## Registro
-- 2026-12-12: pacote extraído; `node preparar.mjs` (117 arquivos) e `node conferir.mjs` (0/224) OK; git local criado.
-- 2026-12-12: commit 0839476 (fundação + fatia A). Início das fatias C e D.
-- 2026-12-12: fatias C e D no servidor, testes J05–J07.
+- 2026-12-12: pacote extraído; preparar/conferir OK (0/224); git local.
+- 2026-12-12: commits 0839476 (fundação + A), d09db49 (C/D API), a8e502b (interface A–D + e2e).
+- Correções achadas pelos testes de tela: sessão revogada não voltava ao login; botão de menu visível no desktop.

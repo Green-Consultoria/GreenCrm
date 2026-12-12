@@ -15,3 +15,5 @@ Referência: revisão em `referencia/REVISAO`. "Corrigido" = o novo se comporta 
 | D-008 | Mantido | Cancelar uma venda não cancela as parcelas de comissão. | Igual. Decidir se deve cancelar. |
 | D-009 | Corrigido | Cancelar parcela pela lista apaga a observação dela. | Mantém a observação. |
 | D-010 | Corrigido | Venda com "cliente rápido" que falha na validação deixa o cliente criado sem venda, e sem código. | Tudo numa transação; o cliente criado recebe `CLI-AAAA-000000`. |
+| D-011 | Corrigido | No modal "Gerar comissões", "Gerar padrão por multiplicador" esvazia a tabela e não recria as linhas (clona a primeira linha depois de apagá-la). | Recria as parcelas pelo multiplicador. |
+| D-012 | Diferença visual | Datas em campo de texto dd/mm/aaaa; buscas com select2; listas com appTable. | Campo de data nativo do navegador, busca com lista própria e tabela própria (busca, ordenação, paginação, Excel em CSV, impressão). |
