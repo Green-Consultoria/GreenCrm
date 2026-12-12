@@ -19,6 +19,7 @@
     "db:migrate": "tsx packages/db/src/cli/migrate.ts",
     "db:seed": "tsx packages/db/src/cli/seed.ts",
     "admin:create": "tsx packages/db/src/cli/create-user.ts",
+    "vault:rotate": "tsx packages/db/src/cli/rotate-vault.ts",
     "start:web": "node dist/api.js",
     "start:worker": "node dist/worker.js"
   },

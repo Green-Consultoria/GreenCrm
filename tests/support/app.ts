@@ -6,6 +6,9 @@ import { buildApp } from "../../apps/api/src/app";
 import { loadConfig } from "../../apps/api/src/config";
 
 export const PASSWORD = "senha-de-teste-123";
+/** Chaves artificiais, usadas somente nos testes. */
+export const VAULT_KEY_1 = Buffer.alloc(32, 1).toString("base64");
+export const VAULT_KEY_2 = Buffer.alloc(32, 2).toString("base64");
 
 export async function createTestDatabase() {
   const port = inject("pgPort");
@@ -38,7 +41,7 @@ export async function createTestDatabase() {
 
 export async function createTestApp(env: Record<string, string> = {}) {
   const database = await createTestDatabase();
-  const config = loadConfig({ NODE_ENV: "test", DATABASE_URL: database.url, AUTH_MODE: "local", LOCAL_AUTH_SECRET: "segredo-local-somente-para-testes-0123456789", ...env });
+  const config = loadConfig({ NODE_ENV: "test", DATABASE_URL: database.url, AUTH_MODE: "local", LOCAL_AUTH_SECRET: "segredo-local-somente-para-testes-0123456789", VAULT_KEYS: `1:${VAULT_KEY_1}`, ...env });
   const app = await buildApp({ db: database.apiDb, config });
   await app.ready();
 

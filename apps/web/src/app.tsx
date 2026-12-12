@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation } from "react-router";
-import { ChartColumn, DollarSign, FileText, LogOut, Megaphone, Menu, RefreshCw, Settings, ShoppingCart, SlidersHorizontal, SquareCheck, SquareKanban, TriangleAlert, Users, type LucideIcon } from "lucide-react";
+import { ChartColumn, DollarSign, FileText, Lock, LogOut, Megaphone, Menu, RefreshCw, Settings, ShoppingCart, SlidersHorizontal, SquareCheck, SquareKanban, TriangleAlert, Users, type LucideIcon } from "lucide-react";
 import { useSession } from "./session";
 import { AdsPage, RoiPage } from "./pages/ads";
 import { CommissionsPage } from "./pages/commissions";
@@ -10,6 +10,7 @@ import { GradePage, GradesPage, VersionPage } from "./pages/grades";
 import { KanbanPage } from "./pages/kanban";
 import { LeadRecordPage } from "./pages/lead-record";
 import { LeadsPage } from "./pages/leads";
+import { PasswordsPage } from "./pages/passwords";
 import { QuotePage, QuotesPage } from "./pages/quotes";
 import { RenewalsPage } from "./pages/renewals";
 import { SalesPage } from "./pages/sales";
@@ -41,6 +42,7 @@ export function App() {
     { to: "/green_crm/ad_campaigns", label: "Gerenciador de anúncios", icon: Megaphone },
     { to: "/green_crm/renewals", label: "Reajustes", icon: RefreshCw },
     { to: "/green_crm/data_quality", label: "Dados Pendentes", icon: TriangleAlert },
+    { to: "/green_crm/passwords", label: "Banco de senhas", icon: Lock, show: me.abilities.viewPasswords },
     { to: "/green_crm/settings/statuses", label: "Configurações", icon: Settings },
   ];
   const active = (to: string) =>
@@ -82,6 +84,7 @@ export function App() {
             <Route path="/green_crm/ad_sets" element={<AdsPage key="adset" kind="adset" />} />
             <Route path="/green_crm/ads" element={<AdsPage key="ad" kind="ad" />} />
             <Route path="/green_crm/roi" element={<RoiPage />} />
+            <Route path="/green_crm/passwords" element={<PasswordsPage />} />
             <Route path="/green_crm/leads" element={<LeadsPage />} />
             <Route path="/green_crm/lead/:id" element={<LeadRecordPage />} />
             <Route path="/green_crm/kanban" element={<KanbanPage />} />

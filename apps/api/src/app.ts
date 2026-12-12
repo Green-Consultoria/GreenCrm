@@ -4,7 +4,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import fastifyStatic from "@fastify/static";
-import { BusinessError, type Database } from "@green/db";
+import { BusinessError, createVaultCipher, type Database } from "@green/db";
 import { authenticate, createVerifier, publicAuthRoutes, sessionRoutes } from "./auth";
 import type { Config } from "./config";
 import { catalogRoutes } from "./routes/catalog";
@@ -13,6 +13,7 @@ import { gradeRoutes } from "./routes/grades";
 import { importRoutes } from "./routes/imports";
 import { leadRoutes } from "./routes/leads";
 import { managementRoutes } from "./routes/management";
+import { passwordRoutes } from "./routes/passwords";
 import { taskRoutes } from "./routes/tasks";
 
 export interface AppDeps {
@@ -89,6 +90,7 @@ export async function buildApp({ db, config, webRoot, logger = false }: AppDeps)
       commerceRoutes(api, db);
       gradeRoutes(api, db);
       managementRoutes(api, db);
+      passwordRoutes(api, db, createVaultCipher(config.VAULT_KEYS));
       await importRoutes(api, db);
     },
     { prefix: "/api" },

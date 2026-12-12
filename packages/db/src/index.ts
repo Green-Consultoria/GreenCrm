@@ -18,3 +18,5 @@ export * as renewals from "./services/renewals";
 export * as quality from "./services/quality";
 export * as ads from "./services/ads";
 export * from "./services/dashboard";
+export * as passwords from "./services/passwords";
+export * from "./vault-cipher";

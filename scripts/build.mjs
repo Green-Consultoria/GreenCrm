@@ -8,6 +8,7 @@ const entries = {
   migrate: "packages/db/src/cli/migrate.ts",
   seed: "packages/db/src/cli/seed.ts",
   "create-user": "packages/db/src/cli/create-user.ts",
+  "rotate-vault": "packages/db/src/cli/rotate-vault.ts",
 };
 
 await build({

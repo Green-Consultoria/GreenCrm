@@ -25,6 +25,7 @@ const config = loadConfig({
   DATABASE_URL: cluster.url(E2E.database, "api_login", "api"),
   AUTH_MODE: "local",
   LOCAL_AUTH_SECRET: "segredo-local-somente-para-testes-0123456789",
+  VAULT_KEYS: `1:${Buffer.alloc(32, 1).toString("base64")}`,
 });
 const db = createDatabase({ connectionString: config.DATABASE_URL, max: 8 });
 const app = await buildApp({ db, config, webRoot: resolve("dist/web") });

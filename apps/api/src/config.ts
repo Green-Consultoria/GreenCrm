@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseVaultKeys } from "@green/db";
 
 const optional = z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), z.string().trim().optional());
 
@@ -16,11 +17,20 @@ const schema = z
     SUPABASE_PUBLISHABLE_KEY: optional,
     SUPABASE_JWT_SECRET: optional,
     LOCAL_AUTH_SECRET: optional,
+    // Cofre de senhas: "1:<base64 de 32 bytes>". Sem ela o cofre lista, mas não grava nem revela senhas.
+    VAULT_KEYS: optional,
   })
   .superRefine((env, ctx) => {
     const need = (key: keyof typeof env, message: string) => {
       if (!env[key]) ctx.addIssue({ code: "custom", path: [key], message });
     };
+    if (env.VAULT_KEYS) {
+      try {
+        parseVaultKeys(env.VAULT_KEYS);
+      } catch (error) {
+        ctx.addIssue({ code: "custom", path: ["VAULT_KEYS"], message: (error as Error).message });
+      }
+    }
     if (env.AUTH_MODE === "supabase") {
       need("SUPABASE_URL", "obrigatória com AUTH_MODE=supabase");
       need("SUPABASE_PUBLISHABLE_KEY", "obrigatória com AUTH_MODE=supabase");

@@ -9,6 +9,7 @@ import { createDatabase, createUser, migrate, seed } from "@green/db";
 import { buildApp } from "../apps/api/src/app";
 import { loadConfig } from "../apps/api/src/config";
 import { startCluster } from "../tests/support/cluster";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 const cluster = await startCluster({ dir: ".pgdata/dev", port: Number(process.env.GREEN_DEV_PG_PORT ?? 54329), persistent: true });
 const admin = new pg.Client({ connectionString: cluster.url() });
@@ -30,7 +31,12 @@ if (!(await owner.one("select 1 from green.profiles where email=$1", [email]))) 
 }
 await owner.close();
 
+// Chave do cofre local persistida junto do banco de desenvolvimento (fora do Git).
+const keyFile = ".pgdata/vault.key";
+if (!existsSync(keyFile)) writeFileSync(keyFile, `1:${randomBytes(32).toString("base64")}`, { mode: 0o600 });
+
 const config = loadConfig({
+  VAULT_KEYS: readFileSync(keyFile, "utf8").trim(),
   NODE_ENV: "development",
   DATABASE_URL: cluster.url("green", "api_login", "api"),
   AUTH_MODE: "local",

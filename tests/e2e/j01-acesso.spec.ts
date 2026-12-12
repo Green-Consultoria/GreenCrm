@@ -8,7 +8,7 @@ test("J01 · admin vê o menu completo e navega", async ({ page }) => {
   await login(page);
   await expect(mainMenu(page).getByRole("link", { includeHidden: true })).toHaveText([
     "Dashboard", "Leads", "Funil / Kanban", "Tarefas e lembretes", "Cotações", "Vendas", "Comissões", "Grades de comissão",
-    "Gerenciador de anúncios", "Reajustes", "Dados Pendentes", "Configurações",
+    "Gerenciador de anúncios", "Reajustes", "Dados Pendentes", "Banco de senhas", "Configurações",
   ]);
   await goTo(page, "Grades de comissão");
   await expect(page.getByRole("button", { name: "Nova grade" })).toBeVisible();
@@ -22,11 +22,14 @@ test("J01 · equipe sem flags: menu, acesso direto e API coerentes", async ({ pa
   await expect(page.getByRole("heading", { name: "Green Dashboard" })).toBeVisible();
   await expect(mainMenu(page).getByRole("link", { name: "Tarefas e lembretes", includeHidden: true })).toHaveCount(0);
 
+  await expect(mainMenu(page).getByRole("link", { name: "Banco de senhas", includeHidden: true })).toHaveCount(0);
+
   await goTo(page, "Grades de comissão");
   await expect(page.getByRole("button", { name: "Nova grade" })).toHaveCount(0);
 
   const session = await apiSession(request, "equipe@example.test");
   expect(await session.status("/tasks")).toBe(403);
+  expect(await session.status("/passwords")).toBe(403);
   expect((await session.post("/grades", { name: "Proibida" })).status).toBe(403);
 });
 
