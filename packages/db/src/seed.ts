@@ -1,5 +1,6 @@
 import { asciiKey, distributeMultiplier, normalizeOperator } from "@green/domain";
 import type { Db } from "./db";
+import { IMPORTED_SETTING } from "./migration/legacy";
 import { GRADE_SEED } from "./seed-grades";
 
 // Porte de seeds.sql + seed_commission_grades.php + green_meta_leads_ensure_source.
@@ -44,6 +45,8 @@ async function syncSequence(db: Db, table: string) {
 export async function seed(database: Db): Promise<void> {
   await database.tx(async (db) => {
     await db.query("select pg_advisory_xact_lock(hashtext('green:seed'))");
+    // Depois da migração do legado os cadastros são os que vieram de lá.
+    if (await db.one("select 1 from green.settings where setting_name=$1", [IMPORTED_SETTING])) return;
 
     for (const [title, sort, isFinal, isWon, isLost] of STATUSES) {
       await db.exec(

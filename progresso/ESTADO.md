@@ -3,8 +3,7 @@
 Fase 2 · fatias A–H entregues com interface (2026-12-12). Fase 3 (migração e entrega) em andamento.
 
 ## Próxima ação
-J12: migração do MySQL legado com dados sintéticos (ensaio repetível, reconciliação, segredos do cofre, fila, usuários sem senha).
-Depois: .env.example, Dockerfile, README, docs/DEPLOY.md e por último progresso/itens.json.
+.env.example, Dockerfile, .dockerignore, README e docs/DEPLOY.md. Por último progresso/itens.json.
 
 ## Feito
 - Fundação: workspace pnpm, migrações SQL (schema privado, RLS, papéis), auth local/Supabase, permissões.
@@ -14,15 +13,19 @@ Depois: .env.example, Dockerfile, README, docs/DEPLOY.md e por último progresso
 - Fatia F: painel (R001–R003), reajustes (R004–R006), dados pendentes (R007–R008), anúncios e ROI (R097–R107).
 - Fatia G: cofre (R090–R096), AES-256-GCM, rotação por CLI.
 - Fatia H: Meta Lead Ads (R120–R129): webhook HMAC, fila no PostgreSQL, apps/worker, lista/detalhe/configurações.
-- Testes: `npx vitest run` 79/79; `npx playwright test` 30/30 (J01–J11 nas duas larguras); lint, typecheck e build limpos.
+- J12: importador de mysqldump (`legacy:import`), massa sintética (`legacy:sample`), `admin:link`, docs/MIGRACAO.md.
+- Testes: `npx vitest run` 92/92; `npx playwright test` 30/30 (J01–J11 nas duas larguras); lint, typecheck e build limpos.
 - `node scripts/build.mjs` + fumaça do pacote (migrate, seed, create-user, api) OK.
-- Ainda sem: migração (J12), Dockerfile, .env.example, README, DEPLOY. `progresso/itens.json` não preenchido
+- Ainda sem: Dockerfile, .env.example, README, DEPLOY. `progresso/itens.json` não preenchido
   (preencher com evidência por rota exercitada nos testes; nada marcado sem prova).
 
 ## Ambiente
 - Node 23.11.1, pnpm 10.15.0, git 2.46. Sem Docker, psql ou Supabase CLI. PostgreSQL 17 via `embedded-postgres`.
 - Playwright: Chromium v1259 instalado em 2026-12-12 (`npx playwright install chromium`).
 - Dev local: `pnpm dev` (banco em .pgdata, imprime a senha do admin na primeira vez).
+
+## Premissas da migração a conferir no ambiente real
+Colunas de users/roles/settings do RISE, cifra do CodeIgniter 4 e fuso das datas (docs/MIGRACAO.md).
 
 ## Decisões reversíveis
 1. Tabelas no schema privado `green` (sem prefixo `green_`), RLS ligado, sem acesso a anon/authenticated.
@@ -46,3 +49,4 @@ Sem credenciais Supabase/Railway/Meta. Sem ambiente legado para comparação vis
 - 2026-12-12: fatia F validada (servidor e tela).
 - 2026-12-12: fatia G validada (servidor e tela).
 - 2026-12-12: fatia H validada (vitest j11 15/15 com Graph simulada; Playwright j11 nas duas larguras). Sem teste contra a Meta real.
+- 2026-12-12: J12 validada com dados sintéticos (13 testes + ensaio pelos comandos de dist/).

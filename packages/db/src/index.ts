@@ -22,3 +22,6 @@ export * as passwords from "./services/passwords";
 export * from "./vault-cipher";
 export * as meta from "./services/meta";
 export * from "./meta-graph";
+export * from "./migration/legacy";
+export * from "./migration/legacy-format";
+export * from "./migration/mysqldump";
