@@ -1,0 +1,69 @@
+import { randomUUID } from "node:crypto";
+import pg from "pg";
+import { inject } from "vitest";
+import { createDatabase, createUser, type NewUser } from "@green/db";
+import { buildApp } from "../../apps/api/src/app";
+import { loadConfig } from "../../apps/api/src/config";
+
+export const PASSWORD = "senha-de-teste-123";
+
+export async function createTestDatabase() {
+  const port = inject("pgPort");
+  const name = `t_${randomUUID().replaceAll("-", "")}`;
+  const url = (database: string, user = "postgres", password = "postgres") => `postgres://${user}:${password}@127.0.0.1:${port}/${database}`;
+  const admin = new pg.Client({ connectionString: url("postgres") });
+  await admin.connect();
+  // O banco modelo não aceita clonagens simultâneas.
+  await admin.query("select pg_advisory_lock(42)");
+  try {
+    await admin.query(`create database ${name} template green_template`);
+  } finally {
+    await admin.query("select pg_advisory_unlock(42)");
+    await admin.end();
+  }
+  const owner = createDatabase({ connectionString: url(name), max: 3 });
+  const apiDb = createDatabase({ connectionString: url(name, "api_login", "api"), max: 8 });
+  const workerDb = createDatabase({ connectionString: url(name, "worker_login", "worker"), max: 4 });
+  return {
+    name,
+    owner,
+    apiDb,
+    workerDb,
+    url: url(name),
+    async close() {
+      await Promise.all([owner.close(), apiDb.close(), workerDb.close()]);
+    },
+  };
+}
+
+export async function createTestApp(env: Record<string, string> = {}) {
+  const database = await createTestDatabase();
+  const config = loadConfig({ NODE_ENV: "test", DATABASE_URL: database.url, AUTH_MODE: "local", LOCAL_AUTH_SECRET: "segredo-local-somente-para-testes-0123456789", ...env });
+  const app = await buildApp({ db: database.apiDb, config });
+  await app.ready();
+
+  async function login(user: Partial<NewUser> & { email: string }) {
+    const id = await createUser(database.owner, { firstName: user.email.split("@")[0]!, password: PASSWORD, ...user });
+    const response = await app.inject({ method: "POST", url: "/api/auth/local-login", payload: { email: user.email, password: PASSWORD } });
+    const token = response.json().token as string | undefined;
+    const call = async (method: "GET" | "POST" | "DELETE", url: string, payload?: unknown) => {
+      const res = await app.inject({ method, url, headers: token ? { authorization: `Bearer ${token}` } : {}, payload: payload as object | undefined });
+      return { status: res.statusCode, body: res.headers["content-type"]?.toString().includes("json") ? res.json() : (res.body as any) };
+    };
+    return { id, token, get: (url: string) => call("GET", url), post: (url: string, data: unknown = {}) => call("POST", url, data), del: (url: string) => call("DELETE", url) };
+  }
+
+  return {
+    app,
+    ...database,
+    login,
+    admin: () => login({ email: "admin@example.test", isAdmin: true }),
+    async close() {
+      await app.close();
+      await database.close();
+    },
+  };
+}
+
+export type TestApp = Awaited<ReturnType<typeof createTestApp>>;
+export type Session = Awaited<ReturnType<TestApp["login"]>>;

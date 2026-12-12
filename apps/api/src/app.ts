@@ -1,0 +1,100 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import Fastify, { type FastifyInstance } from "fastify";
+import helmet from "@fastify/helmet";
+import rateLimit from "@fastify/rate-limit";
+import fastifyStatic from "@fastify/static";
+import { BusinessError, type Database } from "@green/db";
+import { authenticate, createVerifier, publicAuthRoutes, sessionRoutes } from "./auth";
+import type { Config } from "./config";
+import { catalogRoutes } from "./routes/catalog";
+import { leadRoutes } from "./routes/leads";
+import { taskRoutes } from "./routes/tasks";
+
+export interface AppDeps {
+  db: Database;
+  config: Config;
+  webRoot?: string;
+  logger?: boolean;
+}
+
+export async function buildApp({ db, config, webRoot, logger = false }: AppDeps): Promise<FastifyInstance> {
+  const app = Fastify({
+    trustProxy: true,
+    bodyLimit: 1_048_576,
+    logger: logger
+      ? {
+          // Logs sem query string (pode conter nome/telefone), corpo, cabeçalhos ou tokens.
+          serializers: {
+            req: (req) => ({ method: req.method, url: String(req.url).split("?")[0] }),
+            res: (res) => ({ statusCode: res.statusCode }),
+          },
+        }
+      : false,
+  });
+
+  await app.register(helmet, {
+    contentSecurityPolicy: {
+      directives: {
+        "default-src": ["'self'"],
+        "connect-src": ["'self'", ...(config.SUPABASE_URL ? [config.SUPABASE_URL] : [])],
+        "img-src": ["'self'", "data:", "https:"],
+        "style-src": ["'self'", "'unsafe-inline'"],
+        "script-src": ["'self'"],
+        "upgrade-insecure-requests": config.NODE_ENV === "production" ? [] : null,
+      },
+    },
+  });
+  await app.register(rateLimit, { global: false });
+
+  app.setErrorHandler((error: any, request, reply) => {
+    if (error instanceof BusinessError) return reply.status(error.status).send({ success: false, message: error.message, ...error.extra });
+    // Erros do banco por entrada inválida (datas, números fora da faixa, textos longos).
+    if (typeof error.code === "string" && /^(22|23)/.test(error.code)) {
+      request.log.warn({ code: error.code }, "entrada rejeitada pelo banco");
+      return reply.status(400).send({ success: false, message: "Dados inválidos. Revise os campos informados." });
+    }
+    if (error.statusCode && error.statusCode < 500) return reply.status(error.statusCode).send({ success: false, message: "Requisição inválida." });
+    request.log.error({ code: error.code, name: error.name }, "erro interno");
+    return reply.status(500).send({ success: false, message: "Erro interno." });
+  });
+
+  app.get("/health", async (_request, reply) => {
+    try {
+      await db.query("select 1");
+      return { status: "ok" };
+    } catch {
+      return reply.status(503).send({ status: "unavailable" });
+    }
+  });
+
+  publicAuthRoutes(app, db, config);
+
+  const verify = createVerifier(config);
+  await app.register(
+    async (api) => {
+      api.decorateRequest("user", null as never);
+      api.addHook("onRequest", async (request, reply) => {
+        reply.header("cache-control", "no-store");
+        await authenticate(request, db, verify);
+      });
+      sessionRoutes(api);
+      catalogRoutes(api, db);
+      leadRoutes(api, db);
+      taskRoutes(api, db);
+    },
+    { prefix: "/api" },
+  );
+
+  const hasWeb = !!webRoot && existsSync(join(webRoot, "index.html"));
+  if (hasWeb) await app.register(fastifyStatic, { root: webRoot!, wildcard: false });
+  app.setNotFoundHandler((request, reply) => {
+    const path = request.url.split("?")[0]!;
+    if (hasWeb && request.method === "GET" && !path.startsWith("/api/") && path !== "/green_meta_leads/webhook") {
+      return reply.sendFile("index.html");
+    }
+    return reply.status(404).send({ success: false, message: "Não encontrado." });
+  });
+
+  return app;
+}

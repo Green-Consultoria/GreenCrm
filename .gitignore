@@ -10,3 +10,5 @@ test-results/
 *.log
 .supabase/
 supabase/.temp/
+.pgdata/
+.tmp/

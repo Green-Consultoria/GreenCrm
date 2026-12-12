@@ -1,0 +1,120 @@
+import pg from "pg";
+
+// Datas civis como texto "AAAA-MM-DD"; instantes como "AAAA-MM-DD HH:MM:SS" no fuso da sessão
+// (mesmo formato que o PHP entregava às telas); numeric permanece texto (sem ponto flutuante).
+pg.types.setTypeParser(1082, (v) => v);
+pg.types.setTypeParser(1114, (v) => v.slice(0, 19));
+pg.types.setTypeParser(1184, (v) => v.slice(0, 19));
+pg.types.setTypeParser(20, (v) => Number(v));
+
+export type Row = Record<string, any>;
+export type Params = readonly unknown[];
+
+export interface Db {
+  query<T extends Row = Row>(sql: string, params?: Params): Promise<T[]>;
+  one<T extends Row = Row>(sql: string, params?: Params): Promise<T | null>;
+  exec(sql: string, params?: Params): Promise<number>;
+  insert(table: string, data: Row): Promise<number>;
+  update(table: string, id: number, data: Row): Promise<number>;
+  tx<T>(fn: (db: Db) => Promise<T>): Promise<T>;
+}
+
+const IDENT = /^[a-z_][a-z0-9_]*$/;
+const ident = (name: string) => {
+  if (!IDENT.test(name)) throw new Error(`Identificador inválido: ${name}`);
+  return `"${name}"`;
+};
+
+type Runner = { query(sql: string, params?: any[]): Promise<pg.QueryResult<any>> };
+
+function wrap(runner: Runner, tx: Db["tx"] | null): Db {
+  const db: Db = {
+    async query<T extends Row>(sql: string, params: Params = []) {
+      return (await runner.query(sql, params as any[])).rows as T[];
+    },
+    async one<T extends Row>(sql: string, params: Params = []) {
+      return ((await runner.query(sql, params as any[])).rows[0] as T) ?? null;
+    },
+    async exec(sql: string, params: Params = []) {
+      return (await runner.query(sql, params as any[])).rowCount ?? 0;
+    },
+    async insert(table: string, data: Row) {
+      const keys = Object.keys(data).filter((k) => data[k] !== undefined);
+      const sql = `insert into green.${ident(table)} (${keys.map(ident).join(",")}) values (${keys.map((_, i) => `$${i + 1}`).join(",")}) returning id`;
+      const result = await runner.query(sql, keys.map((k) => data[k]));
+      return Number(result.rows[0].id);
+    },
+    async update(table: string, id: number, data: Row) {
+      const keys = Object.keys(data).filter((k) => data[k] !== undefined);
+      if (!keys.length) return 0;
+      const sql = `update green.${ident(table)} set ${keys.map((k, i) => `${ident(k)}=$${i + 1}`).join(",")} where id=$${keys.length + 1}`;
+      return (await runner.query(sql, [...keys.map((k) => data[k]), id])).rowCount ?? 0;
+    },
+    tx(fn) {
+      return tx ? tx(fn) : fn(db);
+    },
+  };
+  return db;
+}
+
+export interface PoolOptions {
+  connectionString: string;
+  timeZone?: string;
+  max?: number;
+  ssl?: boolean;
+}
+
+export type Database = Db & { pool: pg.Pool; close(): Promise<void> };
+
+export function createDatabase({ connectionString, timeZone = "America/Sao_Paulo", max = 10, ssl }: PoolOptions): Database {
+  if (!/^[A-Za-z0-9_+\-/]+$/.test(timeZone)) throw new Error("Fuso horário inválido.");
+  const pool = new pg.Pool({
+    connectionString,
+    max,
+    // Requer conexão direta ou pooler em modo de sessão.
+    options: `-c search_path=green,public -c TimeZone=${timeZone}`,
+    ssl: ssl ? { rejectUnauthorized: true } : undefined,
+    connectionTimeoutMillis: 10_000,
+    idleTimeoutMillis: 30_000,
+  });
+  pool.on("error", () => {
+    /* conexões ociosas derrubadas pelo servidor são recriadas pelo pool */
+  });
+
+  const transaction: Db["tx"] = async (fn) => {
+    const client = await pool.connect();
+    let broken = false;
+    try {
+      await client.query("begin");
+      const result = await fn(wrap(client, null));
+      await client.query("commit");
+      return result;
+    } catch (error) {
+      await client.query("rollback").catch(() => {
+        broken = true;
+      });
+      throw error;
+    } finally {
+      client.release(broken);
+    }
+  };
+
+  return Object.assign(wrap(pool, transaction), { pool, close: () => pool.end() });
+}
+
+/** Acumulador de filtros parametrizados. */
+export class Where {
+  readonly clauses: string[] = [];
+  readonly params: unknown[] = [];
+  param(value: unknown): string {
+    this.params.push(value);
+    return `$${this.params.length}`;
+  }
+  add(clause: string): this {
+    this.clauses.push(clause);
+    return this;
+  }
+  and(): string {
+    return this.clauses.map((c) => ` and (${c})`).join("");
+  }
+}
