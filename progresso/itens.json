@@ -1,1570 +1,1570 @@
 [
   {
     "id": "R001",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/dashboard.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R001 R002 R003 · V01 V07 V39 · painel: endereço, filtros, cartões, blocos e ações» passou (desktop e mobile) · observado: GET /green_crm, GET /api/dashboard · legado: GET /green_crm/ (Green::index)"
   },
   {
     "id": "R002",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/app.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R001 R002 R003 · V01 V07 V39 · painel: endereço, filtros, cartões, blocos e ações» passou (desktop e mobile) · observado: GET /green_crm/index · legado: GET /green_crm/index (Green::index)"
   },
   {
     "id": "R003",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/management.ts",
+    "teste": "tests/integration/j09-gestao.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j09-gestao.test.ts: «R001–R003 · painel calcula indicadores e blocos com os filtros do legado» passou · observado: GET /api/dashboard · legado: POST /green_crm/dashboard_data (Green::dashboard_data)"
   },
   {
     "id": "R004",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/renewals.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R004 R005 R006 · V18 · reajustes» passou (desktop e mobile) · observado: GET /green_crm/renewals · legado: GET /green_crm/renewals (Green_renewals::index)"
   },
   {
     "id": "R005",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/management.ts",
+    "teste": "tests/integration/j09-gestao.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j09-gestao.test.ts: «J09 · reajustes filtros de mês, operadora, janela de fidelidade e período» passou · observado: GET /api/renewals · legado: POST /green_crm/renewals_list_data (Green_renewals::list_data)"
   },
   {
     "id": "R006",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/management.ts",
+    "teste": "tests/integration/j09-gestao.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j09-gestao.test.ts: «J09 · reajustes J04 · o follow-up criado vira tarefa às 09:00 e tira o lead do filtro sem tarefa» passou · observado: POST /api/renewals/followup · legado: POST /green_crm/create_renewal_followup (Green_renewals::create_renewal_followup)"
   },
   {
     "id": "R007",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/data-quality.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R007 R008 · V14 · dados pendentes» passou (desktop e mobile) · observado: GET /green_crm/data_quality · legado: GET /green_crm/data_quality (Green_data_quality::index)"
   },
   {
     "id": "R008",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/management.ts",
+    "teste": "tests/integration/j09-gestao.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j09-gestao.test.ts: «J09 · dados pendentes classifica por gravidade e cliente e resume por tipo» passou · observado: GET /api/data-quality · legado: POST /green_crm/data_quality_list_data (Green_data_quality::list_data)"
   },
   {
     "id": "R009",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/kanban.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R009 R010 · V08 · funil» passou (desktop e mobile) · observado: GET /green_crm/kanban, GET /api/kanban · legado: GET /green_crm/kanban (Green_kanban::index)"
   },
   {
     "id": "R010",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/tasks.ts",
+    "teste": "tests/e2e/j03-funil.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/j03-funil.spec.ts: «J03 · perda exige motivo, Vendido direto é recusado e o histórico não duplica» passou (desktop e mobile) · observado: POST /api/kanban/move · legado: POST /green_crm/update_lead_status (Green_kanban::update_lead_status)"
   },
   {
     "id": "R011",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/leads.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R011 R012 · V15 · lista de leads com os filtros da capa» passou (desktop e mobile) · observado: GET /green_crm/leads · legado: GET /green_crm/leads (Green_leads::index)"
   },
   {
     "id": "R012",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/leads.ts",
+    "teste": "tests/integration/j01-j02-ficha.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j01-j02-ficha.test.ts: «J02 · cadastro PF/PJ e ficha cadastra PJ e aplica os filtros da capa» passou · observado: GET /api/leads · legado: POST /green_crm/leads_list_data (Green_leads::list_data)"
   },
   {
     "id": "R013",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/lead-modals.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R013 R014 R016 R017 R018 R020 R021 R022 R023 R024 R025 R026 · V02 V27 V28 V29 V30 · ficha do lead e suas janelas» passou (desktop e mobile) · observado: GET /api/leads/:id/form · legado: POST /green_crm/lead_modal_form (Green_leads::modal_form)"
   },
   {
     "id": "R014",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/leads.ts",
+    "teste": "tests/integration/j01-j02-ficha.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j01-j02-ficha.test.ts: «J02 · cadastro PF/PJ e ficha cadastra PF, gera códigos, contato e auditoria» passou · observado: POST /api/leads · legado: POST /green_crm/save_lead (Green_leads::save)"
   },
   {
     "id": "R015",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/leads.ts",
+    "teste": "tests/integration/j01-j02-ficha.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j01-j02-ficha.test.ts: «J02 · cadastro PF/PJ e ficha exclui logicamente» passou · observado: DELETE /api/leads/:id · legado: POST /green_crm/delete_lead (Green_leads::delete)"
   },
   {
     "id": "R016",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/lead-record.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R013 R014 R016 R017 R018 R020 R021 R022 R023 R024 R025 R026 · V02 V27 V28 V29 V30 · ficha do lead e suas janelas» passou (desktop e mobile) · observado: GET /green_crm/lead/:id, GET /api/leads/:id · legado: GET /green_crm/lead/(:num) (Green_leads::view/$1)"
   },
   {
     "id": "R017",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/lead-modals.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R013 R014 R016 R017 R018 R020 R021 R022 R023 R024 R025 R026 · V02 V27 V28 V29 V30 · ficha do lead e suas janelas» passou (desktop e mobile) · observado: GET /api/leads/:id · legado: POST /green_crm/contact_modal_form (Green_leads::contact_modal_form)"
   },
   {
     "id": "R018",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/leads.ts",
+    "teste": "tests/integration/j01-j02-ficha.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j01-j02-ficha.test.ts: «J02 · cadastro PF/PJ e ficha mantém contatos, vidas, interações e tarefas após recarregar» passou · observado: POST /api/contacts · legado: POST /green_crm/save_contact (Green_leads::save_contact)"
   },
   {
     "id": "R019",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/leads.ts",
+    "teste": "tests/integration/j01-j02-ficha.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j01-j02-ficha.test.ts: «J02 · cadastro PF/PJ e ficha mantém contatos, vidas, interações e tarefas após recarregar» passou · observado: DELETE /api/contacts/:id · legado: POST /green_crm/delete_contact (Green_leads::delete_contact)"
   },
   {
     "id": "R020",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/lead-modals.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R013 R014 R016 R017 R018 R020 R021 R022 R023 R024 R025 R026 · V02 V27 V28 V29 V30 · ficha do lead e suas janelas» passou (desktop e mobile) · observado: GET /api/leads/:id · legado: POST /green_crm/life_modal_form (Green_leads::life_modal_form)"
   },
   {
     "id": "R021",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/leads.ts",
+    "teste": "tests/integration/j01-j02-ficha.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j01-j02-ficha.test.ts: «J02 · cadastro PF/PJ e ficha mantém contatos, vidas, interações e tarefas após recarregar» passou · observado: POST /api/leads/:id/lives · legado: POST /green_crm/save_life (Green_leads::save_life)"
   },
   {
     "id": "R022",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/lead-modals.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R013 R014 R016 R017 R018 R020 R021 R022 R023 R024 R025 R026 · V02 V27 V28 V29 V30 · ficha do lead e suas janelas» passou (desktop e mobile) · observado: GET /api/leads/:id · legado: POST /green_crm/interaction_modal_form (Green_leads::interaction_modal_form)"
   },
   {
     "id": "R023",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/leads.ts",
+    "teste": "tests/integration/j01-j02-ficha.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j01-j02-ficha.test.ts: «J02 · cadastro PF/PJ e ficha mantém contatos, vidas, interações e tarefas após recarregar» passou · observado: POST /api/leads/:id/interactions · legado: POST /green_crm/save_interaction (Green_leads::save_interaction)"
   },
   {
     "id": "R024",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/lead-modals.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R013 R014 R016 R017 R018 R020 R021 R022 R023 R024 R025 R026 · V02 V27 V28 V29 V30 · ficha do lead e suas janelas» passou (desktop e mobile) · observado: GET /api/leads/:id · legado: POST /green_crm/task_modal_form (Green_leads::task_modal_form)"
   },
   {
     "id": "R025",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/leads.ts",
+    "teste": "tests/integration/j01-j02-ficha.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j01-j02-ficha.test.ts: «J02 · cadastro PF/PJ e ficha mantém contatos, vidas, interações e tarefas após recarregar» passou · observado: POST /api/leads/:id/tasks · legado: POST /green_crm/save_task (Green_leads::save_task)"
   },
   {
     "id": "R026",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/leads.ts",
+    "teste": "tests/integration/j01-j02-ficha.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j01-j02-ficha.test.ts: «J02 · cadastro PF/PJ e ficha mantém contatos, vidas, interações e tarefas após recarregar» passou · observado: POST /api/tasks/:id/complete · legado: POST /green_crm/complete_task (Green_leads::complete_task)"
   },
   {
     "id": "R027",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/sales.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R027 R028 R029 R034 R035 R036 R037 R040 R043 R044 R060 · V03 V19 V22 V36 · vendas, checklist e geração» passou (desktop e mobile) · observado: GET /green_crm/sales · legado: GET /green_crm/sales (Green_sales::index)"
   },
   {
     "id": "R028",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/commerce.ts",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R027 R028 R029 R034 R035 R036 R037 R040 R043 R044 R060 · V03 V19 V22 V36 · vendas, checklist e geração» passou (desktop e mobile) · observado: GET /api/sales · legado: POST /green_crm/sales_list_data (Green_sales::list_data)"
   },
   {
     "id": "R029",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/sales.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R027 R028 R029 R034 R035 R036 R037 R040 R043 R044 R060 · V03 V19 V22 V36 · vendas, checklist e geração» passou (desktop e mobile) · observado: GET /api/sales/form · legado: POST /green_crm/sale_modal_form (Green_sales::modal_form)"
   },
   {
     "id": "R030",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/import-modal.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R030 R031 R032 R033 · V04 V05 V06 · importação e relatório em endereço próprio» passou (desktop e mobile) · observado: GET /api/sales · legado: POST /green_crm/import_modal_form (Green_imports::modal_form)"
   },
   {
     "id": "R031",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/imports.ts",
+    "teste": "tests/integration/j08-importacao.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j08-importacao.test.ts: «J08 · importação XLSX, XLS e CSV xlsx: prévia não grava, confirmação concilia e não repete» passou · observado: POST /api/imports/preview · legado: POST /green_crm/import_preview (Green_imports::preview)"
   },
   {
     "id": "R032",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/imports.ts",
+    "teste": "tests/integration/j08-importacao.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j08-importacao.test.ts: «J08 · importação XLSX, XLS e CSV xlsx: prévia não grava, confirmação concilia e não repete» passou · observado: POST /api/imports/preview/:uuid/confirm · legado: POST /green_crm/confirm_import (Green_imports::confirm)"
   },
   {
     "id": "R033",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/import-modal.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R030 R031 R032 R033 · V04 V05 V06 · importação e relatório em endereço próprio» passou (desktop e mobile) · observado: GET /green_crm/import_report/:id, GET /api/imports/:id · legado: GET /green_crm/import_report/(:num) (Green_imports::report/$1)"
   },
   {
     "id": "R034",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/commerce.ts",
+    "teste": "tests/integration/r-acoes-complementares.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/r-acoes-complementares.test.ts: «ações complementares R034 R035 R036 R037 · as buscas de lead e cliente respondem em GET e POST» passou · observado: GET /api/sales/search-leads · legado: GET /green_crm/search_leads (Green_sales::search_leads)"
   },
   {
     "id": "R035",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/commerce.ts",
+    "teste": "tests/integration/r-acoes-complementares.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/r-acoes-complementares.test.ts: «ações complementares R034 R035 R036 R037 · as buscas de lead e cliente respondem em GET e POST» passou · observado: POST /api/sales/search-leads · legado: POST /green_crm/search_leads (Green_sales::search_leads)"
   },
   {
     "id": "R036",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/commerce.ts",
+    "teste": "tests/integration/r-acoes-complementares.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/r-acoes-complementares.test.ts: «ações complementares R034 R035 R036 R037 · as buscas de lead e cliente respondem em GET e POST» passou · observado: GET /api/sales/search-clients · legado: GET /green_crm/search_clients (Green_sales::search_clients)"
   },
   {
     "id": "R037",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/commerce.ts",
+    "teste": "tests/integration/r-acoes-complementares.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/r-acoes-complementares.test.ts: «ações complementares R034 R035 R036 R037 · as buscas de lead e cliente respondem em GET e POST» passou · observado: POST /api/sales/search-clients · legado: POST /green_crm/search_clients (Green_sales::search_clients)"
   },
   {
     "id": "R038",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/commerce.ts",
+    "teste": "tests/integration/j05-cotacao-venda.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j05-cotacao-venda.test.ts: «J05 · venda direta e checklist cria venda direta com cliente rápido, registra notas manuais e sincroniza o checklist» passou · observado: POST /api/sales · legado: POST /green_crm/save_sale (Green_sales::save)"
   },
   {
     "id": "R039",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/commerce.ts",
+    "teste": "tests/integration/j05-cotacao-venda.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j05-cotacao-venda.test.ts: «J05 · venda direta e checklist cria venda direta com cliente rápido, registra notas manuais e sincroniza o checklist» passou · observado: POST /api/sales/:id/cancel · legado: POST /green_crm/cancel_sale (Green_sales::cancel)"
   },
   {
     "id": "R040",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/commerce.ts",
+    "teste": "tests/integration/j06-grades.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j06-grades.test.ts: «J06 · grades, vigência e regras prévia informa no_grade, no_version e no_rule sem gravar» passou · observado: POST /api/sales/preview-commission · legado: POST /green_crm/commission_preview (Green_sales::commission_preview)"
   },
   {
     "id": "R041",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/commerce.ts",
+    "teste": "tests/integration/j07-comissoes.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j07-comissoes.test.ts: «J07 · baixas, recálculo, ajuste, estorno e cancelamento recalcular exige permissão estrita e preserva o que já foi recebido» passou · observado: POST /api/sales/:id/recalculate · legado: POST /green_crm/recalculate_commission (Green_sales::recalculate_commission)"
   },
   {
     "id": "R042",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/sales.tsx",
+    "teste": "tests/integration/j05-cotacao-venda.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j05-cotacao-venda.test.ts: «J05 · venda direta e checklist converte a partir do lead com os dados herdados» passou · observado: GET /api/sales/form · legado: POST /green_crm/convert_lead_to_sale (Green_sales::convert_lead_to_sale)"
   },
   {
     "id": "R043",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/commerce.ts",
+    "teste": "tests/integration/j05-cotacao-venda.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j05-cotacao-venda.test.ts: «J05 · venda direta e checklist cria venda direta com cliente rápido, registra notas manuais e sincroniza o checklist» passou · observado: GET /api/sales/:id/checklist · legado: GET /green_crm/sale_implantation_checklist/(:num) (Green_sales::sale_implantation_checklist/$1)"
   },
   {
     "id": "R044",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/commerce.ts",
+    "teste": "tests/integration/j05-cotacao-venda.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j05-cotacao-venda.test.ts: «J05 · venda direta e checklist cria venda direta com cliente rápido, registra notas manuais e sincroniza o checklist» passou · observado: POST /api/checklist/:id · legado: POST /green_crm/update_implantation_item (Green_sales::update_implantation_item)"
   },
   {
     "id": "R045",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/quotes.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R045 R046 R047 R048 R049 · V17 V34 V35 V44 · cotações, comparador e janelas» passou (desktop e mobile) · observado: GET /green_crm/quotes · legado: GET /green_crm/quotes (Green_quotes::index)"
   },
   {
     "id": "R046",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/commerce.ts",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R045 R046 R047 R048 R049 · V17 V34 V35 V44 · cotações, comparador e janelas» passou (desktop e mobile) · observado: GET /api/quotes · legado: POST /green_crm/quotes_list_data (Green_quotes::list_data)"
   },
   {
     "id": "R047",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/quotes.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R045 R046 R047 R048 R049 · V17 V34 V35 V44 · cotações, comparador e janelas» passou (desktop e mobile) · observado: GET /green_crm/quote/:id, GET /api/quotes/:id · legado: GET /green_crm/quote/(:num) (Green_quotes::view/$1)"
   },
   {
     "id": "R048",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/quotes.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R045 R046 R047 R048 R049 · V17 V34 V35 V44 · cotações, comparador e janelas» passou (desktop e mobile) · observado: GET /api/quotes · legado: POST /green_crm/quote_modal_form (Green_quotes::modal_form)"
   },
   {
     "id": "R049",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/quotes.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R045 R046 R047 R048 R049 · V17 V34 V35 V44 · cotações, comparador e janelas» passou (desktop e mobile) · observado: GET /api/quotes/:id · legado: POST /green_crm/quote_option_modal_form (Green_quotes::option_modal_form)"
   },
   {
     "id": "R050",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/commerce.ts",
+    "teste": "tests/integration/j05-cotacao-venda.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j05-cotacao-venda.test.ts: «J05 · cotação, aceite e conversão cria cotação com duas opções e calcula a diferença sobre o valor pago» passou · observado: POST /api/quotes · legado: POST /green_crm/save_quote (Green_quotes::save)"
   },
   {
     "id": "R051",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/commerce.ts",
+    "teste": "tests/integration/j05-cotacao-venda.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j05-cotacao-venda.test.ts: «J05 · cotação, aceite e conversão cria cotação com duas opções e calcula a diferença sobre o valor pago» passou · observado: POST /api/quote-options · legado: POST /green_crm/save_quote_option (Green_quotes::save_option)"
   },
   {
     "id": "R052",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/commerce.ts",
+    "teste": "tests/integration/r-acoes-complementares.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/r-acoes-complementares.test.ts: «ações complementares R052 · excluir a opção selecionada limpa a seleção da cotação» passou · observado: DELETE /api/quote-options/:id · legado: POST /green_crm/delete_quote_option (Green_quotes::delete_option)"
   },
   {
     "id": "R053",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/commerce.ts",
+    "teste": "tests/integration/j05-cotacao-venda.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j05-cotacao-venda.test.ts: «J05 · cotação, aceite e conversão seleciona a segunda, envia e aceita: lead vai para Negociação com interação» passou · observado: POST /api/quote-options/:id/select · legado: POST /green_crm/select_quote_option (Green_quotes::select_option)"
   },
   {
     "id": "R054",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/commerce.ts",
+    "teste": "tests/integration/j05-cotacao-venda.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j05-cotacao-venda.test.ts: «J05 · cotação, aceite e conversão seleciona a segunda, envia e aceita: lead vai para Negociação com interação» passou · observado: POST /api/quotes/:id/send · legado: POST /green_crm/send_quote (Green_quotes::mark_as_sent)"
   },
   {
     "id": "R055",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/commerce.ts",
+    "teste": "tests/integration/j05-cotacao-venda.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j05-cotacao-venda.test.ts: «J05 · cotação, aceite e conversão seleciona a segunda, envia e aceita: lead vai para Negociação com interação» passou · observado: POST /api/quotes/:id/accept · legado: POST /green_crm/accept_quote (Green_quotes::accept)"
   },
   {
     "id": "R056",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/commerce.ts",
+    "teste": "tests/integration/j05-cotacao-venda.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j05-cotacao-venda.test.ts: «J05 · cotação, aceite e conversão converte a opção selecionada uma única vez, mesmo com duplo clique» passou · observado: POST /api/quotes/:id/convert · legado: POST /green_crm/convert_selected_quote_option_to_sale (Green_quotes::convert_selected_to_sale)"
   },
   {
     "id": "R057",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/commissions.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R057 R058 R059 R062 · V13 V25 · comissões e baixa» passou (desktop e mobile) · observado: GET /green_crm/commissions · legado: GET /green_crm/commissions (Green_commissions::index)"
   },
   {
     "id": "R058",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/commerce.ts",
+    "teste": "tests/integration/j07-comissoes.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j07-comissoes.test.ts: «J07 · baixas, recálculo, ajuste, estorno e cancelamento gera três parcelas de R$ 500» passou · observado: GET /api/commissions · legado: POST /green_crm/commissions_list_data (Green_commissions::list_data)"
   },
   {
     "id": "R059",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/commerce.ts",
+    "teste": "tests/integration/j07-comissoes.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j07-comissoes.test.ts: «J07 · baixas, recálculo, ajuste, estorno e cancelamento gera três parcelas de R$ 500» passou · observado: GET /api/commissions/summary · legado: POST /green_crm/commissions_summary_data (Green_commissions::summary_data)"
   },
   {
     "id": "R060",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/sales.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R027 R028 R029 R034 R035 R036 R037 R040 R043 R044 R060 · V03 V19 V22 V36 · vendas, checklist e geração» passou (desktop e mobile) · observado: GET /api/sales/:id/commissions · legado: POST /green_crm/commission_generation_modal_form (Green_commissions::generation_modal_form)"
   },
   {
     "id": "R061",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/commerce.ts",
+    "teste": "tests/integration/j07-comissoes.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j07-comissoes.test.ts: «J07 · baixas, recálculo, ajuste, estorno e cancelamento geração manual cancela o previsto e acrescenta o bônus» passou · observado: POST /api/commissions/generate · legado: POST /green_crm/generate_commissions (Green_commissions::generate)"
   },
   {
     "id": "R062",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/commissions.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R057 R058 R059 R062 · V13 V25 · comissões e baixa» passou (desktop e mobile) · observado: GET /api/commissions · legado: POST /green_crm/commission_payment_modal_form (Green_commissions::payment_modal_form)"
   },
   {
     "id": "R063",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/commerce.ts",
+    "teste": "tests/integration/j07-comissoes.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j07-comissoes.test.ts: «J07 · baixas, recálculo, ajuste, estorno e cancelamento baixa parcial, depois total, e excedente vira Divergente» passou · observado: POST /api/commissions/:id/payment · legado: POST /green_crm/save_commission_payment (Green_commissions::save_payment)"
   },
   {
     "id": "R064",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/commerce.ts",
+    "teste": "tests/integration/j07-comissoes.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j07-comissoes.test.ts: «J07 · baixas, recálculo, ajuste, estorno e cancelamento ajuste manual, estorno e cancelamento fecham com os totais» passou · observado: POST /api/commissions/:id/cancel · legado: POST /green_crm/cancel_commission (Green_commissions::cancel)"
   },
   {
     "id": "R065",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/commerce.ts",
+    "teste": "tests/integration/j07-comissoes.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j07-comissoes.test.ts: «J07 · baixas, recálculo, ajuste, estorno e cancelamento ajuste manual, estorno e cancelamento fecham com os totais» passou · observado: POST /api/commissions/:id/reverse · legado: POST /green_crm/mark_as_reversed (Green_commissions::mark_as_reversed)"
   },
   {
     "id": "R066",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/commerce.ts",
+    "teste": "tests/integration/j07-comissoes.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j07-comissoes.test.ts: «J07 · baixas, recálculo, ajuste, estorno e cancelamento ajuste manual, estorno e cancelamento fecham com os totais» passou · observado: POST /api/commissions/adjustment · legado: POST /green_crm/create_commission_adjustment (Green_commissions::create_adjustment)"
   },
   {
     "id": "R067",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/grades.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R067 R068 R069 R072 R073 R074 R078 R079 R080 · V12 V23 V24 V26 V49 V50 · grades, versões e regras» passou (desktop e mobile) · observado: GET /green_crm/commission_grades · legado: GET /green_crm/commission_grades (Green_commission_grades::index)"
   },
   {
     "id": "R068",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/grades.ts",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R067 R068 R069 R072 R073 R074 R078 R079 R080 · V12 V23 V24 V26 V49 V50 · grades, versões e regras» passou (desktop e mobile) · observado: GET /api/grades · legado: POST /green_crm/commission_grades_list_data (Green_commission_grades::grades_list_data)"
   },
   {
     "id": "R069",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/grades.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R067 R068 R069 R072 R073 R074 R078 R079 R080 · V12 V23 V24 V26 V49 V50 · grades, versões e regras» passou (desktop e mobile) · observado: GET /api/grades · legado: POST /green_crm/commission_grade_modal_form (Green_commission_grades::commission_grade_modal_form)"
   },
   {
     "id": "R070",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/grades.ts",
+    "teste": "tests/integration/j06-grades.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j06-grades.test.ts: «J06 · grades, vigência e regras gerenciar exige a flag estrita; ver é da equipe» passou · observado: POST /api/grades · legado: POST /green_crm/save_commission_grade (Green_commission_grades::save_grade)"
   },
   {
     "id": "R071",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/grades.ts",
+    "teste": "tests/integration/r-acoes-complementares.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/r-acoes-complementares.test.ts: «ações complementares R071 R080 R082 R083 · editar, inativar e excluir regra; inativar grade, só com a flag estrita» passou · observado: POST /api/grades/:id/inactivate · legado: POST /green_crm/inactivate_commission_grade (Green_commission_grades::inactivate_grade)"
   },
   {
     "id": "R072",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/grades.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R067 R068 R069 R072 R073 R074 R078 R079 R080 · V12 V23 V24 V26 V49 V50 · grades, versões e regras» passou (desktop e mobile) · observado: GET /green_crm/commission_grade/:id · legado: GET /green_crm/commission_grade/(:num) (Green_commission_grades::view/$1)"
   },
   {
     "id": "R073",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/grades.ts",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R067 R068 R069 R072 R073 R074 R078 R079 R080 · V12 V23 V24 V26 V49 V50 · grades, versões e regras» passou (desktop e mobile) · observado: GET /api/grades/:id · legado: POST /green_crm/commission_versions_list_data (Green_commission_grades::versions_list_data)"
   },
   {
     "id": "R074",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/grades.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R067 R068 R069 R072 R073 R074 R078 R079 R080 · V12 V23 V24 V26 V49 V50 · grades, versões e regras» passou (desktop e mobile) · observado: GET /api/grades/:id · legado: POST /green_crm/commission_version_modal_form (Green_commission_grades::commission_version_modal_form)"
   },
   {
     "id": "R075",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/grades.ts",
+    "teste": "tests/integration/j06-grades.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j06-grades.test.ts: «J06 · grades, vigência e regras duplica a versão e usa a nova somente a partir da vigência, sem alterar vendas anteriores» passou · observado: POST /api/grade-versions · legado: POST /green_crm/save_commission_version (Green_commission_grades::save_version)"
   },
   {
     "id": "R076",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/grades.ts",
+    "teste": "tests/integration/j06-grades.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j06-grades.test.ts: «J06 · grades, vigência e regras duplica a versão e usa a nova somente a partir da vigência, sem alterar vendas anteriores» passou · observado: POST /api/grade-versions/:id/duplicate · legado: POST /green_crm/duplicate_commission_version (Green_commission_grades::duplicate_version)"
   },
   {
     "id": "R077",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/grades.ts",
+    "teste": "tests/integration/j06-grades.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j06-grades.test.ts: «J06 · grades, vigência e regras empate de vigência fica com o maior ID e versão sem início perde para versão datada» passou · observado: POST /api/grade-versions/:id/inactivate · legado: POST /green_crm/inactivate_commission_version (Green_commission_grades::inactivate_version)"
   },
   {
     "id": "R078",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/grades.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R067 R068 R069 R072 R073 R074 R078 R079 R080 · V12 V23 V24 V26 V49 V50 · grades, versões e regras» passou (desktop e mobile) · observado: GET /green_crm/commission_grade_version/:id · legado: GET /green_crm/commission_grade_version/(:num) (Green_commission_grades::version/$1)"
   },
   {
     "id": "R079",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/grades.ts",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R067 R068 R069 R072 R073 R074 R078 R079 R080 · V12 V23 V24 V26 V49 V50 · grades, versões e regras» passou (desktop e mobile) · observado: GET /api/grade-versions/:id · legado: POST /green_crm/commission_rules_list_data (Green_commission_grades::rules_list_data)"
   },
   {
     "id": "R080",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/grades.ts",
+    "teste": "tests/integration/r-acoes-complementares.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/r-acoes-complementares.test.ts: «ações complementares R071 R080 R082 R083 · editar, inativar e excluir regra; inativar grade, só com a flag estrita» passou · observado: GET /api/grade-rules/:id · legado: POST /green_crm/commission_rule_modal_form (Green_commission_grades::commission_rule_modal_form)"
   },
   {
     "id": "R081",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/grades.ts",
+    "teste": "tests/integration/j06-grades.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j06-grades.test.ts: «J06 · grades, vigência e regras duplica a versão e usa a nova somente a partir da vigência, sem alterar vendas anteriores» passou · observado: POST /api/grade-rules · legado: POST /green_crm/save_commission_rule (Green_commission_grades::save_rule)"
   },
   {
     "id": "R082",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/grades.ts",
+    "teste": "tests/integration/r-acoes-complementares.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/r-acoes-complementares.test.ts: «ações complementares R071 R080 R082 R083 · editar, inativar e excluir regra; inativar grade, só com a flag estrita» passou · observado: DELETE /api/grade-rules/:id · legado: POST /green_crm/delete_commission_rule (Green_commission_grades::delete_rule)"
   },
   {
     "id": "R083",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/grades.ts",
+    "teste": "tests/integration/r-acoes-complementares.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/r-acoes-complementares.test.ts: «ações complementares R071 R080 R082 R083 · editar, inativar e excluir regra; inativar grade, só com a flag estrita» passou · observado: POST /api/grade-rules/:id/inactivate · legado: POST /green_crm/inactivate_commission_rule (Green_commission_grades::inactivate_rule)"
   },
   {
     "id": "R084",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/tasks.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R084 R085 R086 · V20 V38 · tarefas» passou (desktop e mobile) · observado: GET /green_crm/tasks · legado: GET /green_crm/tasks (Green_tasks::index)"
   },
   {
     "id": "R085",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/tasks.ts",
+    "teste": "tests/integration/j04-j09-jornadas.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j04-j09-jornadas.test.ts: «J04 · tarefa da ficha e follow-up de reajuste têm os mesmos IDs, responsável, datas e estados na lista e na ficha, antes e depois de concluir» passou · observado: GET /api/tasks · legado: POST /green_crm/tasks_list_data (Green_tasks::list_data)"
   },
   {
     "id": "R086",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/tasks.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R084 R085 R086 · V20 V38 · tarefas» passou (desktop e mobile) · observado: GET /api/tasks/options · legado: POST /green_crm/task_general_modal_form (Green_tasks::modal_form)"
   },
   {
     "id": "R087",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/tasks.ts",
+    "teste": "tests/integration/j09-gestao.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j09-gestao.test.ts: «R001–R003 · painel lista tarefas atrasadas do consultor» passou · observado: POST /api/tasks · legado: POST /green_crm/save_general_task (Green_tasks::save_general_task)"
   },
   {
     "id": "R088",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/tasks.ts",
+    "teste": "tests/integration/j04-j09-jornadas.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j04-j09-jornadas.test.ts: «J04 · tarefa da ficha e follow-up de reajuste têm os mesmos IDs, responsável, datas e estados na lista e na ficha, antes e depois de concluir» passou · observado: POST /api/tasks/:id/status · legado: POST /green_crm/update_task_status (Green_tasks::update_status)"
   },
   {
     "id": "R089",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/tasks.ts",
+    "teste": "tests/integration/r-acoes-complementares.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/r-acoes-complementares.test.ts: «ações complementares R089 · excluir tarefa é lógico e não repete» passou · observado: DELETE /api/tasks/:id · legado: POST /green_crm/delete_task (Green_tasks::delete)"
   },
   {
     "id": "R090",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/passwords.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R090 R091 R092 · V16 V32 · banco de senhas» passou (desktop e mobile) · observado: GET /green_crm/passwords · legado: GET /green_crm/passwords (Green_passwords::index)"
   },
   {
     "id": "R091",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/passwords.ts",
+    "teste": "tests/integration/j10-cofre.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j10-cofre.test.ts: «J10 · cofre grava cifrado, com nonce único, e não devolve a senha em nenhuma listagem» passou · observado: GET /api/passwords · legado: POST /green_crm/passwords_list_data (Green_passwords::list_data)"
   },
   {
     "id": "R092",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/passwords.tsx",
+    "teste": "tests/integration/j10-cofre.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j10-cofre.test.ts: «J10 · cofre grava cifrado, com nonce único, e não devolve a senha em nenhuma listagem» passou · observado: GET /api/passwords/:id · legado: POST /green_crm/password_modal_form (Green_passwords::modal_form)"
   },
   {
     "id": "R093",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/passwords.ts",
+    "teste": "tests/integration/j10-cofre.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j10-cofre.test.ts: «J10 · cofre grava cifrado, com nonce único, e não devolve a senha em nenhuma listagem» passou · observado: POST /api/passwords · legado: POST /green_crm/save_password (Green_passwords::save)"
   },
   {
     "id": "R094",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/passwords.ts",
+    "teste": "tests/integration/j10-cofre.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j10-cofre.test.ts: «J10 · cofre revela sem cache, registra a cópia e não deixa segredo na auditoria» passou · observado: POST /api/passwords/:id/reveal · legado: POST /green_crm/reveal_password (Green_passwords::reveal)"
   },
   {
     "id": "R095",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/passwords.ts",
+    "teste": "tests/integration/j10-cofre.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j10-cofre.test.ts: «J10 · cofre revela sem cache, registra a cópia e não deixa segredo na auditoria» passou · observado: POST /api/passwords/:id/copy · legado: POST /green_crm/log_copy_password (Green_passwords::log_copy)"
   },
   {
     "id": "R096",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/passwords.ts",
+    "teste": "tests/integration/j10-cofre.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j10-cofre.test.ts: «J10 · cofre exclui logicamente e registra» passou · observado: DELETE /api/passwords/:id · legado: POST /green_crm/delete_password (Green_passwords::delete)"
   },
   {
     "id": "R097",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/ads.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R097 R098 R099 R100 R101 R102 R103 R104 R105 · V09 V10 V11 V21 V45 · anúncios e ROI» passou (desktop e mobile) · observado: GET /green_crm/ad_campaigns · legado: GET /green_crm/ad_campaigns (Green_ads::campaigns)"
   },
   {
     "id": "R098",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/management.ts",
+    "teste": "tests/integration/j09-gestao.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j09-gestao.test.ts: «J09 · anúncios cria, filtra, edita e exclui, convertendo números como o legado» passou · observado: GET /api/ads/campaign · legado: POST /green_crm/campaigns_list_data (Green_ads::campaigns_list_data)"
   },
   {
     "id": "R099",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/ads.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R097 R098 R099 R100 R101 R102 R103 R104 R105 · V09 V10 V11 V21 V45 · anúncios e ROI» passou (desktop e mobile) · observado: GET /green_crm/ad_sets · legado: GET /green_crm/ad_sets (Green_ads::ad_sets)"
   },
   {
     "id": "R100",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/management.ts",
+    "teste": "tests/integration/j09-gestao.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j09-gestao.test.ts: «J09 · anúncios cria, filtra, edita e exclui, convertendo números como o legado» passou · observado: GET /api/ads/adset · legado: POST /green_crm/ad_sets_list_data (Green_ads::ad_sets_list_data)"
   },
   {
     "id": "R101",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/ads.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R097 R098 R099 R100 R101 R102 R103 R104 R105 · V09 V10 V11 V21 V45 · anúncios e ROI» passou (desktop e mobile) · observado: GET /green_crm/ads · legado: GET /green_crm/ads (Green_ads::ads)"
   },
   {
     "id": "R102",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/management.ts",
+    "teste": "tests/integration/j09-gestao.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j09-gestao.test.ts: «J09 · anúncios cria, filtra, edita e exclui, convertendo números como o legado» passou · observado: GET /api/ads/ad · legado: POST /green_crm/ads_list_data (Green_ads::ads_list_data)"
   },
   {
     "id": "R103",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/ads.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R097 R098 R099 R100 R101 R102 R103 R104 R105 · V09 V10 V11 V21 V45 · anúncios e ROI» passou (desktop e mobile) · observado: GET /green_crm/roi · legado: GET /green_crm/roi (Green_ads::roi)"
   },
   {
     "id": "R104",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/management.ts",
+    "teste": "tests/integration/j09-gestao.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j09-gestao.test.ts: «J09 · anúncios ROI por venda só considera leads com campanha ou anúncio» passou · observado: GET /api/ads/roi · legado: POST /green_crm/roi_list_data (Green_ads::roi_list_data)"
   },
   {
     "id": "R105",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/ads.tsx",
+    "teste": "tests/integration/j09-gestao.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j09-gestao.test.ts: «J09 · anúncios cria, filtra, edita e exclui, convertendo números como o legado» passou · observado: GET /api/ads/campaign/:id · legado: POST /green_crm/ad_modal_form (Green_ads::ad_modal_form)"
   },
   {
     "id": "R106",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/management.ts",
+    "teste": "tests/integration/j09-gestao.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j09-gestao.test.ts: «J09 · anúncios cria, filtra, edita e exclui, convertendo números como o legado» passou · observado: POST /api/ads/campaign, POST /api/ads/adset, POST /api/ads/ad · legado: POST /green_crm/save_ad (Green_ads::save_ad)"
   },
   {
     "id": "R107",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/management.ts",
+    "teste": "tests/integration/j09-gestao.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j09-gestao.test.ts: «J09 · anúncios cria, filtra, edita e exclui, convertendo números como o legado» passou · observado: DELETE /api/ads/ad/:id · legado: POST /green_crm/delete_ad (Green_ads::delete_ad)"
   },
   {
     "id": "R108",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/settings.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R108 R109 R110 R111 R112 R114 R115 R117 R118 · V31 V33 V37 V46 V47 V48 · configurações» passou (desktop e mobile) · observado: GET /green_crm/settings/statuses · legado: GET /green_crm/settings/statuses (Green_settings::statuses)"
   },
   {
     "id": "R109",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/settings.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R108 R109 R110 R111 R112 R114 R115 R117 R118 · V31 V33 V37 V46 V47 V48 · configurações» passou (desktop e mobile) · observado: GET /green_crm/settings/operators · legado: GET /green_crm/settings/operators (Green_settings::operators)"
   },
   {
     "id": "R110",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/settings.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R108 R109 R110 R111 R112 R114 R115 R117 R118 · V31 V33 V37 V46 V47 V48 · configurações» passou (desktop e mobile) · observado: GET /green_crm/settings/plans · legado: GET /green_crm/settings/plans (Green_settings::plans)"
   },
   {
     "id": "R111",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/catalog.ts",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R108 R109 R110 R111 R112 R114 R115 R117 R118 · V31 V33 V37 V46 V47 V48 · configurações» passou (desktop e mobile) · observado: GET /api/settings/statuses · legado: POST /green_crm/statuses_list_data (Green_settings::statuses_list_data)"
   },
   {
     "id": "R112",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/settings.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R108 R109 R110 R111 R112 R114 R115 R117 R118 · V31 V33 V37 V46 V47 V48 · configurações» passou (desktop e mobile) · observado: GET /api/settings/statuses · legado: POST /green_crm/status_modal_form (Green_settings::status_modal_form)"
   },
   {
     "id": "R113",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/catalog.ts",
+    "teste": "tests/integration/j01-j02-ficha.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j01-j02-ficha.test.ts: «Configurações (R108–R119) normaliza operadoras, recusa duplicidade e salva planos (D-004)» passou · observado: POST /api/settings/statuses · legado: POST /green_crm/save_status (Green_settings::save_status)"
   },
   {
     "id": "R114",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/catalog.ts",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R108 R109 R110 R111 R112 R114 R115 R117 R118 · V31 V33 V37 V46 V47 V48 · configurações» passou (desktop e mobile) · observado: GET /api/settings/operators · legado: POST /green_crm/operators_list_data (Green_settings::operators_list_data)"
   },
   {
     "id": "R115",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/settings.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R108 R109 R110 R111 R112 R114 R115 R117 R118 · V31 V33 V37 V46 V47 V48 · configurações» passou (desktop e mobile) · observado: GET /api/settings/operators · legado: POST /green_crm/operator_modal_form (Green_settings::operator_modal_form)"
   },
   {
     "id": "R116",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/catalog.ts",
+    "teste": "tests/integration/j01-j02-ficha.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j01-j02-ficha.test.ts: «Configurações (R108–R119) normaliza operadoras, recusa duplicidade e salva planos (D-004)» passou · observado: POST /api/settings/operators · legado: POST /green_crm/save_operator (Green_settings::save_operator)"
   },
   {
     "id": "R117",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/catalog.ts",
+    "teste": "tests/integration/j01-j02-ficha.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j01-j02-ficha.test.ts: «Configurações (R108–R119) normaliza operadoras, recusa duplicidade e salva planos (D-004)» passou · observado: GET /api/settings/plans · legado: POST /green_crm/plans_list_data (Green_settings::plans_list_data)"
   },
   {
     "id": "R118",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/settings.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R108 R109 R110 R111 R112 R114 R115 R117 R118 · V31 V33 V37 V46 V47 V48 · configurações» passou (desktop e mobile) · observado: GET /api/settings/plans · legado: POST /green_crm/plan_modal_form (Green_settings::plan_modal_form)"
   },
   {
     "id": "R119",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/catalog.ts",
+    "teste": "tests/integration/j01-j02-ficha.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j01-j02-ficha.test.ts: «Configurações (R108–R119) normaliza operadoras, recusa duplicidade e salva planos (D-004)» passou · observado: POST /api/settings/plans · legado: POST /green_crm/save_plan (Green_settings::save_plan)"
   },
   {
     "id": "V01",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/dashboard.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R001 R002 R003 · V01 V07 V39 · painel: endereço, filtros, cartões, blocos e ações» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/dashboard_cards.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V02",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/lead-record.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R013 R014 R016 R017 R018 R020 R021 R022 R023 R024 R025 R026 · V02 V27 V28 V29 V30 · ficha do lead e suas janelas» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/ficha_lead.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V03",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/sales.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R027 R028 R029 R034 R035 R036 R037 R040 R043 R044 R060 · V03 V19 V22 V36 · vendas, checklist e geração» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/implantation_checklist.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V04",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/import-modal.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R030 R031 R032 R033 · V04 V05 V06 · importação e relatório em endereço próprio» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/importar_modal.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V05",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/import-modal.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R030 R031 R032 R033 · V04 V05 V06 · importação e relatório em endereço próprio» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/importar_preview.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V06",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/import-modal.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R030 R031 R032 R033 · V04 V05 V06 · importação e relatório em endereço próprio» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/importar_relatorio.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V07",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/dashboard.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R001 R002 R003 · V01 V07 V39 · painel: endereço, filtros, cartões, blocos e ações» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/index.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V08",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/kanban.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R009 R010 · V08 · funil» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/kanban.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V09",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/ads.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R097 R098 R099 R100 R101 R102 R103 R104 R105 · V09 V10 V11 V21 V45 · anúncios e ROI» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/lista_ad_campaigns.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V10",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/ads.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R097 R098 R099 R100 R101 R102 R103 R104 R105 · V09 V10 V11 V21 V45 · anúncios e ROI» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/lista_ad_sets.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V11",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/ads.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R097 R098 R099 R100 R101 R102 R103 R104 R105 · V09 V10 V11 V21 V45 · anúncios e ROI» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/lista_ads.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V12",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/grades.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R067 R068 R069 R072 R073 R074 R078 R079 R080 · V12 V23 V24 V26 V49 V50 · grades, versões e regras» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/lista_commission_grades.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V13",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/commissions.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R057 R058 R059 R062 · V13 V25 · comissões e baixa» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/lista_commissions.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V14",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/data-quality.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R007 R008 · V14 · dados pendentes» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/lista_data_quality.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V15",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/leads.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R011 R012 · V15 · lista de leads com os filtros da capa» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/lista_leads.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V16",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/passwords.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R090 R091 R092 · V16 V32 · banco de senhas» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/lista_passwords.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V17",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/quotes.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R045 R046 R047 R048 R049 · V17 V34 V35 V44 · cotações, comparador e janelas» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/lista_quotes.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V18",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/renewals.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R004 R005 R006 · V18 · reajustes» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/lista_renewals.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V19",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/sales.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R027 R028 R029 R034 R035 R036 R037 R040 R043 R044 R060 · V03 V19 V22 V36 · vendas, checklist e geração» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/lista_sales.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V20",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/tasks.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R084 R085 R086 · V20 V38 · tarefas» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/lista_tasks.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V21",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/ads.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R097 R098 R099 R100 R101 R102 R103 R104 R105 · V09 V10 V11 V21 V45 · anúncios e ROI» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/modal_ad.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V22",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/sales.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R027 R028 R029 R034 R035 R036 R037 R040 R043 R044 R060 · V03 V19 V22 V36 · vendas, checklist e geração» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/modal_commission_generation.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V23",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/grades.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R067 R068 R069 R072 R073 R074 R078 R079 R080 · V12 V23 V24 V26 V49 V50 · grades, versões e regras» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/modal_commission_grade.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V24",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/grades.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R067 R068 R069 R072 R073 R074 R078 R079 R080 · V12 V23 V24 V26 V49 V50 · grades, versões e regras» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/modal_commission_grade_version.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V25",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/commissions.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R057 R058 R059 R062 · V13 V25 · comissões e baixa» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/modal_commission_payment.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V26",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/grades.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R067 R068 R069 R072 R073 R074 R078 R079 R080 · V12 V23 V24 V26 V49 V50 · grades, versões e regras» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/modal_commission_rule.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V27",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/lead-modals.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R013 R014 R016 R017 R018 R020 R021 R022 R023 R024 R025 R026 · V02 V27 V28 V29 V30 · ficha do lead e suas janelas» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/modal_contact.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V28",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/lead-modals.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R013 R014 R016 R017 R018 R020 R021 R022 R023 R024 R025 R026 · V02 V27 V28 V29 V30 · ficha do lead e suas janelas» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/modal_interaction.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V29",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/lead-modals.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R013 R014 R016 R017 R018 R020 R021 R022 R023 R024 R025 R026 · V02 V27 V28 V29 V30 · ficha do lead e suas janelas» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/modal_lead.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V30",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/lead-modals.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R013 R014 R016 R017 R018 R020 R021 R022 R023 R024 R025 R026 · V02 V27 V28 V29 V30 · ficha do lead e suas janelas» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/modal_life.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V31",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/settings.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R108 R109 R110 R111 R112 R114 R115 R117 R118 · V31 V33 V37 V46 V47 V48 · configurações» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/modal_operator.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V32",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/passwords.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R090 R091 R092 · V16 V32 · banco de senhas» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/modal_password.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V33",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/settings.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R108 R109 R110 R111 R112 R114 R115 R117 R118 · V31 V33 V37 V46 V47 V48 · configurações» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/modal_plan.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V34",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/quotes.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R045 R046 R047 R048 R049 · V17 V34 V35 V44 · cotações, comparador e janelas» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/modal_quote.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V35",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/quotes.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R045 R046 R047 R048 R049 · V17 V34 V35 V44 · cotações, comparador e janelas» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/modal_quote_option.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V36",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/sales.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R027 R028 R029 R034 R035 R036 R037 R040 R043 R044 R060 · V03 V19 V22 V36 · vendas, checklist e geração» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/modal_sale.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V37",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/settings.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R108 R109 R110 R111 R112 R114 R115 R117 R118 · V31 V33 V37 V46 V47 V48 · configurações» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/modal_status.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V38",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/tasks.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R084 R085 R086 · V20 V38 · tarefas» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/modal_task.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V39",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/dashboard.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R001 R002 R003 · V01 V07 V39 · painel: endereço, filtros, cartões, blocos e ações» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/partials/dashboard_management.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V40",
     "status": "pendente",
     "destino": "",
     "teste": "",
-    "evidencia": ""
+    "evidencia": "Não portado: partials/pending_commissions.php não é incluído por nenhum controller ou view de referencia/plugins (código morto no legado). Decisão do responsável: dispensar ou acrescentar ao painel como bloco novo."
   },
   {
     "id": "V41",
     "status": "pendente",
     "destino": "",
     "teste": "",
-    "evidencia": ""
+    "evidencia": "Não portado: partials/recent_leads.php não é incluído por nenhum controller ou view de referencia/plugins (código morto no legado). Decisão do responsável: dispensar ou acrescentar ao painel como bloco novo."
   },
   {
     "id": "V42",
     "status": "pendente",
     "destino": "",
     "teste": "",
-    "evidencia": ""
+    "evidencia": "Não portado: partials/recent_sales.php não é incluído por nenhum controller ou view de referencia/plugins (código morto no legado). Decisão do responsável: dispensar ou acrescentar ao painel como bloco novo."
   },
   {
     "id": "V43",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/users.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «V43 V53 · usuários e permissões com as flags do legado» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/permissions.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V44",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/quotes.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R045 R046 R047 R048 R049 · V17 V34 V35 V44 · cotações, comparador e janelas» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/quote_comparison.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V45",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/ads.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R097 R098 R099 R100 R101 R102 R103 R104 R105 · V09 V10 V11 V21 V45 · anúncios e ROI» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/roi_por_venda.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V46",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/settings.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R108 R109 R110 R111 R112 R114 R115 R117 R118 · V31 V33 V37 V46 V47 V48 · configurações» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/settings_operators.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V47",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/settings.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R108 R109 R110 R111 R112 R114 R115 R117 R118 · V31 V33 V37 V46 V47 V48 · configurações» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/settings_plans.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V48",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/settings.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R108 R109 R110 R111 R112 R114 R115 R117 R118 · V31 V33 V37 V46 V47 V48 · configurações» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/settings_statuses.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V49",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/grades.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R067 R068 R069 R072 R073 R074 R078 R079 R080 · V12 V23 V24 V26 V49 V50 · grades, versões e regras» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/view_commission_grade.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V50",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/grades.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R067 R068 R069 R072 R073 R074 R078 R079 R080 · V12 V23 V24 V26 V49 V50 · grades, versões e regras» passou (desktop e mobile) · rótulos, colunas e ações de crm/Views/view_commission_grade_version.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "D01",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "supabase/migrations/0002_crm.sql",
+    "teste": "tests/integration/d01-d29-esquema.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/d01-d29-esquema.test.ts: «D01–D29 · esquema e carga D01 · green.clients tem as colunas do legado e recebe todas as linhas» passou · 14 colunas do legado presentes em green.clients e linhas sintéticas carregadas com os mesmos IDs"
   },
   {
     "id": "D02",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "supabase/migrations/0002_crm.sql",
+    "teste": "tests/integration/d01-d29-esquema.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/d01-d29-esquema.test.ts: «D01–D29 · esquema e carga D02 · green.client_contacts tem as colunas do legado e recebe todas as linhas» passou · 13 colunas do legado presentes em green.client_contacts e linhas sintéticas carregadas com os mesmos IDs"
   },
   {
     "id": "D03",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "supabase/migrations/0002_crm.sql",
+    "teste": "tests/integration/d01-d29-esquema.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/d01-d29-esquema.test.ts: «D01–D29 · esquema e carga D03 · green.operators tem as colunas do legado e recebe todas as linhas» passou · 10 colunas do legado presentes em green.operators e linhas sintéticas carregadas com os mesmos IDs"
   },
   {
     "id": "D04",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "supabase/migrations/0002_crm.sql",
+    "teste": "tests/integration/d01-d29-esquema.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/d01-d29-esquema.test.ts: «D01–D29 · esquema e carga D04 · green.lead_statuses tem as colunas do legado e recebe todas as linhas» passou · 11 colunas do legado presentes em green.lead_statuses e linhas sintéticas carregadas com os mesmos IDs"
   },
   {
     "id": "D05",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "supabase/migrations/0002_crm.sql",
+    "teste": "tests/integration/d01-d29-esquema.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/d01-d29-esquema.test.ts: «D01–D29 · esquema e carga D05 · green.sources tem as colunas do legado e recebe todas as linhas» passou · 7 colunas do legado presentes em green.sources e linhas sintéticas carregadas com os mesmos IDs"
   },
   {
     "id": "D06",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "supabase/migrations/0002_crm.sql",
+    "teste": "tests/integration/d01-d29-esquema.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/d01-d29-esquema.test.ts: «D01–D29 · esquema e carga D06 · green.leads tem as colunas do legado e recebe todas as linhas» passou · 33 colunas do legado presentes em green.leads e linhas sintéticas carregadas com os mesmos IDs"
   },
   {
     "id": "D07",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "supabase/migrations/0002_crm.sql",
+    "teste": "tests/integration/d01-d29-esquema.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/d01-d29-esquema.test.ts: «D01–D29 · esquema e carga D07 · green.interactions tem as colunas do legado e recebe todas as linhas» passou · 10 colunas do legado presentes em green.interactions e linhas sintéticas carregadas com os mesmos IDs"
   },
   {
     "id": "D08",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "supabase/migrations/0002_crm.sql",
+    "teste": "tests/integration/d01-d29-esquema.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/d01-d29-esquema.test.ts: «D01–D29 · esquema e carga D08 · green.lead_lives tem as colunas do legado e recebe todas as linhas» passou · 11 colunas do legado presentes em green.lead_lives e linhas sintéticas carregadas com os mesmos IDs"
   },
   {
     "id": "D09",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "supabase/migrations/0002_crm.sql",
+    "teste": "tests/integration/d01-d29-esquema.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/d01-d29-esquema.test.ts: «D01–D29 · esquema e carga D09 · green.tasks tem as colunas do legado e recebe todas as linhas» passou · 16 colunas do legado presentes em green.tasks e linhas sintéticas carregadas com os mesmos IDs"
   },
   {
     "id": "D10",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "supabase/migrations/0002_crm.sql",
+    "teste": "tests/integration/d01-d29-esquema.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/d01-d29-esquema.test.ts: «D01–D29 · esquema e carga D10 · green.audit_logs tem as colunas do legado e recebe todas as linhas» passou · 9 colunas do legado presentes em green.audit_logs e linhas sintéticas carregadas com os mesmos IDs"
   },
   {
     "id": "D11",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "supabase/migrations/0002_crm.sql",
+    "teste": "tests/integration/d01-d29-esquema.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/d01-d29-esquema.test.ts: «D01–D29 · esquema e carga D11 · green.plans tem as colunas do legado e recebe todas as linhas» passou · 11 colunas do legado presentes em green.plans e linhas sintéticas carregadas com os mesmos IDs"
   },
   {
     "id": "D12",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "supabase/migrations/0002_crm.sql",
+    "teste": "tests/integration/d01-d29-esquema.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/d01-d29-esquema.test.ts: «D01–D29 · esquema e carga D12 · green.quotes tem as colunas do legado e recebe todas as linhas» passou · 13 colunas do legado presentes em green.quotes e linhas sintéticas carregadas com os mesmos IDs"
   },
   {
     "id": "D13",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "supabase/migrations/0002_crm.sql",
+    "teste": "tests/integration/d01-d29-esquema.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/d01-d29-esquema.test.ts: «D01–D29 · esquema e carga D13 · green.quote_options tem as colunas do legado e recebe todas as linhas» passou · 24 colunas do legado presentes em green.quote_options e linhas sintéticas carregadas com os mesmos IDs"
   },
   {
     "id": "D14",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "supabase/migrations/0002_crm.sql",
+    "teste": "tests/integration/d01-d29-esquema.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/d01-d29-esquema.test.ts: «D01–D29 · esquema e carga D14 · green.sales tem as colunas do legado e recebe todas as linhas» passou · 29 colunas do legado presentes em green.sales e linhas sintéticas carregadas com os mesmos IDs"
   },
   {
     "id": "D15",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "supabase/migrations/0002_crm.sql",
+    "teste": "tests/integration/d01-d29-esquema.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/d01-d29-esquema.test.ts: «D01–D29 · esquema e carga D15 · green.commission_installments tem as colunas do legado e recebe todas as linhas» passou · 25 colunas do legado presentes em green.commission_installments e linhas sintéticas carregadas com os mesmos IDs"
   },
   {
     "id": "D16",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "supabase/migrations/0002_crm.sql",
+    "teste": "tests/integration/d01-d29-esquema.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/d01-d29-esquema.test.ts: «D01–D29 · esquema e carga D16 · green.sale_implantation_checklist tem as colunas do legado e recebe todas as linhas» passou · 13 colunas do legado presentes em green.sale_implantation_checklist e linhas sintéticas carregadas com os mesmos IDs"
   },
   {
     "id": "D17",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "supabase/migrations/0002_crm.sql",
+    "teste": "tests/integration/d01-d29-esquema.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/d01-d29-esquema.test.ts: «D01–D29 · esquema e carga D17 · green.import_batches tem as colunas do legado e recebe todas as linhas» passou · 10 colunas do legado presentes em green.import_batches e linhas sintéticas carregadas com os mesmos IDs"
   },
   {
     "id": "D18",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "supabase/migrations/0002_crm.sql",
+    "teste": "tests/integration/d01-d29-esquema.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/d01-d29-esquema.test.ts: «D01–D29 · esquema e carga D18 · green.import_rows tem as colunas do legado e recebe todas as linhas» passou · 12 colunas do legado presentes em green.import_rows e linhas sintéticas carregadas com os mesmos IDs"
   },
   {
     "id": "D19",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "supabase/migrations/0002_crm.sql",
+    "teste": "tests/integration/d01-d29-esquema.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/d01-d29-esquema.test.ts: «D01–D29 · esquema e carga D19 · green.password_vault tem as colunas do legado e recebe todas as linhas» passou · 15 colunas do legado presentes em green.password_vault e linhas sintéticas carregadas com os mesmos IDs"
   },
   {
     "id": "D20",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "supabase/migrations/0002_crm.sql",
+    "teste": "tests/integration/d01-d29-esquema.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/d01-d29-esquema.test.ts: «D01–D29 · esquema e carga D20 · green.ad_campaigns tem as colunas do legado e recebe todas as linhas» passou · 21 colunas do legado presentes em green.ad_campaigns e linhas sintéticas carregadas com os mesmos IDs"
   },
   {
     "id": "D21",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "supabase/migrations/0002_crm.sql",
+    "teste": "tests/integration/d01-d29-esquema.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/d01-d29-esquema.test.ts: «D01–D29 · esquema e carga D21 · green.ad_sets tem as colunas do legado e recebe todas as linhas» passou · 21 colunas do legado presentes em green.ad_sets e linhas sintéticas carregadas com os mesmos IDs"
   },
   {
     "id": "D22",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "supabase/migrations/0002_crm.sql",
+    "teste": "tests/integration/d01-d29-esquema.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/d01-d29-esquema.test.ts: «D01–D29 · esquema e carga D22 · green.ads tem as colunas do legado e recebe todas as linhas» passou · 23 colunas do legado presentes em green.ads e linhas sintéticas carregadas com os mesmos IDs"
   },
   {
     "id": "D23",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "supabase/migrations/0002_crm.sql",
+    "teste": "tests/integration/d01-d29-esquema.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/d01-d29-esquema.test.ts: «D01–D29 · esquema e carga D23 · green.commission_grades tem as colunas do legado e recebe todas as linhas» passou · 10 colunas do legado presentes em green.commission_grades e linhas sintéticas carregadas com os mesmos IDs"
   },
   {
     "id": "D24",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "supabase/migrations/0002_crm.sql",
+    "teste": "tests/integration/d01-d29-esquema.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/d01-d29-esquema.test.ts: «D01–D29 · esquema e carga D24 · green.commission_grade_versions tem as colunas do legado e recebe todas as linhas» passou · 13 colunas do legado presentes em green.commission_grade_versions e linhas sintéticas carregadas com os mesmos IDs"
   },
   {
     "id": "D25",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "supabase/migrations/0002_crm.sql",
+    "teste": "tests/integration/d01-d29-esquema.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/d01-d29-esquema.test.ts: «D01–D29 · esquema e carga D25 · green.commission_rules tem as colunas do legado e recebe todas as linhas» passou · 17 colunas do legado presentes em green.commission_rules e linhas sintéticas carregadas com os mesmos IDs"
   },
   {
     "id": "D26",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "supabase/migrations/0002_crm.sql",
+    "teste": "tests/integration/d01-d29-esquema.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/d01-d29-esquema.test.ts: «D01–D29 · esquema e carga D26 · green.commission_rule_installments tem as colunas do legado e recebe todas as linhas» passou · 10 colunas do legado presentes em green.commission_rule_installments e linhas sintéticas carregadas com os mesmos IDs"
   },
   {
     "id": "R120",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/meta.ts",
+    "teste": "tests/integration/j11-meta.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j11-meta.test.ts: «J11 · webhook verifica a assinatura do GET e devolve o challenge como texto» passou · observado: GET /green_meta_leads/webhook · legado: GET /green_meta_leads/webhook (Meta_webhook::index)"
   },
   {
     "id": "R121",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/meta.ts",
+    "teste": "tests/integration/j11-meta.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j11-meta.test.ts: «J11 · webhook valida os bytes originais, o limite de 2 MiB e o formato» passou · observado: POST /green_meta_leads/webhook · legado: POST /green_meta_leads/webhook (Meta_webhook::index)"
   },
   {
     "id": "R122",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/meta.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R122 R123 R124 R125 R128 · V51 V52 V54 · leads do Meta» passou (desktop e mobile) · observado: GET /green_meta_leads · legado: GET /green_meta_leads/ (Green_meta_leads::index)"
   },
   {
     "id": "R123",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/app.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R122 R123 R124 R125 R128 · V51 V52 V54 · leads do Meta» passou (desktop e mobile) · observado: GET /green_meta_leads/index · legado: GET /green_meta_leads/index (Green_meta_leads::index)"
   },
   {
     "id": "R124",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/meta.ts",
+    "teste": "tests/integration/j11-meta.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j11-meta.test.ts: «J11 · tela, sincronização e permissões lista sem o payload bruto e respeita as permissões» passou · observado: GET /api/meta/leads · legado: POST /green_meta_leads/list_data (Green_meta_leads::list_data)"
   },
   {
     "id": "R125",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/meta.tsx",
+    "teste": "tests/integration/j11-meta.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j11-meta.test.ts: «J11 · tela, sincronização e permissões lista sem o payload bruto e respeita as permissões» passou · observado: GET /api/meta/leads/:id · legado: POST /green_meta_leads/lead_modal_form (Green_meta_leads::lead_modal_form)"
   },
   {
     "id": "R126",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/meta.ts",
+    "teste": "tests/integration/j11-meta.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j11-meta.test.ts: «J11 · tela, sincronização e permissões sincroniza os formulários com paginação e conta duplicados» passou · observado: POST /api/meta/sync · legado: POST /green_meta_leads/sync (Green_meta_leads::sync)"
   },
   {
     "id": "R127",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/meta.ts",
+    "teste": "tests/integration/j11-meta.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j11-meta.test.ts: «J11 · tela, sincronização e permissões reprocessa um registro com erro» passou · observado: POST /api/meta/reprocess · legado: POST /green_meta_leads/reprocess (Green_meta_leads::reprocess)"
   },
   {
     "id": "R128",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/meta.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R122 R123 R124 R125 R128 · V51 V52 V54 · leads do Meta» passou (desktop e mobile) · observado: GET /green_meta_leads/settings · legado: GET /green_meta_leads/settings (Green_meta_leads::settings)"
   },
   {
     "id": "R129",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/routes/meta.ts",
+    "teste": "tests/integration/j11-meta.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j11-meta.test.ts: «J11 · tela, sincronização e permissões sincroniza os formulários com paginação e conta duplicados» passou · observado: POST /api/meta/settings · legado: POST /green_meta_leads/save_settings (Green_meta_leads::save_settings)"
   },
   {
     "id": "V51",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/meta.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R122 R123 R124 R125 R128 · V51 V52 V54 · leads do Meta» passou (desktop e mobile) · rótulos, colunas e ações de meta_leads/Views/index.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V52",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/meta.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R122 R123 R124 R125 R128 · V51 V52 V54 · leads do Meta» passou (desktop e mobile) · rótulos, colunas e ações de meta_leads/Views/modal_lead.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V53",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/users.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «V43 V53 · usuários e permissões com as flags do legado» passou (desktop e mobile) · rótulos, colunas e ações de meta_leads/Views/permissions.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "V54",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/meta.tsx",
+    "teste": "tests/e2e/paridade-telas.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/paridade-telas.spec.ts: «R122 R123 R124 R125 R128 · V51 V52 V54 · leads do Meta» passou (desktop e mobile) · rótulos, colunas e ações de meta_leads/Views/settings.php conferidos no navegador; aparência não comparada com o legado em execução"
   },
   {
     "id": "D27",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "supabase/migrations/0003_meta.sql",
+    "teste": "tests/integration/d01-d29-esquema.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/d01-d29-esquema.test.ts: «D01–D29 · esquema e carga D27 · green.meta_raw_leads tem as colunas do legado e recebe todas as linhas» passou · 25 colunas do legado presentes em green.meta_raw_leads e linhas sintéticas carregadas com os mesmos IDs"
   },
   {
     "id": "D28",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "supabase/migrations/0003_meta.sql",
+    "teste": "tests/integration/d01-d29-esquema.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/d01-d29-esquema.test.ts: «D01–D29 · esquema e carga D28 · green.meta_sync_runs tem as colunas do legado e recebe todas as linhas» passou · 10 colunas do legado presentes em green.meta_sync_runs e linhas sintéticas carregadas com os mesmos IDs"
   },
   {
     "id": "D29",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "supabase/migrations/0003_meta.sql",
+    "teste": "tests/integration/d01-d29-esquema.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/d01-d29-esquema.test.ts: «D01–D29 · esquema e carga a lista cobre as 29 tabelas do legado»; «D01–D29 · esquema e carga a lista de colunas confere com os instaladores de referencia/»; «D01–D29 · esquema e carga D01 · green.clients tem as colunas do legado e recebe todas as linhas»; «D01–D29 · esquema e carga D02 · green.client_contacts tem as colunas do legado e recebe todas as linhas»; «D01–D29 · esquema e carga D03 · green.operators tem as colunas do legado e recebe todas as linhas»; «D01–D29 · esquema e carga D04 · green.lead_statuses tem as colunas do legado e recebe todas as linhas»; «D01–D29 · esquema e carga D05 · green.sources tem as colunas do legado e recebe todas as linhas»; «D01–D29 · esquema e carga D06 · green.leads tem as colunas do legado e recebe todas as linhas»; «D01–D29 · esquema e carga D07 · green.interactions tem as colunas do legado e recebe todas as linhas»; «D01–D29 · esquema e carga D08 · green.lead_lives tem as colunas do legado e recebe todas as linhas»; «D01–D29 · esquema e carga D09 · green.tasks tem as colunas do legado e recebe todas as linhas»; «D01–D29 · esquema e carga D10 · green.audit_logs tem as colunas do legado e recebe todas as linhas»; «D01–D29 · esquema e carga D11 · green.plans tem as colunas do legado e recebe todas as linhas»; «D01–D29 · esquema e carga D12 · green.quotes tem as colunas do legado e recebe todas as linhas»; «D01–D29 · esquema e carga D13 · green.quote_options tem as colunas do legado e recebe todas as linhas»; «D01–D29 · esquema e carga D14 · green.sales tem as colunas do legado e recebe todas as linhas»; «D01–D29 · esquema e carga D15 · green.commission_installments tem as colunas do legado e recebe todas as linhas»; «D01–D29 · esquema e carga D16 · green.sale_implantation_checklist tem as colunas do legado e recebe todas as linhas»; «D01–D29 · esquema e carga D17 · green.import_batches tem as colunas do legado e recebe todas as linhas»; «D01–D29 · esquema e carga D18 · green.import_rows tem as colunas do legado e recebe todas as linhas»; «D01–D29 · esquema e carga D19 · green.password_vault tem as colunas do legado e recebe todas as linhas»; «D01–D29 · esquema e carga D20 · green.ad_campaigns tem as colunas do legado e recebe todas as linhas»; «D01–D29 · esquema e carga D21 · green.ad_sets tem as colunas do legado e recebe todas as linhas»; «D01–D29 · esquema e carga D22 · green.ads tem as colunas do legado e recebe todas as linhas»; «D01–D29 · esquema e carga D23 · green.commission_grades tem as colunas do legado e recebe todas as linhas»; «D01–D29 · esquema e carga D24 · green.commission_grade_versions tem as colunas do legado e recebe todas as linhas»; «D01–D29 · esquema e carga D25 · green.commission_rules tem as colunas do legado e recebe todas as linhas»; «D01–D29 · esquema e carga D26 · green.commission_rule_installments tem as colunas do legado e recebe todas as linhas»; «D01–D29 · esquema e carga D27 · green.meta_raw_leads tem as colunas do legado e recebe todas as linhas»; «D01–D29 · esquema e carga D28 · green.meta_sync_runs tem as colunas do legado e recebe todas as linhas»; «D01–D29 · esquema e carga D29 · green.meta_webhook_events tem as colunas do legado e recebe todas as linhas» passou · 15 colunas do legado presentes em green.meta_webhook_events e linhas sintéticas carregadas com os mesmos IDs"
   },
   {
     "id": "J01",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/api/src/auth.ts",
+    "teste": "tests/e2e/j01-acesso.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/j01-acesso.spec.ts, tests/integration/j01-j02-ficha.test.ts, tests/integration/j01-usuarios.test.ts: «J01 · admin vê o menu completo e navega»; «J01 · equipe sem flags: menu, acesso direto e API coerentes»; «J01 · conta inativa não entra»; «J01 · sessão revogada bloqueia a próxima operação e volta ao login»; «J01 · acesso recusa sem sessão, com token inválido, inativo e sem vínculo»; «J01 · acesso revogar a sessão ou desativar a conta bloqueia a próxima operação»; «J01 · acesso aplica as flags nos mesmos pontos do legado»; «J01 · acesso o papel da API não é dono e o navegador não tem acesso ao schema»; «J01 · usuários e permissões é exclusivo de administrador, mesmo para quem tem todas as flags»; «J01 · usuários e permissões cria com todas as flags explícitas, sem expor senha, e elas valem na API»; «J01 · usuários e permissões audita somente o que mudou»; «J01 · usuários e permissões valida os dados, desfaz tudo se a senha for curta e não deixa o administrador se trancar fora»; «J01 · usuários e permissões encerrar sessões e desativar valem na operação seguinte» passou (desktop e mobile) · ressalva: Autenticação local; o login pelo Supabase Auth não foi exercitado."
   },
   {
     "id": "J02",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/lead-record.tsx",
+    "teste": "tests/e2e/j02-ficha.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/j02-ficha.spec.ts, tests/integration/j01-j02-ficha.test.ts: «J02 · cadastra PF e PJ, edita contatos e vidas, abre as 11 abas e persiste após recarregar»; «J02 · cadastro PF/PJ e ficha cadastra PF, gera códigos, contato e auditoria»; «J02 · cadastro PF/PJ e ficha deduplica por telefone sem apagar documento (D-002) e gera outra oportunidade»; «J02 · cadastro PF/PJ e ficha edita registrando antes/depois e preserva o follow-up (D-003)»; «J02 · cadastro PF/PJ e ficha mantém contatos, vidas, interações e tarefas após recarregar»; «J02 · cadastro PF/PJ e ficha cadastra PJ e aplica os filtros da capa»; «J02 · cadastro PF/PJ e ficha exclui logicamente» passou (desktop e mobile)"
   },
   {
     "id": "J03",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "apps/web/src/pages/kanban.tsx",
+    "teste": "tests/e2e/j03-funil.spec.ts",
+    "evidencia": "npm run evidencias · tests/e2e/j03-funil.spec.ts: «J03 · perda exige motivo, Vendido direto é recusado e o histórico não duplica» passou (desktop e mobile)"
   },
   {
     "id": "J04",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "packages/db/src/services/tasks.ts",
+    "teste": "tests/integration/j04-j09-jornadas.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j04-j09-jornadas.test.ts, tests/e2e/j09-gestao.spec.ts: «J04 · tarefa da ficha e follow-up de reajuste têm os mesmos IDs, responsável, datas e estados na lista e na ficha, antes e depois de concluir»; «J04 e J09 · reajuste gera follow-up que aparece e é concluído nas tarefas» passou (desktop e mobile)"
   },
   {
     "id": "J05",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "packages/db/src/services/quotes.ts",
+    "teste": "tests/integration/j05-cotacao-venda.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j05-cotacao-venda.test.ts, tests/e2e/j05-cotacao-venda.spec.ts: «J05 · cotação, aceite e conversão cria cotação com duas opções e calcula a diferença sobre o valor pago»; «J05 · cotação, aceite e conversão não converte antes do aceite»; «J05 · cotação, aceite e conversão seleciona a segunda, envia e aceita: lead vai para Negociação com interação»; «J05 · cotação, aceite e conversão usa o status Proposta aceita quando a equipe o cadastrou; sem opção escolhida vale a primeira»; «J05 · cotação, aceite e conversão converte a opção selecionada uma única vez, mesmo com duplo clique»; «J05 · venda direta e checklist valida antes de gravar e não deixa cliente rápido órfão»; «J05 · venda direta e checklist converte a partir do lead com os dados herdados»; «J05 · venda direta e checklist cria venda direta com cliente rápido, registra notas manuais e sincroniza o checklist»; «J05 · compara duas opções, aceita a segunda, converte e confere o checklist» passou (desktop e mobile)"
   },
   {
     "id": "J06",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "packages/db/src/services/grades.ts",
+    "teste": "tests/integration/j06-grades.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j06-grades.test.ts, tests/e2e/j07-comissoes.spec.ts: «J06 · grades, vigência e regras gerenciar exige a flag estrita; ver é da equipe»; «J06 · grades, vigência e regras sem regra compatível a venda é registrada e identificada»; «J06 · grades, vigência e regras sem versão vigente na data»; «J06 · grades, vigência e regras aplica operadora+plano operadora+tipo operadora nome, pelo menor ID»; «J06 · grades, vigência e regras duplica a versão e usa a nova somente a partir da vigência, sem alterar vendas anteriores»; «J06 · grades, vigência e regras empate de vigência fica com o maior ID e versão sem início perde para versão datada»; «J06 · grades, vigência e regras prévia informa no_grade, no_version e no_rule sem gravar»; «J06/J07 · grade, versão e regra pela tela; venda gera parcelas; baixa, estorno, cancelamento e nova agenda» passou (desktop e mobile)"
   },
   {
     "id": "J07",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "packages/db/src/services/commissions.ts",
+    "teste": "tests/integration/j07-comissoes.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j07-comissoes.test.ts, tests/e2e/j07-comissoes.spec.ts: «J07 · baixas, recálculo, ajuste, estorno e cancelamento gera três parcelas de R$ 500»; «J07 · baixas, recálculo, ajuste, estorno e cancelamento baixa parcial, depois total, e excedente vira Divergente»; «J07 · baixas, recálculo, ajuste, estorno e cancelamento duas baixas simultâneas somam os dois valores»; «J07 · baixas, recálculo, ajuste, estorno e cancelamento recalcular exige permissão estrita e preserva o que já foi recebido»; «J07 · baixas, recálculo, ajuste, estorno e cancelamento ajuste manual, estorno e cancelamento fecham com os totais»; «J07 · baixas, recálculo, ajuste, estorno e cancelamento geração manual cancela o previsto e acrescenta o bônus»; «J06/J07 · grade, versão e regra pela tela; venda gera parcelas; baixa, estorno, cancelamento e nova agenda» passou (desktop e mobile) · ressalva: Recalcular mantém as recebidas, mas recria a agenda inteira (D-007)."
   },
   {
     "id": "J08",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "packages/db/src/services/imports.ts",
+    "teste": "tests/integration/j08-importacao.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j08-importacao.test.ts, tests/e2e/j08-importacao.spec.ts: «J08 · importação XLSX, XLS e CSV xlsx: prévia não grava, confirmação concilia e não repete»; «J08 · importação XLSX, XLS e CSV xls: prévia não grava, confirmação concilia e não repete»; «J08 · importação XLSX, XLS e CSV csv: prévia não grava, confirmação concilia e não repete»; «J08 · importação XLSX, XLS e CSV linha com erro bloqueia a confirmação inteira»; «J08 · importação XLSX, XLS e CSV escolhe a aba anual, aceita célula de data do Excel e não duplica o cliente pelo documento»; «J08 · importação XLSX, XLS e CSV recusa outros formatos, arquivo corrompido e planilha vazia»; «J08 · importa pela tela: prévia sem vendas, confirmação e relatório» passou (desktop e mobile)"
   },
   {
     "id": "J09",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "packages/db/src/services/quality.ts",
+    "teste": "tests/integration/j04-j09-jornadas.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j04-j09-jornadas.test.ts, tests/integration/j09-gestao.test.ts, tests/e2e/j09-gestao.spec.ts: «J09 · pendência resolvida, anúncio vinculado, painel e ROI sem gasto a pendência some ao corrigir o lead e os valores do ROI e do painel se reproduzem pelas parcelas»; «J09 · dados pendentes classifica por gravidade e cliente e resume por tipo»; «J09 · anúncios cria, filtra, edita e exclui, convertendo números como o legado»; «J09 · anúncios exige as permissões do legado»; «J09 · anúncios ROI por venda só considera leads com campanha ou anúncio»; «J09 · pendências apontam o lead e anúncios são cadastrados pela tela» passou (desktop e mobile)"
   },
   {
     "id": "J10",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "packages/db/src/services/passwords.ts",
+    "teste": "tests/integration/j10-cofre.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j10-cofre.test.ts, tests/e2e/j10-cofre.spec.ts: «J10 · cofre grava cifrado, com nonce único, e não devolve a senha em nenhuma listagem»; «J10 · cofre revela sem cache, registra a cópia e não deixa segredo na auditoria»; «J10 · cofre editar com a senha em branco mantém a atual; informar outra troca»; «J10 · cofre separa ver, administrar e revelar; revelar é estrito»; «J10 · cofre chave errada ou registro trocado não revela, e a rotação mantém a leitura»; «J10 · cofre sem chave configurada lista, mas não grava nem revela»; «J10 · cofre exclui logicamente e registra»; «J10 · cofre não escreve senha, token nem parâmetros de busca nos logs»; «J10 · cria, edita sem trocar a senha, revela, copia e exclui» passou (desktop e mobile)"
   },
   {
     "id": "J11",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "packages/db/src/services/meta.ts",
+    "teste": "tests/integration/j11-meta.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j11-meta.test.ts, tests/e2e/j11-meta.spec.ts: «J11 · webhook verifica a assinatura do GET e devolve o challenge como texto»; «J11 · webhook responde 503 sem configuração»; «J11 · webhook valida os bytes originais, o limite de 2 MiB e o formato»; «J11 · webhook ignora outra página, outro campo e IDs inválidos; reentrega não duplica»; «J11 · webhook responde 500 quando não consegue guardar, para a Meta reenviar»; «J11 · fila e gravação no CRM o worker restrito cria cliente, contato, oportunidade, histórico e registro bruto»; «J11 · fila e gravação no CRM queda depois de gravar: a trava vence em 10 minutos e a reentrega não duplica»; «J11 · fila e gravação no CRM reservas simultâneas pegam eventos diferentes»; «J11 · fila e gravação no CRM falhas esperam 60, 300… segundos e a oitava encerra, sem guardar a URL»; «J11 · fila e gravação no CRM entradas concorrentes criam um só lead e um só cliente»; «J11 · fila e gravação no CRM D-019 · formulário não renomeia nem apaga dados de cliente existente»; «J11 · tela, sincronização e permissões lista sem o payload bruto e respeita as permissões»; «J11 · tela, sincronização e permissões sincroniza os formulários com paginação e conta duplicados»; «J11 · tela, sincronização e permissões reprocessa um registro com erro»; «J11 · tela, sincronização e permissões o processo do worker consome a fila e registra o heartbeat»; «J11 · formulário configurado, sincronização pela tela e lead aberto no CRM»; «J11 · equipe sem flags consulta os leads, mas não sincroniza nem configura» passou (desktop e mobile) · ressalva: Graph API simulada localmente; nenhuma chamada à Meta real."
   },
   {
     "id": "J12",
-    "status": "pendente",
-    "destino": "",
-    "teste": "",
-    "evidencia": ""
+    "status": "validado",
+    "destino": "packages/db/src/migration/legacy.ts",
+    "teste": "tests/integration/j12-migracao.test.ts",
+    "evidencia": "npm run evidencias · tests/integration/j12-migracao.test.ts: «J12 · leitura da exportação interpreta INSERT dos dois formatos como dado, sem executar nada»; «J12 · leitura da exportação lê permissões serializadas pelo PHP e a cifra antiga, recusando chave errada»; «J12 · carga o ensaio faz o caminho inteiro e não grava nada»; «J12 · carga sem a chave antiga bloqueia; com a decisão registrada preserva o segredo cifrado»; «J12 · carga órfão e valor financeiro fora da lista bloqueiam até haver decisão»; «J12 · carga aplica, concilia contagens e centavos e não leva dado pessoal ao relatório»; «J12 · carga preserva IDs, textos, datas, excluídos, auditoria, origem Meta, permissões e fila»; «J12 · carga repetir a carga não muda nada e um delta atualiza só o que mudou»; «J12 · jornada sobre a base migrada Meta → ficha → cotação → venda → comissão → painel»; «J12 · jornada sobre a base migrada reiniciar web e worker não perde nada nem processa de novo»; «J12 · jornada sobre a base migrada nova carga depois do uso é bloqueada e não apaga o que foi criado»; «J12 · rollback um registro recusado pelo banco desfaz a carga inteira, inclusive os cadastros iniciais»; «J12 · rollback destino com dados próprios nunca é sobrescrito» passou · ressalva: Base sintética; uma exportação real do sistema antigo ainda não foi ensaiada."
   }
 ]

@@ -1,9 +1,12 @@
 # Retomada
 
-Fase 2 · fatias A–H entregues com interface (2026-12-12). Fase 3 (migração e entrega) em andamento.
+Fases 2 e 3 entregues localmente (2026-12-12). `node conferir.mjs`: R 129/129, V 51/54, D 29/29, J 12/12.
+Nada foi publicado e nenhum sistema externo foi acessado.
 
 ## Próxima ação
-.env.example, Dockerfile, .dockerignore, README e docs/DEPLOY.md. Por último progresso/itens.json.
+Depende do responsável: (1) V40–V42 (código morto no legado): dispensar ou acrescentar ao painel;
+(2) decidir D-005, D-007, D-008, D-016, D-017; (3) janela de homologação (docs/DEPLOY.md e docs/MIGRACAO.md)
+com Supabase, Railway, Meta, exportação real e acesso ao sistema antigo para comparar a aparência.
 
 ## Feito
 - Fundação: workspace pnpm, migrações SQL (schema privado, RLS, papéis), auth local/Supabase, permissões.
@@ -14,10 +17,11 @@ Fase 2 · fatias A–H entregues com interface (2026-12-12). Fase 3 (migração 
 - Fatia G: cofre (R090–R096), AES-256-GCM, rotação por CLI.
 - Fatia H: Meta Lead Ads (R120–R129): webhook HMAC, fila no PostgreSQL, apps/worker, lista/detalhe/configurações.
 - J12: importador de mysqldump (`legacy:import`), massa sintética (`legacy:sample`), `admin:link`, docs/MIGRACAO.md.
-- Testes: `npx vitest run` 92/92; `npx playwright test` 30/30 (J01–J11 nas duas larguras); lint, typecheck e build limpos.
-- `node scripts/build.mjs` + fumaça do pacote (migrate, seed, create-user, api) OK.
-- Ainda sem: Dockerfile, .env.example, README, DEPLOY. `progresso/itens.json` não preenchido
-  (preencher com evidência por rota exercitada nos testes; nada marcado sem prova).
+- Entrega: Dockerfile, .env.example, README, docs/DEPLOY.md, TLS com CA própria.
+- Conferência tela a tela: tela "Usuários e permissões" (V43/V53, faltava), relatório de importação em endereço
+  próprio, responsável pré-preenchido em tarefa nova, detalhes do comparador de cotações e dicas de botões.
+- Evidências: `npm run evidencias` roda tudo, registra as chamadas de cada caso e refaz progresso/itens.json
+  (mapa em scripts/evidencias-mapa.mjs; só marca se o caso passou e a chamada foi observada).
 
 ## Ambiente
 - Node 23.11.1, pnpm 10.15.0, git 2.46. Sem Docker, psql ou Supabase CLI. PostgreSQL 17 via `embedded-postgres`.
@@ -36,10 +40,11 @@ Colunas de users/roles/settings do RISE, cifra do CodeIgniter 4 e fuso das datas
 6. Sem o painel do RISE, "/" abre o Green Dashboard.
 
 ## Divergências
-`docs/DIFERENCAS.md` (D-001 a D-020). D-001 crítica para a migração; D-005, D-007, D-008, D-016 e D-017 pedem decisão do usuário.
+`docs/DIFERENCAS.md` (D-001 a D-021). D-001 crítica para a migração; D-005, D-007, D-008, D-016 e D-017 pedem decisão do usuário.
 
 ## Bloqueios externos
-Sem credenciais Supabase/Railway/Meta. Sem ambiente legado para comparação visual.
+Sem credenciais Supabase/Railway/Meta. Sem ambiente legado para comparação visual. Sem Docker: a imagem não foi
+construída. Login pelo Supabase Auth não exercitado. Migração só ensaiada com massa sintética.
 
 ## Registro
 - 2026-12-12: pacote extraído; preparar/conferir OK (0/224); git local.
@@ -50,3 +55,4 @@ Sem credenciais Supabase/Railway/Meta. Sem ambiente legado para comparação vis
 - 2026-12-12: fatia G validada (servidor e tela).
 - 2026-12-12: fatia H validada (vitest j11 15/15 com Graph simulada; Playwright j11 nas duas larguras). Sem teste contra a Meta real.
 - 2026-12-12: J12 validada com dados sintéticos (13 testes + ensaio pelos comandos de dist/).
+- 2026-12-12: paridade de conteúdo no navegador (17 casos × 2 larguras), usuários, J04/J09/J10 completadas; 221/224.

@@ -115,4 +115,21 @@ describe("J10 · cofre", () => {
     expect((await stored(id)).deleted).toBe(true);
     expect((await admin.post(`/api/passwords/${id}/reveal`)).status).toBe(404);
   });
+
+  it("não escreve senha, token nem parâmetros de busca nos logs", async () => {
+    const lines: string[] = [];
+    const config = loadConfig({ NODE_ENV: "test", DATABASE_URL: t.url, AUTH_MODE: "local", LOCAL_AUTH_SECRET: "segredo-local-somente-para-testes-0123456789", VAULT_KEYS: `1:${VAULT_KEY_1}` });
+    const app = await buildApp({ db: t.apiDb, config, logger: true, logStream: { write: (line) => void lines.push(line) } });
+    const login = await app.inject({ method: "POST", url: "/api/auth/local-login", payload: { email: "admin@example.test", password: "senha-de-teste-123" } });
+    const headers = { authorization: `Bearer ${login.json().token}` };
+    await app.inject({ method: "POST", url: "/api/passwords", headers, payload: { title: "Com log", password: SECRET } });
+    await app.inject({ method: "POST", url: `/api/passwords/${id}/reveal`, headers, payload: {} });
+    await app.inject({ method: "GET", url: "/api/passwords?search=termo-pesquisado", headers });
+    await app.inject({ method: "POST", url: "/api/passwords", headers, payload: { title: "x".repeat(5000), password: SECRET } }); // recusado pelo banco
+    await app.close();
+
+    const log = lines.join("");
+    expect(log).toContain(`/api/passwords/${id}/reveal`);
+    for (const secret of [SECRET, "senha-de-teste-123", login.json().token, "termo-pesquisado"]) expect(log).not.toContain(secret);
+  });
 });

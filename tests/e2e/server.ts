@@ -6,6 +6,7 @@ import { buildApp } from "../../apps/api/src/app";
 import { loadConfig } from "../../apps/api/src/config";
 import { startCluster } from "../support/cluster";
 import { fakeLead, GRAPH_TOKEN, PAGE_ID, startGraph } from "../support/graph";
+import { logRoute } from "../support/route-log";
 import { E2E } from "./env";
 
 const cluster = await startCluster({ dir: `.tmp/pg-e2e-${process.pid}`, port: E2E.pgPort });
@@ -44,6 +45,7 @@ const config = loadConfig({
 });
 const db = createDatabase({ connectionString: config.DATABASE_URL, max: 8 });
 const app = await buildApp({ db, config, webRoot: resolve("dist/web") });
+app.server.on("request", (request, response) => response.on("finish", () => logRoute(request.method!, request.url!, response.statusCode)));
 await app.listen({ port: E2E.port, host: "127.0.0.1" });
 console.log("E2E-READY");
 

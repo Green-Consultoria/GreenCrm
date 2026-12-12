@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
-import { inject } from "vitest";
+import { expect, inject } from "vitest";
 import { createDatabase, createUser, type NewUser } from "@green/db";
 import { buildApp } from "../../apps/api/src/app";
 import { loadConfig } from "../../apps/api/src/config";
+import { logRoute } from "./route-log";
 
 export const PASSWORD = "senha-de-teste-123";
 /** Chaves artificiais, usadas somente nos testes. */
@@ -44,6 +45,15 @@ export async function createTestApp(env: Record<string, string> = {}) {
   const config = loadConfig({ NODE_ENV: "test", DATABASE_URL: database.url, AUTH_MODE: "local", LOCAL_AUTH_SECRET: "segredo-local-somente-para-testes-0123456789", VAULT_KEYS: `1:${VAULT_KEY_1}`, ...env });
   const app = await buildApp({ db: database.apiDb, config });
   await app.ready();
+  if (process.env.ROUTE_LOG) {
+    const send = app.inject.bind(app) as (options: any) => Promise<any>;
+    app.inject = (async (options: any) => {
+      const response = await send(options);
+      const { testPath, currentTestName } = expect.getState();
+      logRoute(options.method ?? "GET", String(options.url), response.statusCode, { file: testPath, test: currentTestName });
+      return response;
+    }) as typeof app.inject;
+  }
 
   async function login(user: Partial<NewUser> & { email: string }) {
     const id = await createUser(database.owner, { firstName: user.email.split("@")[0]!, password: PASSWORD, ...user });
