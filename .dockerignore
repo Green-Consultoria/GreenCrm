@@ -1,0 +1,25 @@
+# O contexto leva só o necessário para o build. Nada de referência, dados, segredos ou exportações.
+.git
+referencia
+ref-temp-*
+node_modules
+**/node_modules
+dist
+tests
+test-results
+playwright-report
+coverage
+progresso
+guia
+docs
+.env*
+.pgdata
+.tmp
+.supabase
+certs
+green.sql
+*.dump
+*.sql.gz
+ensaio.json
+carga.json
+*.log

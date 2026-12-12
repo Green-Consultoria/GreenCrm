@@ -66,6 +66,9 @@ export interface PoolOptions {
 
 export type Database = Db & { pool: pg.Pool; close(): Promise<void> };
 
+/** TLS sempre verificado. DATABASE_CA (PEM) cobre provedores com autoridade própria, como o Supabase. */
+export const tlsOptions = () => ({ rejectUnauthorized: true, ca: process.env.DATABASE_CA?.replaceAll("\\n", "\n") || undefined });
+
 export function createDatabase({ connectionString, timeZone = "America/Sao_Paulo", max = 10, ssl }: PoolOptions): Database {
   if (!/^[A-Za-z0-9_+\-/]+$/.test(timeZone)) throw new Error("Fuso horário inválido.");
   const pool = new pg.Pool({
@@ -73,7 +76,7 @@ export function createDatabase({ connectionString, timeZone = "America/Sao_Paulo
     max,
     // Requer conexão direta ou pooler em modo de sessão.
     options: `-c search_path=green,public -c TimeZone=${timeZone}`,
-    ssl: ssl ? { rejectUnauthorized: true } : undefined,
+    ssl: ssl ? tlsOptions() : undefined,
     connectionTimeoutMillis: 10_000,
     idleTimeoutMillis: 30_000,
   });

@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import pg from "pg";
+import { tlsOptions } from "./db";
 
 export function findMigrationsDir(start = process.cwd()): string {
   let dir = resolve(start);
@@ -18,7 +19,7 @@ export function findMigrationsDir(start = process.cwd()): string {
 /** Aplica cada migração uma única vez, em transação, sob trava consultiva. */
 export async function migrate(connectionString: string, options: { dir?: string; ssl?: boolean } = {}): Promise<string[]> {
   const dir = options.dir ?? findMigrationsDir();
-  const client = new pg.Client({ connectionString, ssl: options.ssl ? { rejectUnauthorized: true } : undefined });
+  const client = new pg.Client({ connectionString, ssl: options.ssl ? tlsOptions() : undefined });
   await client.connect();
   const applied: string[] = [];
   try {
