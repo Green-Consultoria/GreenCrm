@@ -1,0 +1,95 @@
+/** lista_tasks.php e modal_task.php. */
+import { useState } from "react";
+import { Link } from "react-router";
+import { Check, CirclePlus, Pencil, Search, Trash2 } from "lucide-react";
+import { formatDate, PRIORITIES, TASK_STATUSES } from "@green/domain";
+import { del, post, qs } from "../api";
+import { DataTable, type Column } from "../table";
+import { Badge, dateTimeInput, Field, FormModal, IconButton, Modal, Options, Page, useAction, useApi, useFields, useFresh, useModal } from "../ui";
+
+const options = (record: Record<string, { label: string }>) => Object.entries(record).map(([id, v]) => ({ id, label: v.label }));
+const OPEN = ["aberta", "em_andamento"];
+
+function TaskModal({ id, onClose }: { id?: number; onClose: () => void }) {
+  const meta = useApi<{ members: any[]; leads: any[] }>("/tasks/options");
+  const task = useFresh<{ data: any }>(`/tasks/${id}`, !!id);
+  if (!meta.data || (id && !task.data)) return <Modal title="Tarefa" onClose={onClose}><div className="modal-body text-off">Carregando…</div></Modal>;
+  return <TaskForm task={task.data?.data} meta={meta.data} onClose={onClose} />;
+}
+
+function TaskForm({ task, meta, onClose }: { task?: any; meta: { members: any[]; leads: any[] }; onClose: () => void }) {
+  const f = useFields(task ? { ...task, due_date: dateTimeInput(task.due_date) } : { priority: "media" });
+  return (
+    <FormModal
+      title={task ? "Editar tarefa" : "Nova tarefa"}
+      onClose={onClose}
+      onSubmit={() => {
+        const v = f.values;
+        return post("/tasks", { id: task?.id, lead_id: v.lead_id, title: v.title, description: v.description, due_date: v.due_date, priority: v.priority, responsible_id: v.responsible_id, status: v.status, notes: v.notes });
+      }}
+    >
+      <Field label="Lead"><select className="form-select" {...f.bind("lead_id")}><Options items={meta.leads} /></select></Field>
+      <Field label="Título"><input className="form-control" required {...f.bind("title")} /></Field>
+      <Field label="Descrição"><textarea className="form-control" rows={2} {...f.bind("description")} /></Field>
+      <Field label="Vencimento" col={6}><input className="form-control" type="datetime-local" {...f.bind("due_date")} /></Field>
+      <Field label="Prioridade" col={6}><select className="form-select" {...f.bind("priority")}><Options blank={false} items={options(PRIORITIES)} /></select></Field>
+      <Field label="Responsável" col={6}><select className="form-select" {...f.bind("responsible_id")}><Options items={meta.members.map((m) => ({ id: m.id, label: m.name }))} /></select></Field>
+      {task && <Field label="Status" col={6}><select className="form-select" {...f.bind("status")}><Options blank={false} items={options(TASK_STATUSES)} /></select></Field>}
+      <Field label="Observações"><textarea className="form-control" rows={2} {...f.bind("notes")} /></Field>
+    </FormModal>
+  );
+}
+
+export function TasksPage() {
+  const modal = useModal();
+  const action = useAction();
+  const meta = useApi<{ members: any[] }>("/tasks/options");
+  const filters = useFields({});
+  const [applied, setApplied] = useState<Record<string, unknown>>({});
+  const list = useApi<{ data: any[] }>(`/tasks${qs(applied)}`);
+  const overdue = (t: any) => !!t.due_date && OPEN.includes(t.status) && new Date(t.due_date.replace(" ", "T")).getTime() < Date.now();
+
+  const columns: Column<any>[] = [
+    { title: "Título", value: (t) => t.title },
+    { title: "Cliente", value: (t) => t.client_name || "-" },
+    { title: "Lead", value: (t) => (t.lead_id ? t.lead_code || `GREEN-${t.lead_id}` : "-"), cell: (t) => (t.lead_id ? <Link to={`/green_crm/lead/${t.lead_id}`}>{t.lead_code || `GREEN-${t.lead_id}`}</Link> : "-") },
+    { title: "Prioridade", className: "text-center", value: (t) => PRIORITIES[t.priority as keyof typeof PRIORITIES]?.label, cell: (t) => <Badge className={PRIORITIES[t.priority as keyof typeof PRIORITIES]?.badge ?? "bg-secondary"}>{PRIORITIES[t.priority as keyof typeof PRIORITIES]?.label ?? "-"}</Badge> },
+    { title: "Status", className: "text-center", value: (t) => TASK_STATUSES[t.status as keyof typeof TASK_STATUSES]?.label, cell: (t) => <Badge className={TASK_STATUSES[t.status as keyof typeof TASK_STATUSES]?.badge ?? "bg-secondary"}>{TASK_STATUSES[t.status as keyof typeof TASK_STATUSES]?.label ?? t.status}</Badge> },
+    { title: "Responsável", value: (t) => t.responsible_name || "-" },
+    { title: "Vencimento", value: (t) => formatDate(t.due_date, true), sort: (t) => t.due_date ?? "", cell: (t) => <span className={overdue(t) ? "text-danger" : ""}>{formatDate(t.due_date, true)}</span> },
+    {
+      title: "Ações",
+      className: "option",
+      cell: (t) => (
+        <div className="green-crm-action-group">
+          <IconButton title="Editar" onClick={() => modal((close) => <TaskModal id={t.id} onClose={close} />)}><Pencil size={16} /></IconButton>
+          {OPEN.includes(t.status) && <IconButton title="Concluir" onClick={() => action(() => post(`/tasks/${t.id}/status`, { status: "concluida" }))}><Check size={16} /></IconButton>}
+          <IconButton title="Excluir" onClick={() => action(() => del(`/tasks/${t.id}`), { title: "Excluir tarefa?", label: "Excluir" })}><Trash2 size={16} /></IconButton>
+        </div>
+      ),
+    },
+  ];
+
+  const select = (label: string, name: string, items: { id: string | number; label: string }[]) => (
+    <Field label={label} col={2}><select className="form-select" {...filters.bind(name)}><Options items={items} blank={label} /></select></Field>
+  );
+
+  return (
+    <Page title="Tarefas e lembretes" actions={<button type="button" className="btn btn-primary" onClick={() => modal((close) => <TaskModal onClose={close} />)}><CirclePlus size={16} /> Nova tarefa</button>}>
+      <div className="green-crm-content-panel">
+        <form className="row align-items-end" onSubmit={(e) => { e.preventDefault(); setApplied({ ...filters.values }); }}>
+          {select("Responsável", "responsible_id", (meta.data?.members ?? []).map((m) => ({ id: m.id, label: m.name })))}
+          {select("Status", "status", options(TASK_STATUSES))}
+          {select("Prioridade", "priority", options(PRIORITIES))}
+          {select("Vencimento", "due_filter", [{ id: "overdue", label: "Vencidas" }, { id: "today", label: "Para hoje" }, { id: "upcoming", label: "Próximas" }])}
+          <Field label="Busca" col={2}><input className="form-control" {...filters.bind("search")} /></Field>
+          <div className="col-md-2 mb-3 green-crm-filter-actions">
+            <button type="submit" className="btn btn-primary" title="Aplicar" aria-label="Aplicar"><Search size={16} /></button>
+            <button type="button" className="btn btn-default" onClick={() => { filters.set({ responsible_id: "", status: "", priority: "", due_filter: "", search: "" }); setApplied({}); }}>Limpar</button>
+          </div>
+        </form>
+        <DataTable columns={columns} rows={list.data?.data} error={list.error} onRefresh={() => list.refetch()} />
+      </div>
+    </Page>
+  );
+}

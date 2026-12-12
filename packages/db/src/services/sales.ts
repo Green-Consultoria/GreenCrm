@@ -68,8 +68,8 @@ export async function modelFromLead(db: Db, leadId: number): Promise<Row> {
     client_id: lead.client_id,
     operator_id: lead.current_operator_id,
     plan_name: lead.current_plan_name,
-    // O PHP usa ?: — um valor proposto zerado cai no valor pago atual.
-    sale_value: Number(lead.proposed_value) ? lead.proposed_value : lead.current_paid_value,
+    // $lead->proposed_value ?: $lead->current_paid_value — "0.00" é verdadeiro no PHP; só o vazio cai no valor pago.
+    sale_value: lead.proposed_value || lead.current_paid_value,
     sale_date: await today(db),
     status: "Vendida",
     implantation_status: "pendente",

@@ -1,0 +1,45 @@
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number, readonly data: any = null) {
+    super(message);
+  }
+}
+
+let tokenProvider: () => Promise<string | null> = async () => null;
+let unauthorized: (message: string) => void = () => {};
+
+export function configureApi(options: { token: () => Promise<string | null>; onUnauthorized: (message: string) => void }) {
+  tokenProvider = options.token;
+  unauthorized = options.onUnauthorized;
+}
+
+export async function api<T = any>(path: string, options: { method?: string; body?: unknown; form?: FormData } = {}): Promise<T> {
+  const token = await tokenProvider();
+  const headers: Record<string, string> = {};
+  if (token) headers.authorization = `Bearer ${token}`;
+  if (options.body !== undefined) headers["content-type"] = "application/json";
+  const method = options.method ?? (options.body !== undefined || options.form ? "POST" : "GET");
+
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, { method, headers, body: options.form ?? (options.body !== undefined ? JSON.stringify(options.body) : undefined) });
+  } catch {
+    throw new ApiError("Sem conexão com o servidor.", 0);
+  }
+  const data = response.headers.get("content-type")?.includes("json") ? await response.json() : null;
+  if (!response.ok || data?.success === false) {
+    // 401: sessão expirada. 403 no_access: conta desativada, sem perfil ou sessão revogada.
+    if (response.status === 401 || data?.code === "no_access") unauthorized(data?.code === "no_access" ? data.message : "");
+    throw new ApiError(data?.message ?? "Não foi possível concluir a operação.", response.status, data);
+  }
+  return data as T;
+}
+
+export const post = <T = any>(path: string, body: unknown = {}) => api<T>(path, { method: "POST", body });
+export const del = <T = any>(path: string) => api<T>(path, { method: "DELETE" });
+
+export function qs(params: Record<string, unknown>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) if (value !== undefined && value !== null && value !== "") search.set(key, String(value));
+  const text = search.toString();
+  return text ? `?${text}` : "";
+}

@@ -1,0 +1,443 @@
+/** lista_sales, modal_sale, implantation_checklist e modal_commission_generation. */
+import { useEffect, useState } from "react";
+import { Link } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { Check, CircleCheck, CirclePlus, CircleX, DollarSign, List, Pencil, RefreshCw, Repeat, Search } from "lucide-react";
+import {
+  addMonths, checklistProgress, CHECKLIST_STATUSES, competence, formatDate, formatMoney, formatNumber, IMPLANTATION_STATUSES, MONTH_NAMES,
+  modalRatesFromMultiplier, parseMoney, SALE_STATUSES,
+} from "@green/domain";
+import { api, post, qs } from "../api";
+import { useSession } from "../session";
+import { DataTable, type Column } from "../table";
+import {
+  Badge, entries, Field, FormModal, IconButton, Modal, moneyInput, Options, Page, useAction, useApi, useFields, useFresh, useLookups, useModal, useToast,
+  type Lookups,
+} from "../ui";
+
+const SALE_STATUS_OPTIONS = Object.entries(SALE_STATUSES).map(([id, s]) => ({ id, label: s.label }));
+const IMPLANTATION_OPTIONS = Object.entries(IMPLANTATION_STATUSES).map(([id, s]) => ({ id, label: s.label }));
+
+// ---- Checklist ----
+
+function ChecklistRow({ item, onSaved }: { item: any; onSaved: (data: any) => void }) {
+  const toast = useToast();
+  const [status, setStatus] = useState<string>(item.status);
+  const [notes, setNotes] = useState<string>(item.notes ?? "");
+  const save = async () => {
+    try {
+      const result = await post(`/checklist/${item.id}`, { status, notes });
+      toast(result.message);
+      onSaved(result);
+    } catch (e) {
+      toast((e as Error).message, "danger");
+    }
+  };
+  return (
+    <tr>
+      <td><strong>{item.title}</strong><div className="text-off small">{item.item_key}</div></td>
+      <td><select className="form-select" aria-label={`Status: ${item.title}`} value={status} onChange={(e) => setStatus(e.target.value)}><Options blank={false} items={entries(CHECKLIST_STATUSES)} /></select></td>
+      <td><textarea className="form-control" rows={2} aria-label={`Nota: ${item.title}`} value={notes} onChange={(e) => setNotes(e.target.value)} /></td>
+      <td>{item.status === "concluido" ? <>{formatDate(item.completed_at, true)}<br /><span className="text-off">{item.completed_by_name || "-"}</span></> : "-"}</td>
+      <td className="text-center"><IconButton title={`Salvar item: ${item.title}`} onClick={save}><CircleCheck size={16} /></IconButton></td>
+    </tr>
+  );
+}
+
+function Checklist({ saleId }: { saleId: number }) {
+  const queryClient = useQueryClient();
+  const list = useFresh<{ items: any[]; progress: { completed: number; total: number } }>(`/sales/${saleId}/checklist`);
+  if (!list.data) return <div className="text-off">Carregando…</div>;
+  return (
+    <div>
+      <div className="d-flex justify-content-between align-items-center mb-2">
+        <strong>Checklist de implantação</strong>
+        <span className="badge bg-info">{checklistProgress(list.data.progress.completed, list.data.progress.total)}</span>
+      </div>
+      <div className="table-responsive">
+        <table className="table table-bordered mb-0">
+          <thead><tr><th>Item</th><th>Status</th><th>Nota</th><th>Conclusão</th><th>Ação</th></tr></thead>
+          <tbody>{list.data.items.map((item) => <ChecklistRow key={`${item.id}-${item.status}-${item.completed_at}`} item={item} onSaved={() => queryClient.invalidateQueries()} />)}</tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// ---- Busca de lead/cliente ----
+
+function SearchBox<T extends { id: number; text: string }>({ label, url, selected, onSelect }: { label: string; url: string; selected: T | null; onSelect: (item: T | null) => void }) {
+  const [term, setTerm] = useState("");
+  const [results, setResults] = useState<T[] | null>(null);
+  useEffect(() => {
+    if (!term.trim()) return setResults(null);
+    let active = true;
+    const timer = setTimeout(async () => {
+      const found = await api<T[]>(url, { body: { q: term } }).catch(() => [] as T[]);
+      if (active) setResults(found.slice(0, 30));
+    }, 250);
+    return () => { active = false; clearTimeout(timer); };
+  }, [term, url]);
+
+  if (selected) {
+    return (
+      <div className="d-flex gap-2 align-items-center green-search-selected">
+        <span className="flex-grow-1">{selected.text}</span>
+        <button type="button" className="btn btn-default btn-sm" aria-label={`Limpar ${label}`} onClick={() => onSelect(null)}><CircleX size={14} /></button>
+      </div>
+    );
+  }
+  return (
+    <div className="position-relative">
+      <input className="form-control" type="search" aria-label={label} placeholder="-" value={term} onChange={(e) => setTerm(e.target.value)} />
+      {results && (
+        <ul className="green-search-results">
+          {results.map((item) => (
+            <li key={item.id}><button type="button" onClick={() => { onSelect(item); setTerm(""); setResults(null); }}>{item.text}</button></li>
+          ))}
+          {!results.length && <li className="text-off px-2 py-1">Nenhum resultado</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// ---- Modal de venda ----
+
+interface LeadHit {
+  id: number; text: string; client_id: number; client_name: string; phone: string | null; current_operator_id: number;
+  current_plan: string | null; current_paid_value: string | null; proposed_value: string | null;
+}
+interface ClientHit { id: number; text: string }
+
+const leadHit = (lead: any): LeadHit | null => {
+  if (!lead) return null;
+  const phone = lead.phone_normalized || lead.phone_original;
+  return {
+    id: lead.id, text: [lead.lead_code || `LEAD-${lead.id}`, lead.client_name, phone].filter(Boolean).join(" - "), client_id: lead.client_id,
+    client_name: lead.client_name, phone, current_operator_id: lead.current_operator_id, current_plan: lead.current_plan_name,
+    current_paid_value: lead.current_paid_value, proposed_value: lead.proposed_value,
+  };
+};
+const clientHit = (client: any): ClientHit | null =>
+  client ? { id: client.id, text: [client.name, client.document_number, client.phone_normalized || client.phone_original].filter(Boolean).join(" - ") } : null;
+
+export function SaleModal({ id, leadId, onClose }: { id?: number; leadId?: number; onClose: () => void }) {
+  const lookups = useLookups();
+  const form = useFresh<{ sale: any; lead: any; client: any }>(`/sales/form${qs({ id, lead_id: leadId })}`);
+  const title = id ? "Editar venda" : "Nova venda";
+  if (!lookups.data || !form.data) {
+    return (
+      <Modal title={title} onClose={onClose} size="xl">
+        <div className="modal-body">{form.error ? <div className="alert alert-danger">{(form.error as Error).message}</div> : <span className="text-off">Carregando…</span>}</div>
+      </Modal>
+    );
+  }
+  return <SaleForm title={title} data={form.data} leadId={leadId} lookups={lookups.data} onClose={onClose} />;
+}
+
+function SaleForm({ title, data, leadId, lookups, onClose }: { title: string; data: { sale: any; lead: any; client: any }; leadId?: number; lookups: Lookups; onClose: () => void }) {
+  const { me } = useSession();
+  const sale = data.sale ?? {};
+  const [lead, setLead] = useState<LeadHit | null>(leadHit(data.lead));
+  const [client, setClient] = useState<ClientHit | null>(clientHit(data.client));
+  const [preview, setPreview] = useState<any>(null);
+  const f = useFields({
+    operator_id: sale.operator_id ?? "",
+    consultant_id: sale.consultant_id ?? me.user.id,
+    plan_id: sale.plan_id ?? "",
+    plan_name: sale.plan_name ?? "",
+    sale_date: sale.sale_date ?? new Date().toLocaleDateString("sv-SE"),
+    sale_value: moneyInput(sale.sale_value),
+    implantation_date: sale.implantation_date ?? "",
+    fidelity_until: sale.fidelity_until ?? "",
+    contract_number: sale.contract_number ?? "",
+    commission_grade_id: sale.commission_grade_id ?? "",
+    status: sale.status ?? "Vendida",
+    implantation_status: sale.implantation_status ?? "nao_iniciada",
+    notes: sale.notes ?? "",
+  });
+  const quickClear = { quick_client_name: "", quick_client_phone: "", quick_client_email: "", quick_client_document: "" };
+
+  const applyLead = (hit: LeadHit | null) => {
+    if (!hit) return;
+    const patch: Record<string, unknown> = {};
+    if (hit.client_id) {
+      setClient({ id: hit.client_id, text: [hit.client_name || `Cliente #${hit.client_id}`, hit.phone].filter(Boolean).join(" - ") });
+      Object.assign(patch, quickClear);
+    }
+    if (hit.current_operator_id) patch.operator_id = hit.current_operator_id;
+    if (hit.current_plan) patch.plan_name = hit.current_plan;
+    const suggested = hit.proposed_value || hit.current_paid_value;
+    if (suggested) patch.sale_value = Number(suggested) ? moneyInput(suggested) : "";
+    f.set(patch);
+  };
+
+  const loadPreview = async (gradeId = f.values.commission_grade_id) => {
+    if (!gradeId) return setPreview(null);
+    const { sale_value, sale_date, operator_id, plan_id } = f.values;
+    setPreview(await post("/sales/preview-commission", { commission_grade_id: gradeId, sale_value, sale_date, operator_id, plan_id }).catch((e) => ({ status: "error", message: e.message })));
+  };
+
+  const input = (name: string, props: Record<string, unknown> = {}) => <input className="form-control" {...f.bind(name)} {...props} />;
+  const plans = lookups.plans
+    .filter((p) => p.status === "Ativo")
+    .map((p) => ({ id: p.id, label: [p.operator_name, p.name].filter(Boolean).join(" - ") }));
+
+  return (
+    <FormModal
+      title={title}
+      size="xl"
+      onClose={onClose}
+      onSubmit={() =>
+        post("/sales", {
+          ...f.values,
+          id: sale.id,
+          quote_id: sale.quote_id,
+          quote_option_id: sale.quote_option_id,
+          lead_id: lead?.id ?? leadId ?? "",
+          client_id: client?.id ?? "",
+        })
+      }
+    >
+      <div className="col-12 mb-3">
+        <span className="d-block mb-1">Buscar lead</span>
+        <div className="d-flex gap-2">
+          <div className="flex-grow-1">
+            <SearchBox<LeadHit> label="Buscar lead" url="/sales/search-leads" selected={lead} onSelect={(hit) => { setLead(hit); applyLead(hit); }} />
+          </div>
+          <button type="button" className="btn btn-default" disabled={!lead} onClick={() => applyLead(lead)}><Check size={16} /> Usar dados</button>
+        </div>
+      </div>
+      <div className="col-12 mb-3">
+        <span className="d-block mb-1">Buscar cliente</span>
+        <SearchBox<ClientHit> label="Buscar cliente" url="/sales/search-clients" selected={client} onSelect={(hit) => { setClient(hit); if (hit) f.set(quickClear); }} />
+      </div>
+      <div className="col-12"><span className="d-block mb-1">Cliente rapido</span></div>
+      <div className="col-md-4 mb-3">{input("quick_client_name", { placeholder: "Nome", "aria-label": "Cliente rapido: nome", disabled: !!client })}</div>
+      <div className="col-md-3 mb-3">{input("quick_client_phone", { placeholder: "Telefone", "aria-label": "Cliente rapido: telefone", disabled: !!client })}</div>
+      <div className="col-md-3 mb-3">{input("quick_client_email", { placeholder: "Email", "aria-label": "Cliente rapido: email", disabled: !!client })}</div>
+      <div className="col-md-2 mb-3">{input("quick_client_document", { placeholder: "CPF/CNPJ", "aria-label": "Cliente rapido: CPF/CNPJ", disabled: !!client })}</div>
+
+      <Field label="Operadora" col={6}><select className="form-select" required {...f.bind("operator_id")}><Options items={lookups.operators.map((o) => ({ id: o.id, label: o.name }))} /></select></Field>
+      <Field label="Consultor" col={6}><select className="form-select" {...f.bind("consultant_id")}><Options items={lookups.members.map((m) => ({ id: m.id, label: m.name }))} /></select></Field>
+      <Field label="Plano"><select className="form-select" {...f.bind("plan_id")}><Options items={plans} /></select></Field>
+      <Field label="Plano livre">{input("plan_name", { placeholder: "Use se o plano nao estiver cadastrado" })}</Field>
+      <Field label="Data da venda" col={6}>{input("sale_date", { type: "date", required: true })}</Field>
+      <Field label="Valor da venda" col={6}>{input("sale_value", { placeholder: "R$ 0,00", inputMode: "decimal", required: true })}</Field>
+      <Field label="Data de implantacao" col={6}>{input("implantation_date", { type: "date" })}</Field>
+      <Field label="Fidelidade ate" col={6}>{input("fidelity_until", { type: "date" })}</Field>
+      <Field label="Contrato/proposta">{input("contract_number")}</Field>
+      <Field label="Grade de comissão" col={9} hint="Ao salvar, gera as parcelas previstas pela versão vigente na data da venda.">
+        <select
+          className="form-select"
+          name="commission_grade_id"
+          value={f.values.commission_grade_id ?? ""}
+          onChange={(e) => { f.set({ commission_grade_id: e.target.value }); void loadPreview(e.target.value); }}
+        >
+          <Options items={lookups.grades} />
+        </select>
+      </Field>
+      <div className="col-md-3 mb-3 d-flex align-items-center">
+        <button type="button" className="btn btn-default w-100" onClick={() => loadPreview()}><Search size={16} /> Prever comissão</button>
+      </div>
+      {preview && (
+        <div className="col-12">
+          <div className={`alert ${preview.status === "ok" ? "alert-success" : "alert-warning"}`} data-testid="commission-preview">
+            {preview.status !== "ok" ? (preview.message || "Sem previsão.") : (
+              <>
+                <strong>Versão:</strong> {preview.version_name} · <strong>Total:</strong> {preview.multiplier}
+                <ul className="mb-0 mt-1">
+                  {preview.rows.map((row: any) => <li key={row.installment_no}>{row.label} ({row.competence}): {row.rate} → R$ {formatNumber(row.expected)}</li>)}
+                </ul>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+      <Field label="Bônus manual" col={6}>{input("bonus_amount", { placeholder: "R$ 0,00", inputMode: "decimal" })}</Field>
+      <Field label="Multiplicador manual" col={6}>{input("total_commission_multiplier", { placeholder: "Use só sem grade" })}</Field>
+      <Field label="Status" col={6}><select className="form-select" {...f.bind("status")}><Options blank={false} items={Object.keys(SALE_STATUSES).map((s) => ({ id: s, label: s }))} /></select></Field>
+      <Field label="Implantacao" col={6}><select className="form-select" {...f.bind("implantation_status")}><Options blank={false} items={IMPLANTATION_OPTIONS} /></select></Field>
+      <Field label="Observacoes"><textarea className="form-control" rows={3} {...f.bind("notes")} /></Field>
+      <div className="col-12">
+        {sale.id ? <Checklist saleId={sale.id} /> : <div className="alert alert-info mb-0">O checklist de implantação será gerado ao salvar a venda.</div>}
+      </div>
+    </FormModal>
+  );
+}
+
+// ---- Geração manual de comissões ----
+
+interface ScheduleRow { key: number; installment_no: number; due_month: number; due_year: number; commission_rate: string; expected_amount: string; commission_type: string; notes: string }
+
+const TYPES = [{ id: "comissao", label: "Comissão" }, { id: "bonus", label: "Bônus" }, { id: "ajuste", label: "Ajuste" }, { id: "estorno", label: "Estorno" }];
+let rowKey = 0;
+const rateText = (rate: number) => String(rate).replace(".", ",");
+const expectedFor = (saleValue: number, rate: string) => moneyInput(saleValue * Number(parseMoney(rate) ?? 0));
+
+export function CommissionGenerationModal({ saleId, onClose }: { saleId: number; onClose: () => void }) {
+  const data = useFresh<{ sale: any; installments: any[] }>(`/sales/${saleId}/commissions`);
+  if (!data.data) return <Modal title="Gerar comissões" onClose={onClose} size="xl"><div className="modal-body text-off">Carregando…</div></Modal>;
+  return <GenerationForm sale={data.data.sale} hasInstallments={data.data.installments.length > 0} onClose={onClose} />;
+}
+
+function GenerationForm({ sale, hasInstallments, onClose }: { sale: any; hasInstallments: boolean; onClose: () => void }) {
+  const saleValue = Number(sale.sale_value ?? 0);
+  const baseDate: string = sale.sale_date || new Date().toLocaleDateString("sv-SE");
+  const base = competence(baseDate);
+  // Linhas acrescentadas usam só o mês (sem transbordo do dia), como no script do modal.
+  const rowAt = (index: number, rate: number, due = competence(addMonths(`${baseDate.slice(0, 7)}-01`, index))): ScheduleRow => ({
+    key: ++rowKey, installment_no: index + 1, ...due, commission_rate: rateText(rate), expected_amount: moneyInput(saleValue * rate), commission_type: "comissao", notes: "",
+  });
+  const [rows, setRows] = useState<ScheduleRow[]>(() => [1, 1, 0.8].map((rate, i) => rowAt(i, rate, competence(addMonths(baseDate, i)))));
+  const [multiplier, setMultiplier] = useState("2,8");
+  const currentYear = new Date().getFullYear();
+
+  const change = (key: number, patch: Partial<ScheduleRow>) =>
+    setRows((list) => list.map((row) => {
+      if (row.key !== key) return row;
+      const next = { ...row, ...patch };
+      if (("commission_rate" in patch || "commission_type" in patch) && next.commission_type === "comissao") next.expected_amount = expectedFor(saleValue, next.commission_rate);
+      return next;
+    }));
+
+  return (
+    <FormModal
+      title="Gerar comissões"
+      submitLabel="Gerar comissões"
+      size="xl"
+      onClose={onClose}
+      onSubmit={() => post("/commissions/generate", { sale_id: sale.id, schedule: rows.map(({ key, ...row }) => row) })}
+    >
+      <div className="col-12 mb-3">
+        <strong>{sale.sale_code || `SALE-${sale.id}`}</strong> <span className="text-off">- {sale.client_name}</span>
+        <div>Valor da venda: {formatMoney(sale.sale_value)}</div>
+      </div>
+      {hasInstallments && (
+        <div className="col-12">
+          <div className="alert alert-warning">Parcelas previstas ou a receber desta venda serão canceladas por status ao gerar uma nova agenda. Parcelas recebidas ou parciais não serão apagadas.</div>
+        </div>
+      )}
+      <Field label="Multiplicador total" col={3}><input className="form-control" value={multiplier} onChange={(e) => setMultiplier(e.target.value)} /></Field>
+      <div className="col-md-9 mb-3 d-flex align-items-end">
+        <button type="button" className="btn btn-default" onClick={() => setRows(modalRatesFromMultiplier(multiplier).map((rate, i) => rowAt(i, rate)))}>
+          <Repeat size={16} /> Gerar padrão por multiplicador
+        </button>
+      </div>
+      <div className="col-12 table-responsive">
+        <table className="table table-bordered green-schedule-table">
+          <thead><tr><th>Parcela</th><th>Competência</th><th>Ano</th><th>Percentual</th><th>Valor esperado</th><th>Tipo</th><th>Observação</th><th /></tr></thead>
+          <tbody>
+            {rows.map((row, index) => {
+              const label = `parcela ${index + 1}`;
+              const cell = (name: keyof ScheduleRow, title: string, type = "text") => (
+                <input className="form-control" type={type} aria-label={`${title} da ${label}`} value={row[name]} onChange={(e) => change(row.key, { [name]: e.target.value } as Partial<ScheduleRow>)} />
+              );
+              return (
+                <tr key={row.key}>
+                  <td>{cell("installment_no", "Número", "number")}</td>
+                  <td>
+                    <select className="form-select" aria-label={`Competência da ${label}`} value={row.due_month} onChange={(e) => change(row.key, { due_month: Number(e.target.value) })}>
+                      <Options blank={false} items={MONTH_NAMES.slice(1).map((name, i) => ({ id: i + 1, label: name }))} />
+                    </select>
+                  </td>
+                  <td><input className="form-control" type="number" min={Math.min(currentYear - 2, base.due_year)} max={currentYear + 5} aria-label={`Ano da ${label}`} value={row.due_year} onChange={(e) => change(row.key, { due_year: Number(e.target.value) })} /></td>
+                  <td>{cell("commission_rate", "Percentual")}</td>
+                  <td>{cell("expected_amount", "Valor esperado")}</td>
+                  <td>
+                    <select className="form-select" aria-label={`Tipo da ${label}`} value={row.commission_type} onChange={(e) => change(row.key, { commission_type: e.target.value })}>
+                      <Options blank={false} items={TYPES} />
+                    </select>
+                  </td>
+                  <td>{cell("notes", "Observação")}</td>
+                  <td className="text-center">
+                    <IconButton title={`Remover ${label}`} onClick={() => rows.length > 1 && setRows(rows.filter((r) => r.key !== row.key))}><CircleX size={16} /></IconButton>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <button type="button" className="btn btn-default btn-sm" onClick={() => setRows([...rows, rowAt(rows.length, 1)])}><CirclePlus size={16} /> Adicionar parcela</button>
+      </div>
+    </FormModal>
+  );
+}
+
+// ---- Lista ----
+
+export function SalesPage() {
+  const modal = useModal();
+  const action = useAction();
+  const { me } = useSession();
+  const lookups = useLookups();
+  const filters = useFields({});
+  const [applied, setApplied] = useState<Record<string, unknown>>({});
+  const list = useApi<{ data: any[] }>(`/sales${qs(applied)}`);
+
+  const badge = (map: Record<string, { label: string; badge: string }>, value: string) => <Badge className={map[value]?.badge ?? "bg-secondary"}>{map[value]?.label ?? value}</Badge>;
+
+  const columns: Column<any>[] = [
+    { title: "Código", value: (s) => s.sale_code || s.id, sort: (s) => s.id },
+    { title: "Cliente", value: (s) => s.client_name },
+    { title: "Lead", value: (s) => (s.lead_id ? s.lead_code || `GREEN-${s.lead_id}` : "-"), cell: (s) => (s.lead_id ? <Link to={`/green_crm/lead/${s.lead_id}`}>{s.lead_code || `GREEN-${s.lead_id}`}</Link> : "-") },
+    { title: "Operadora", value: (s) => s.operator_name },
+    { title: "Plano", value: (s) => s.plan_registered_name || s.plan_name },
+    { title: "Data venda", value: (s) => formatDate(s.sale_date), sort: (s) => s.sale_date ?? "" },
+    { title: "Valor venda", value: (s) => formatMoney(s.sale_value), sort: (s) => Number(s.sale_value ?? 0), className: "text-end" },
+    { title: "Data implantação", value: (s) => formatDate(s.implantation_date), sort: (s) => s.implantation_date ?? "" },
+    { title: "Fidelidade", value: (s) => formatDate(s.fidelity_until), sort: (s) => s.fidelity_until ?? "" },
+    { title: "Status", value: (s) => SALE_STATUSES[s.status as keyof typeof SALE_STATUSES]?.label ?? s.status, cell: (s) => badge(SALE_STATUSES, s.status) },
+    { title: "Implantação", value: (s) => IMPLANTATION_STATUSES[s.implantation_status as keyof typeof IMPLANTATION_STATUSES]?.label ?? s.implantation_status, cell: (s) => badge(IMPLANTATION_STATUSES, s.implantation_status) },
+    { title: "Checklist", value: (s) => checklistProgress(s.implantation_checklist_completed, s.implantation_checklist_total) },
+    { title: "Contrato", value: (s) => s.contract_number || "-" },
+    {
+      title: "Ações",
+      className: "option",
+      cell: (s) => (
+        <div className="green-crm-action-group">
+          <IconButton title="Editar venda" onClick={() => modal((close) => <SaleModal id={s.id} onClose={close} />)}><Pencil size={16} /></IconButton>
+          <IconButton title="Gerar comissões" onClick={() => modal((close) => <CommissionGenerationModal saleId={s.id} onClose={close} />)}><DollarSign size={16} /></IconButton>
+          <Link className="btn btn-default btn-sm" title="Ver comissões" aria-label="Ver comissões" to={`/green_crm/commissions?sale_id=${s.id}`}><List size={16} /></Link>
+          {!!s.commission_grade_id && me.abilities.recalculateCommissions && (
+            <IconButton
+              title="Recalcular comissão (preserva recebidas)"
+              onClick={() => action(() => post(`/sales/${s.id}/recalculate`), { title: "Recalcular as comissões desta venda? Parcelas previstas serão substituídas; recebidas são preservadas.", label: "Recalcular" })}
+            ><RefreshCw size={16} /></IconButton>
+          )}
+          {s.status !== "Cancelada" && (
+            <IconButton title="Cancelar venda" onClick={() => action(() => post(`/sales/${s.id}/cancel`), { title: "Cancelar venda?", label: "Cancelar venda" })}><CircleX size={16} /></IconButton>
+          )}
+        </div>
+      ),
+    },
+  ];
+
+  const select = (label: string, name: string, items: { id: string | number; label: string }[]) => (
+    <Field label={label} col={2}><select className="form-select" {...filters.bind(name)}><Options items={items} blank={label} /></select></Field>
+  );
+
+  return (
+    <Page
+      title="Vendas"
+      subtitle="Vendas fechadas, implantação e geração de comissões por contrato."
+      actions={<button type="button" className="btn btn-primary" onClick={() => modal((close) => <SaleModal onClose={close} />)}><CirclePlus size={16} /> Nova venda</button>}
+    >
+      <div className="green-crm-content-panel">
+        <form className="row align-items-end" onSubmit={(e) => { e.preventDefault(); setApplied({ ...filters.values }); }}>
+          <Field label="De" col={2}><input className="form-control" type="date" {...filters.bind("date_from")} /></Field>
+          <Field label="Até" col={2}><input className="form-control" type="date" {...filters.bind("date_to")} /></Field>
+          {select("Operadora", "operator_id", (lookups.data?.operators ?? []).map((o) => ({ id: o.id, label: o.name })))}
+          {select("Status", "status", SALE_STATUS_OPTIONS)}
+          {select("Implantação", "implantation_status", IMPLANTATION_OPTIONS)}
+          <div className="col-md-2 mb-3 green-crm-filter-actions">
+            <button type="submit" className="btn btn-primary" title="Aplicar filtros" aria-label="Aplicar filtros"><Search size={16} /></button>
+            <button type="button" className="btn btn-default" onClick={() => { filters.set({ date_from: "", date_to: "", operator_id: "", status: "", implantation_status: "" }); setApplied({}); }}>Limpar</button>
+          </div>
+        </form>
+        <DataTable columns={columns} rows={list.data?.data} error={list.error} onRefresh={() => list.refetch()} exportName="vendas" tableClass="green-table-sales" />
+      </div>
+    </Page>
+  );
+}

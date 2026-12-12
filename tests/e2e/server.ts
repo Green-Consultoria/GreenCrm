@@ -1,0 +1,41 @@
+/** Servidor descartável dos testes de navegador: banco novo, seeds, usuários sintéticos e o build real. */
+import { resolve } from "node:path";
+import pg from "pg";
+import { createDatabase, createUser, migrate, seed } from "@green/db";
+import { buildApp } from "../../apps/api/src/app";
+import { loadConfig } from "../../apps/api/src/config";
+import { startCluster } from "../support/cluster";
+import { E2E } from "./env";
+
+const cluster = await startCluster({ dir: `.tmp/pg-e2e-${process.pid}`, port: E2E.pgPort });
+const admin = new pg.Client({ connectionString: cluster.url() });
+await admin.connect();
+await admin.query(`create database ${E2E.database}`);
+await migrate(cluster.url(E2E.database));
+await admin.query("create role api_login login password 'api' in role green_api");
+await admin.end();
+
+const owner = createDatabase({ connectionString: cluster.url(E2E.database), max: 2 });
+await seed(owner);
+for (const user of E2E.users) await createUser(owner, { ...user, password: E2E.password });
+await owner.close();
+
+const config = loadConfig({
+  NODE_ENV: "test",
+  DATABASE_URL: cluster.url(E2E.database, "api_login", "api"),
+  AUTH_MODE: "local",
+  LOCAL_AUTH_SECRET: "segredo-local-somente-para-testes-0123456789",
+});
+const db = createDatabase({ connectionString: config.DATABASE_URL, max: 8 });
+const app = await buildApp({ db, config, webRoot: resolve("dist/web") });
+await app.listen({ port: E2E.port, host: "127.0.0.1" });
+console.log("E2E-READY");
+
+// No Windows não há sinal de encerramento gracioso: o pai fecha a entrada padrão.
+process.stdin.resume();
+process.stdin.on("end", async () => {
+  await app.close();
+  await db.close();
+  await cluster.stop();
+  process.exit(0);
+});

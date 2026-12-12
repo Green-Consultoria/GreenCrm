@@ -1,0 +1,274 @@
+/** ficha_lead.php: cabeçalho com ações e as 11 abas na ordem original. */
+import type { ReactNode } from "react";
+import { Link, useParams, useSearchParams } from "react-router";
+import { ArrowLeft, Calendar, CirclePlus, CircleCheck, FileText, Mail, MessageCircle, Pencil, Phone, ShoppingCart, Trash2, User } from "lucide-react";
+import { formatDate, formatDocument, formatMoney, MONTH_NAMES } from "@green/domain";
+import { del, post } from "../api";
+import { IconButton, Loading, StatusBadge, TemperatureBadge, useAction, useApi, useModal } from "../ui";
+import { ContactModal, InteractionModal, LeadModal, LeadTaskModal, LifeModal } from "./lead-modals";
+import { QuoteModal } from "./quotes";
+import { SaleModal } from "./sales";
+
+const TABS = [
+  ["summary", "Resumo"], ["client", "Dados do cliente"], ["contacts", "Contatos"], ["lives", "Vidas"], ["needs", "Necessidade / plano atual"],
+  ["quotes", "Cotações"], ["sales", "Vendas"], ["commissions", "Comissões"], ["history", "Histórico"], ["tasks", "Tarefas"], ["audit", "Auditoria"],
+] as const;
+
+const show = (v: unknown) => (v === null || v === undefined || v === "" ? "-" : String(v));
+
+function Grid({ items }: { items: [string, ReactNode][] }) {
+  return (
+    <div className="green-lead-detail-grid">
+      {items.map(([label, value]) => (
+        <div key={label} className="green-lead-field"><span>{label}</span><strong>{value}</strong></div>
+      ))}
+    </div>
+  );
+}
+
+function SimpleTable({ head, rows, empty }: { head: string[]; rows: { key: number; cells: ReactNode[] }[]; empty: string }) {
+  return (
+    <div className="table-responsive">
+      <table className="table table-bordered green-crm-table green-simple-table">
+        <thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
+        <tbody>
+          {rows.map((row) => <tr key={row.key}>{row.cells.map((cell, i) => <td key={i} data-green-label={head[i]}>{cell}</td>)}</tr>)}
+          {!rows.length && <tr><td colSpan={head.length} className="text-center text-off">{empty}</td></tr>}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function LeadRecordPage() {
+  const id = Number(useParams().id);
+  const [search, setSearch] = useSearchParams();
+  const tab = search.get("aba") ?? "summary";
+  const record = useApi<any>(`/leads/${id}`);
+  const modal = useModal();
+  const action = useAction();
+
+  return (
+    <Loading query={record}>
+      {(data) => {
+        const { lead, client, contacts, lives, quotes, sales, commissions, interactions, tasks, audit } = data;
+        const phone = lead.phone_normalized || lead.phone_original || "";
+        const document = formatDocument(lead.document_number, lead.document_type);
+        const renewal = MONTH_NAMES[Number(lead.renewal_month)] || lead.renewal_month;
+        const open = (render: (close: () => void) => ReactNode) => () => modal(render);
+        const newQuote = open((close) => <QuoteModal leadId={id} onClose={close} />);
+        const newSale = open((close) => <SaleModal leadId={id} onClose={close} />);
+        const newInteraction = open((close) => <InteractionModal leadId={id} onClose={close} />);
+        const newTask = open((close) => <LeadTaskModal leadId={id} onClose={close} />);
+        const add = (label: string, onClick: () => void) => (
+          <button type="button" className="btn btn-primary mb-3" onClick={onClick}><CirclePlus size={16} /> {label}</button>
+        );
+
+        const panels: Record<string, ReactNode> = {
+          summary: (
+            <>
+              <div className="green-lead-hero">
+                <div className="green-lead-hero-main">
+                  <div>
+                    <div className="green-lead-title">{lead.client_name}</div>
+                    <div className="green-lead-subtitle">
+                      <span><User size={14} />{show(lead.owner_name)}</span>
+                      <span><Phone size={14} />{show(phone)}</span>
+                      <span><Mail size={14} />{show(lead.email)}</span>
+                    </div>
+                  </div>
+                  <div className="green-lead-chip-row"><StatusBadge status={lead.status_title} /><TemperatureBadge value={lead.temperature} /></div>
+                </div>
+                <div className="green-lead-stat-grid">
+                  <div className="green-lead-stat"><span>Valor pago atual</span><strong>{formatMoney(lead.current_paid_value)}</strong></div>
+                  <div className="green-lead-stat"><span>Valor proposta</span><strong>{formatMoney(lead.proposed_value)}</strong></div>
+                  <div className="green-lead-stat"><span>Quantidade de vidas</span><strong>{show(lead.lives_qty)}</strong></div>
+                  <div className="green-lead-stat"><span>Próximo follow-up</span><strong>{formatDate(lead.next_followup_at, true)}</strong></div>
+                </div>
+              </div>
+              <section className="green-crm-section-panel">
+                <h4>Informações capa</h4>
+                <Grid items={[
+                  ["Cod Cliente", show(lead.client_code || lead.lead_code)], ["Nome / Empresa", show(lead.client_name)], ["CPF/CNPJ", document],
+                  ["Telefone principal", show(phone)], ["Email", show(lead.email)], ["Status", <StatusBadge status={lead.status_title} />],
+                  ["Temperatura", <TemperatureBadge value={lead.temperature} />], ["Operadora", show(lead.operator_name)],
+                  ["Valor pago", formatMoney(lead.current_paid_value)], ["Valor proposta", formatMoney(lead.proposed_value)],
+                ]} />
+              </section>
+              <section className="green-crm-section-panel">
+                <h4>Informações filtradas</h4>
+                <Grid items={[
+                  ["Operadora", show(lead.operator_name)], ["Plano", show(lead.current_plan_name)], ["Qtd de vidas", show(lead.lives_qty)],
+                  ["Idades", show(lead.ages_text)], ["Mês de reajuste", show(renewal)], ["Região reside", show(lead.region)],
+                  ["Hospital de preferência", show(lead.preferred_hospital_text)], ["Observações", show(lead.notes)],
+                ]} />
+              </section>
+            </>
+          ),
+          client: (
+            <>
+              <Grid items={[
+                ["Cod Cliente", show(client?.client_code)], ["Tipo", show(client?.client_type)], ["Nome", show(client?.name)],
+                ["Razão social", show(client?.legal_name)], ["CPF/CNPJ", formatDocument(client?.document_number, client?.document_type)],
+                ["Status", show(client?.status)],
+              ]} />
+              <p className="mt-3"><strong>Observações:</strong><br /><span className="green-pre">{client?.notes}</span></p>
+            </>
+          ),
+          contacts: (
+            <>
+              {add("Adicionar contato", open((close) => <ContactModal clientId={lead.client_id} onClose={close} />))}
+              <SimpleTable
+                head={["Nome", "Cargo/função", "Telefone", "Email", "Principal", "Ações"]}
+                empty="Nenhum contato cadastrado."
+                rows={contacts.map((c: any) => ({
+                  key: c.id,
+                  cells: [
+                    show(c.name), show(c.role), show(c.phone_normalized || c.phone_original), show(c.email), c.is_primary ? "Sim" : "Não",
+                    <div className="green-crm-action-group">
+                      <IconButton title="Editar contato" onClick={open((close) => <ContactModal clientId={lead.client_id} contact={c} onClose={close} />)}><Pencil size={16} /></IconButton>
+                      <IconButton title="Remover contato" onClick={() => action(() => del(`/contacts/${c.id}`), { title: "Remover contato?", label: "Remover" })}><Trash2 size={16} /></IconButton>
+                    </div>,
+                  ],
+                }))}
+              />
+            </>
+          ),
+          lives: (
+            <>
+              {add("Adicionar vida", open((close) => <LifeModal leadId={id} onClose={close} />))}
+              <SimpleTable
+                head={["Nome", "Idade", "Data nascimento", "Parentesco", "Ações"]}
+                empty="Nenhuma vida cadastrada."
+                rows={lives.map((l: any) => ({
+                  key: l.id,
+                  cells: [show(l.name), show(l.age), formatDate(l.birth_date), show(l.relationship),
+                    <IconButton title="Editar vida" onClick={open((close) => <LifeModal leadId={id} life={l} onClose={close} />)}><Pencil size={16} /></IconButton>],
+                }))}
+              />
+            </>
+          ),
+          needs: (
+            <>
+              <Grid items={[
+                ["Operadora atual", show(lead.operator_name)], ["Plano atual", show(lead.current_plan_name)], ["Mês de reajuste", show(lead.renewal_month)],
+                ["Vidas", show(lead.lives_qty)], ["Idades", show(lead.ages_text)], ["Região", show(lead.region)],
+                ["Valor pago atual", formatMoney(lead.current_paid_value)], ["Valor proposta", formatMoney(lead.proposed_value)], ["Hospital preferido", show(lead.preferred_hospital_text)],
+              ]} />
+              <p className="mt-3"><strong>Observações do lead:</strong><br /><span className="green-pre">{lead.notes}</span></p>
+            </>
+          ),
+          quotes: (
+            <>
+              {add("Nova cotação", newQuote)}
+              <SimpleTable
+                head={["Código", "Status", "Validade", "Opção selecionada", "Ações"]}
+                empty="Nenhuma cotação cadastrada."
+                rows={quotes.map((q: any) => {
+                  const selected = [q.selected_operator_name, q.selected_registered_plan_name || q.selected_plan_name].filter(Boolean).join(" - ");
+                  return {
+                    key: q.id,
+                    cells: [
+                      <Link to={`/green_crm/quote/${q.id}`}>{q.quote_code || q.id}</Link>, <StatusBadge status={q.status} />, formatDate(q.valid_until),
+                      show(q.selected_monthly_value ? `${selected} (${formatMoney(q.selected_monthly_value)})` : selected),
+                      <IconButton title="Editar cotação" onClick={open((close) => <QuoteModal id={q.id} onClose={close} />)}><Pencil size={16} /></IconButton>,
+                    ],
+                  };
+                })}
+              />
+            </>
+          ),
+          sales: (
+            <>
+              <button type="button" className="btn btn-primary mb-3" onClick={newSale}><ShoppingCart size={16} /> Converter em venda</button>
+              <SimpleTable
+                head={["Código", "Data venda", "Operadora", "Plano", "Valor", "Implantação", "Fidelidade", "Status"]}
+                empty="Nenhuma venda vinculada."
+                rows={sales.map((s: any) => ({
+                  key: s.id,
+                  cells: [s.sale_code || s.id, formatDate(s.sale_date), show(s.operator_name), show(s.plan_registered_name || s.plan_name), formatMoney(s.sale_value),
+                    show(s.implantation_status), formatDate(s.fidelity_until), <StatusBadge status={s.status} />],
+                }))}
+              />
+            </>
+          ),
+          commissions: (
+            <SimpleTable
+              head={["Competencia", "Venda", "Tipo", "Esperado", "Recebido", "Status"]}
+              empty="Nenhuma comissão vinculada."
+              rows={commissions.map((c: any) => ({
+                key: c.id,
+                cells: [`${String(c.due_month).padStart(2, "0")}/${c.due_year}`, show(c.sale_code), c.commission_type, formatMoney(c.expected_amount), formatMoney(c.received_amount), <StatusBadge status={c.status} />],
+              }))}
+            />
+          ),
+          history: (
+            <>
+              {add("Registrar interação", newInteraction)}
+              <SimpleTable
+                head={["Data", "Tipo", "Assunto", "Descricao", "Usuario"]}
+                empty="Nenhuma interação registrada."
+                rows={interactions.map((i: any) => ({
+                  key: i.id,
+                  cells: [formatDate(i.created_at, true), show(i.interaction_type), i.subject, <span className="green-pre">{i.description}</span>, show(i.user_name)],
+                }))}
+              />
+            </>
+          ),
+          tasks: (
+            <>
+              {add("Criar tarefa", newTask)}
+              <SimpleTable
+                head={["Título", "Vencimento", "Responsável", "Status", "Ações"]}
+                empty="Nenhuma tarefa cadastrada."
+                rows={tasks.map((t: any) => ({
+                  key: t.id,
+                  cells: [t.title, formatDate(t.due_date, true), show(t.responsible_name), <StatusBadge status={t.status} />,
+                    t.status === "concluida" ? null : (
+                      <button type="button" className="btn btn-default btn-sm" onClick={() => action(() => post(`/tasks/${t.id}/complete`))}><CircleCheck size={16} /> Concluir</button>
+                    )],
+                }))}
+              />
+            </>
+          ),
+          audit: (
+            <SimpleTable
+              head={["Data", "Entidade", "Acao", "Antes", "Depois", "Usuario"]}
+              empty="Nenhum registro de auditoria."
+              rows={audit.map((a: any) => ({
+                key: a.id,
+                cells: [formatDate(a.created_at, true), `${a.entity_type} #${a.entity_id}`, a.action, <pre className="mb-0">{a.old_data}</pre>, <pre className="mb-0">{a.new_data}</pre>, show(a.user_name)],
+              }))}
+            />
+          ),
+        };
+
+        return (
+          <div className="card green-inner-card">
+            <header className="green-crm-page-header">
+              <h1>{lead.client_name}</h1>
+              <div className="green-crm-title-actions">
+                <Link className="btn btn-default" to="/green_crm/leads"><ArrowLeft size={16} /> Leads</Link>
+                <button type="button" className="btn btn-default" onClick={open((close) => <LeadModal id={id} onClose={close} />)}><Pencil size={16} /> Editar lead</button>
+                <button type="button" className="btn btn-default" onClick={newQuote}><FileText size={16} /> Nova cotação</button>
+                <button type="button" className="btn btn-default" onClick={newInteraction}><MessageCircle size={16} /> Registrar interação</button>
+                <button type="button" className="btn btn-default" onClick={newTask}><Calendar size={16} /> Criar tarefa</button>
+                {lead.status_title !== "Vendido" && <button type="button" className="btn btn-primary" onClick={newSale}><ShoppingCart size={16} /> Converter em venda</button>}
+              </div>
+            </header>
+            <ul className="nav nav-tabs green-lead-tabs" role="tablist">
+              {TABS.map(([key, label]) => (
+                <li key={key} className="nav-item">
+                  <button type="button" role="tab" aria-selected={tab === key} className={`nav-link ${tab === key ? "active" : ""}`} onClick={() => setSearch({ aba: key }, { replace: true })}>
+                    {label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="green-crm-content-panel" role="tabpanel">{panels[tab] ?? panels.summary}</div>
+          </div>
+        );
+      }}
+    </Loading>
+  );
+}

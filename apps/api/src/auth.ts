@@ -76,7 +76,7 @@ export function publicAuthRoutes(app: FastifyInstance, db: Database, config: Con
 
   if (config.AUTH_MODE !== "local") return;
   const secret = new TextEncoder().encode(config.LOCAL_AUTH_SECRET);
-  app.post("/api/auth/local-login", { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } }, async (request) => {
+  app.post("/api/auth/local-login", { config: { rateLimit: { max: config.NODE_ENV === "test" ? 1000 : 20, timeWindow: "1 minute" } } }, async (request) => {
     const { email, password } = (request.body ?? {}) as { email?: string; password?: string };
     const row = await db.one(
       `select p.id, c.password_hash from green.profiles p join green.local_credentials c on c.profile_id=p.id

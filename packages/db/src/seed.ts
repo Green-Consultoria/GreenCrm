@@ -72,7 +72,7 @@ export async function seed(database: Db): Promise<void> {
     }
 
     for (const entry of GRADE_SEED) {
-      let grade = await db.one("select id from green.commission_grades where name=$1 and not deleted limit 1", [entry.grade.name]);
+      const grade = await db.one("select id from green.commission_grades where name=$1 and not deleted limit 1", [entry.grade.name]);
       const gradeId = grade?.id ?? (await db.insert("commission_grades", { ...entry.grade, status: "Ativa" }));
 
       const version = await db.one("select id from green.commission_grade_versions where grade_id=$1 and version_name=$2 and not deleted limit 1", [gradeId, entry.version.version_name]);

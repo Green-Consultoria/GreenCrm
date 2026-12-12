@@ -1,0 +1,170 @@
+import { createContext, useContext, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { useQueryClient } from "@tanstack/react-query";
+import type { Abilities } from "@green/domain";
+import { api, ApiError, configureApi } from "./api";
+
+interface AppConfig {
+  authMode: "local" | "supabase";
+  supabaseUrl: string | null;
+  supabaseKey: string | null;
+  timeZone: string;
+}
+
+export interface Me {
+  user: { id: number; name: string; email: string; isAdmin: boolean };
+  abilities: Abilities;
+}
+
+const SessionContext = createContext<{ me: Me; logout: () => void } | null>(null);
+export const useSession = () => useContext(SessionContext)!;
+
+const KEY = "green.token";
+
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
+  const [config, setConfig] = useState<AppConfig | null>(null);
+  const [me, setMe] = useState<Me | null>(null);
+  const [status, setStatus] = useState<"loading" | "login" | "recovery" | "ready">("loading");
+  const [error, setError] = useState("");
+
+  const supabase = useMemo<SupabaseClient | null>(
+    () => (config?.authMode === "supabase" ? createClient(config.supabaseUrl!, config.supabaseKey!) : null),
+    [config],
+  );
+
+  useEffect(() => {
+    api<AppConfig>("/config").then(setConfig, (e) => setError(e.message));
+  }, []);
+
+  const reset = () => {
+    sessionStorage.removeItem(KEY);
+    queryClient.clear();
+    setMe(null);
+    setStatus("login");
+  };
+  const logout = () => {
+    void supabase?.auth.signOut();
+    reset();
+  };
+
+  const load = async () => {
+    try {
+      setMe(await api<Me>("/me"));
+      setError("");
+      setStatus("ready");
+    } catch (e) {
+      if (e instanceof ApiError && e.status !== 401) setError(e.message);
+      else setError("");
+      setStatus("login");
+    }
+  };
+
+  useEffect(() => {
+    if (!config) return;
+    configureApi({
+      token: async () => (supabase ? ((await supabase.auth.getSession()).data.session?.access_token ?? null) : sessionStorage.getItem(KEY)),
+      onUnauthorized: (message) => {
+        void supabase?.auth.signOut();
+        setError(message);
+        reset();
+      },
+    });
+    const subscription = supabase?.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") setStatus("recovery");
+    });
+    void load();
+    return () => subscription?.data.subscription.unsubscribe();
+    // load e reset só usam setters estáveis; reconfigura apenas quando a configuração muda.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [config, supabase]);
+
+  if (status === "ready" && me) return <SessionContext.Provider value={{ me, logout }}>{children}</SessionContext.Provider>;
+  if (status === "loading") return <div className="green-login">{error || "Carregando…"}</div>;
+  if (status === "recovery") return <NewPassword supabase={supabase!} onDone={load} />;
+
+  return (
+    <Login
+      supabase={supabase}
+      initialError={error}
+      onSubmit={async (email, password) => {
+        if (supabase) {
+          const { error: failure } = await supabase.auth.signInWithPassword({ email, password });
+          if (failure) throw new Error("E-mail ou senha inválidos.");
+        } else {
+          const { token } = await api<{ token: string }>("/auth/local-login", { body: { email, password } });
+          sessionStorage.setItem(KEY, token);
+        }
+        await load();
+      }}
+    />
+  );
+}
+
+function Login({ onSubmit, supabase, initialError }: { onSubmit: (email: string, password: string) => Promise<void>; supabase: SupabaseClient | null; initialError: string }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ text: string; kind: "danger" | "success" } | null>(initialError ? { text: initialError, kind: "danger" } : null);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setMessage(null);
+    try {
+      await onSubmit(email, password);
+    } catch (e) {
+      setMessage({ text: (e as Error).message, kind: "danger" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const forgot = async () => {
+    if (!email) return setMessage({ text: "Informe o e-mail.", kind: "danger" });
+    await supabase!.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
+    setMessage({ text: "Se o e-mail existir, você receberá o link para definir a senha.", kind: "success" });
+  };
+
+  return (
+    <main className="green-login">
+      <form className="card p-4" onSubmit={submit}>
+        <h1 className="h4 mb-3">Green CRM</h1>
+        {message && <div className={`alert alert-${message.kind}`} role="alert">{message.text}</div>}
+        <label className="mb-3">E-mail
+          <input className="form-control" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        </label>
+        <label className="mb-3">Senha
+          <input className="form-control" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        </label>
+        <button className="btn btn-primary" disabled={busy}>Entrar</button>
+        {supabase && <button type="button" className="btn btn-link mt-2" onClick={forgot}>Esqueci minha senha</button>}
+      </form>
+    </main>
+  );
+}
+
+function NewPassword({ supabase, onDone }: { supabase: SupabaseClient; onDone: () => Promise<void> }) {
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  return (
+    <main className="green-login">
+      <form
+        className="card p-4"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          const { error: failure } = await supabase.auth.updateUser({ password });
+          if (failure) setError("Não foi possível salvar a senha. Use pelo menos 8 caracteres.");
+          else await onDone();
+        }}
+      >
+        <h1 className="h4 mb-3">Definir nova senha</h1>
+        {error && <div className="alert alert-danger">{error}</div>}
+        <label className="mb-3">Nova senha
+          <input className="form-control" type="password" autoComplete="new-password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} />
+        </label>
+        <button className="btn btn-primary">Salvar</button>
+      </form>
+    </main>
+  );
+}

@@ -23,7 +23,7 @@ export async function logChanges(db: Db, entityType: string, entityId: number, p
   for (const [key, value] of Object.entries(next)) {
     const before = previous[key] ?? null;
     let a = comparable(before);
-    let b = comparable(value);
+    const b = comparable(value);
     // Evita diferença falsa entre "100.00" (banco) e "100" (formulário).
     if (a !== "" && b !== "" && /^-?\d+(\.\d+)?$/.test(a) && /^-?\d+(\.\d+)?$/.test(b) && Number(a) === Number(b)) a = b;
     if (a !== b) {

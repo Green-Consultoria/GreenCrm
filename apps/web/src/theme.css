@@ -1,0 +1,256 @@
+/* Tema escuro verde do Green (valores do tema 2D4E23 em uso no sistema anterior) e a
+   estrutura própria do Green CRM. O tema do RISE não é copiado: só as cores e as classes da equipe. */
+:root {
+  --bg-main: #0f1f16;
+  --bg-sidebar: #142818;
+  --bg-header: #102217;
+  --bg-card: #1b3322;
+  --bg-card-soft: #203b28;
+  --green-brand: #4f7d36;
+  --green-primary: #6fa843;
+  --green-primary-hover: #82bd51;
+  --green-muted: #9fbe7d;
+  --border-soft: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --text-main: #f3f7ef;
+  --text-muted: #aebca8;
+  --text-soft: #7f9078;
+  --success-bg: #243f1f;
+  --success-text: #9be070;
+  --warning-bg: #4a3a12;
+  --warning-text: #ffd45a;
+  --danger-bg: #4a1f26;
+  --danger-text: #ff6b7a;
+  --info-bg: #17354a;
+  --info-text: #6ec6ff;
+  --radius-md: 10px;
+  --shadow-soft: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+html, body {
+  background-color: var(--bg-main);
+  color: var(--text-main);
+  --bs-body-bg: var(--bg-main);
+  --bs-body-color: var(--text-main);
+  font-size: 14px;
+}
+a { color: var(--green-muted); text-decoration: none; }
+a:hover { color: var(--green-primary-hover); }
+h1 { font-size: 20px; }
+h5 { font-size: 15px; font-weight: 600; margin: 4px 0 12px; }
+
+/* ---- Casca ---- */
+.green-layout { display: flex; min-height: 100vh; }
+.green-sidebar { background: var(--bg-sidebar); border-right: 1px solid var(--border-soft); flex: 0 0 230px; }
+.green-brand { font-size: 18px; font-weight: 700; padding: 18px 20px; }
+.green-sidebar ul { list-style: none; margin: 0; padding: 0; }
+.green-sidebar a { align-items: center; border-left: 3px solid transparent; color: var(--text-muted); display: flex; gap: 10px; padding: 11px 17px; }
+.green-sidebar a:hover { background: rgba(111, 168, 67, 0.12); color: var(--text-main); }
+.green-sidebar a.active { background: rgba(111, 168, 67, 0.2); border-left-color: var(--green-primary); color: #fff; }
+.green-main { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.green-topbar { align-items: center; background: var(--bg-header); border-bottom: 1px solid var(--border-soft); display: flex; gap: 12px; padding: 9px 16px; }
+.btn.green-menu-toggle { display: none; }
+.green-content { flex: 1; padding: 18px; }
+
+/* ---- Cartões, botões e campos ---- */
+.card { background-color: var(--bg-card); border-color: var(--border-soft); border-radius: var(--radius-md); box-shadow: var(--shadow-soft); color: var(--text-main); }
+.btn { align-items: center; display: inline-flex; gap: 6px; justify-content: center; }
+.btn-primary { --bs-btn-bg: var(--green-primary); --bs-btn-border-color: var(--green-primary); --bs-btn-color: #0b160d;
+  --bs-btn-hover-bg: var(--green-primary-hover); --bs-btn-hover-border-color: var(--green-primary-hover); --bs-btn-hover-color: #0b160d;
+  --bs-btn-active-bg: var(--green-primary-hover); --bs-btn-active-color: #0b160d; --bs-btn-active-border-color: var(--green-primary-hover);
+  --bs-btn-disabled-bg: var(--green-brand); --bs-btn-disabled-border-color: var(--green-brand); font-weight: 600; }
+.btn-default { --bs-btn-bg: rgba(255, 255, 255, 0.07); --bs-btn-border-color: var(--border-soft); --bs-btn-color: var(--text-main);
+  --bs-btn-hover-bg: rgba(255, 255, 255, 0.12); --bs-btn-hover-color: #fff; --bs-btn-hover-border-color: var(--border-strong);
+  --bs-btn-active-bg: rgba(255, 255, 255, 0.16); --bs-btn-active-color: #fff; --bs-btn-disabled-bg: rgba(255, 255, 255, 0.03);
+  --bs-btn-disabled-color: var(--text-soft); --bs-btn-disabled-border-color: var(--border-soft); }
+.form-control, .form-select { background-color: rgba(255, 255, 255, 0.06); border-color: var(--border-soft); color: var(--text-main); }
+.form-control:focus, .form-select:focus { background-color: rgba(255, 255, 255, 0.08); border-color: var(--green-primary); box-shadow: 0 0 0 3px rgba(111, 168, 67, 0.18); color: var(--text-main); }
+.form-control:disabled, .form-select:disabled { background-color: rgba(255, 255, 255, 0.02); color: var(--text-soft); }
+.form-control::placeholder { color: var(--text-soft); }
+select option { background-color: var(--bg-card); color: var(--text-main); }
+input, select, textarea { color-scheme: dark; }
+.form-check-input { background-color: rgba(255, 255, 255, 0.08); border-color: var(--border-strong); }
+.form-check-input:checked { background-color: var(--green-primary); border-color: var(--green-primary); }
+.text-off { color: var(--text-muted) !important; }
+.green-pre { white-space: pre-wrap; }
+
+.badge { border-radius: 999px; font-size: 11px; font-weight: 600; padding: 4px 8px; }
+.badge.bg-success { background-color: var(--success-bg) !important; color: var(--success-text); }
+.badge.bg-warning { background-color: var(--warning-bg) !important; color: var(--warning-text); }
+.badge.bg-danger { background-color: var(--danger-bg) !important; color: var(--danger-text); }
+.badge.bg-info, .badge.bg-primary { background-color: var(--info-bg) !important; color: var(--info-text); }
+.badge.bg-secondary { background-color: rgba(255, 255, 255, 0.12) !important; color: var(--text-main); }
+
+.table { --bs-table-bg: transparent; --bs-table-color: var(--text-main); --bs-table-border-color: var(--border-soft); margin-bottom: 0; }
+.table > thead th { background: rgba(0, 0, 0, 0.08); border-color: var(--border-strong); font-size: 12px; font-weight: 600; }
+.table > tbody > tr:nth-child(even) > * { background-color: rgba(255, 255, 255, 0.025); }
+.table > tbody > tr:hover > * { background-color: rgba(111, 168, 67, 0.08); }
+
+.alert-info { --bs-alert-bg: var(--info-bg); --bs-alert-color: var(--info-text); --bs-alert-border-color: transparent; }
+.alert-success { --bs-alert-bg: var(--success-bg); --bs-alert-color: var(--success-text); --bs-alert-border-color: transparent; }
+.alert-warning { --bs-alert-bg: var(--warning-bg); --bs-alert-color: var(--warning-text); --bs-alert-border-color: transparent; }
+.alert-danger { --bs-alert-bg: var(--danger-bg); --bs-alert-color: var(--danger-text); --bs-alert-border-color: transparent; }
+
+/* ---- Modais e avisos ---- */
+.green-modal-backdrop.green-crm-page { background: rgba(0, 0, 0, 0.6); inset: 0; overflow-y: auto; padding: 24px 10px; position: fixed; z-index: 1050; }
+/* As variáveis do Bootstrap ficam em .modal, que não é usado aqui. */
+.green-modal-backdrop { --bs-modal-width: 500px; --bs-modal-padding: 1rem; --bs-modal-header-padding: 1rem; --bs-modal-border-width: 1px;
+  --bs-modal-border-radius: 0.6rem; --bs-modal-inner-border-radius: calc(0.6rem - 1px); --bs-modal-header-border-width: 1px;
+  --bs-modal-footer-border-width: 1px; --bs-modal-footer-gap: 0.5rem; }
+.green-modal-backdrop .modal-dialog { margin: 0 auto; }
+.modal-content { background-color: var(--bg-card); border-color: var(--border-strong); color: var(--text-main); }
+.modal-header, .modal-footer { border-color: var(--border-soft); }
+.modal-footer { gap: 8px; }
+.modal-header { justify-content: space-between; }
+.green-toasts { bottom: 16px; max-width: min(420px, calc(100vw - 32px)); position: fixed; right: 16px; z-index: 1100; }
+.green-login { align-items: center; display: flex; justify-content: center; min-height: 100vh; padding: 16px; }
+.green-login .card { max-width: 380px; padding: 24px; width: 100%; }
+
+/* ---- Página ---- */
+.green-inner-card { overflow: hidden; }
+.green-crm-page-header { align-items: center; border-bottom: 1px solid var(--border-soft); display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; padding: 16px 20px; }
+.green-crm-page-header h1 { font-size: 18px; line-height: 1.3; margin: 0; }
+.green-crm-title-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.green-crm-content-panel { padding: 18px 20px; }
+.green-crm-section-panel { background: var(--bg-card-soft); border: 1px solid var(--border-soft); border-radius: 8px; margin-bottom: 20px; padding: 14px; }
+.green-crm-section-panel h4 { font-size: 16px; margin: 0 0 10px; }
+.green-crm-section-panel summary { cursor: pointer; font-weight: 600; }
+.green-crm-filter-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---- Tabelas (substituem o appTable) ---- */
+.datatable-tools { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; }
+.datatable-tools .search-filter { max-width: 280px; min-width: 220px; }
+.green-table-wrap { -webkit-overflow-scrolling: touch; overflow-x: auto; width: 100%; }
+.green-crm-table { min-width: var(--green-crm-table-min, 900px); table-layout: auto; }
+.green-crm-table thead th { white-space: nowrap; }
+.green-crm-table td, .green-crm-table th { overflow-wrap: break-word; vertical-align: middle; }
+.green-crm-table td.option { min-width: 120px; white-space: nowrap; }
+.green-sort { background: none; border: 0; color: inherit; font: inherit; padding: 0; }
+.green-pagination { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.green-pagination > span:first-child { margin-right: auto; }
+.green-simple-table { --green-crm-table-min: 0; }
+.green-table-leads { --green-crm-table-min: 1720px; }
+.green-table-sales { --green-crm-table-min: 1660px; }
+.green-table-quotes { --green-crm-table-min: 940px; }
+.green-table-commissions { --green-crm-table-min: 1780px; }
+.green-table-settings { --green-crm-table-min: 760px; }
+.green-schedule-table { min-width: 820px; }
+.green-col-code { min-width: 120px; }
+.green-col-client { min-width: 220px; }
+.green-col-phone { min-width: 140px; }
+.green-col-email { min-width: 220px; }
+.green-col-status { min-width: 120px; }
+.green-col-temperature { min-width: 125px; }
+.green-col-operator { min-width: 150px; }
+.green-col-plan { min-width: 145px; }
+.green-col-small { min-width: 80px; }
+.green-col-money { min-width: 120px; }
+.green-col-region { min-width: 90px; }
+.green-col-hospital { min-width: 180px; }
+.green-crm-action-group { display: inline-flex; flex-wrap: nowrap; gap: 4px; }
+.green-crm-action-group .btn, td.option .btn { min-height: 34px; min-width: 34px; }
+
+/* ---- Indicadores ---- */
+.green-crm-kpi-widget { background: var(--bg-card-soft); margin-bottom: 14px; }
+.green-crm-kpi-content { align-items: center; display: flex; gap: 12px; padding: 14px; }
+.green-crm-kpi-widget .widget-icon { align-items: center; border-radius: 10px; display: flex; flex: 0 0 44px; height: 44px; justify-content: center; }
+.green-crm-kpi-widget .widget-icon.bg-primary, .widget-icon.bg-info { background: var(--info-bg) !important; color: var(--info-text); }
+.green-crm-kpi-widget .widget-icon.bg-success { background: var(--success-bg) !important; color: var(--success-text); }
+.green-crm-kpi-widget .widget-icon.bg-warning { background: var(--warning-bg) !important; color: var(--warning-text); }
+.green-crm-kpi-widget .widget-icon.bg-danger { background: var(--danger-bg) !important; color: var(--danger-text); }
+.green-crm-kpi-widget .widget-details { min-width: 0; }
+.green-crm-kpi-widget .widget-details h1 { font-size: 20px; margin: 0; overflow-wrap: anywhere; }
+.green-crm-kpi-widget .widget-details span { color: var(--text-muted); }
+
+/* ---- Funil ---- */
+.green-kanban-board { display: flex; gap: 14px; min-height: calc(100vh - 230px); overflow-x: auto; padding: 18px 20px 24px; }
+.green-kanban-column { background: var(--bg-card-soft); border: 1px solid var(--border-soft); border-radius: 8px; display: flex; flex: 0 0 310px; flex-direction: column; max-height: calc(100vh - 230px); }
+.green-kanban-column-header { align-items: center; border-bottom: 1px solid rgba(127, 127, 127, 0.16); display: flex; font-weight: 700; justify-content: space-between; padding: 12px 14px; }
+.green-kanban-count { background: rgba(127, 127, 127, 0.12); border-radius: 999px; font-size: 12px; line-height: 1; min-width: 26px; padding: 5px 8px; text-align: center; }
+.green-kanban-list { flex: 1; min-height: 130px; overflow-y: auto; padding: 12px; }
+.green-kanban-column.green-kanban-over { border-color: var(--green-primary); box-shadow: inset 0 0 0 2px rgba(111, 168, 67, 0.16); }
+.green-kanban-card { background: var(--bg-card); border: 1px solid var(--border-soft); border-radius: 8px; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12); cursor: grab; margin-bottom: 10px; padding: 12px; }
+.green-kanban-card:active { cursor: grabbing; }
+.green-kanban-card.green-kanban-dragging { opacity: 0.55; }
+.green-kanban-card-title { font-size: 14px; font-weight: 700; line-height: 1.3; margin-bottom: 8px; }
+.green-kanban-meta { display: grid; font-size: 12px; gap: 5px; line-height: 1.25; }
+.green-kanban-meta-row { display: flex; gap: 6px; justify-content: space-between; }
+.green-kanban-meta-row span:first-child { flex: 0 0 92px; }
+.green-kanban-meta-row strong { font-weight: 600; overflow-wrap: anywhere; text-align: right; }
+.green-kanban-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+.green-kanban-actions .btn { height: 30px; min-width: 32px; padding: 4px 8px; }
+.green-kanban-empty { border: 1px dashed rgba(127, 127, 127, 0.28); border-radius: 8px; padding: 16px; text-align: center; }
+
+/* ---- Comparador de cotações ---- */
+.green-quote-option-grid { display: grid; gap: 15px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-top: 18px; }
+.green-quote-option-card { background: var(--bg-card-soft); border: 1px solid var(--border-soft); border-radius: 8px; padding: 15px; }
+.green-quote-option-card h4 { font-size: 15px; }
+.green-quote-option-card.is-selected { border-color: var(--green-primary); box-shadow: 0 0 0 2px rgba(111, 168, 67, 0.18); }
+.green-option-row { border-top: 1px solid rgba(127, 127, 127, 0.12); display: flex; gap: 10px; justify-content: space-between; padding: 8px 0; }
+.green-option-row span:first-child { font-weight: 600; }
+
+/* ---- Ficha do lead ---- */
+.green-lead-tabs { background: var(--bg-card-soft); border-bottom: 1px solid var(--border-soft); padding: 0 14px; }
+.green-lead-tabs .nav-link { background: transparent; border: 0; border-bottom: 2px solid transparent; color: var(--text-muted); margin-bottom: 0; padding: 14px 10px; }
+.green-lead-tabs .nav-link.active, .green-lead-tabs .nav-link:hover { background: transparent; border-bottom: 2px solid var(--green-primary); color: var(--text-main); }
+.green-lead-hero { background: linear-gradient(135deg, rgba(139, 174, 90, 0.16), rgba(255, 255, 255, 0.03)); border: 1px solid var(--border-soft); border-radius: 10px; margin-bottom: 14px; padding: 18px; }
+.green-lead-hero-main { align-items: flex-start; display: flex; gap: 14px; justify-content: space-between; }
+.green-lead-title { font-size: 22px; font-weight: 700; line-height: 1.25; margin-bottom: 8px; }
+.green-lead-subtitle { color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 8px 14px; min-width: 0; }
+.green-lead-subtitle span { align-items: center; display: inline-flex; gap: 5px; max-width: 100%; min-width: 0; overflow-wrap: anywhere; }
+.green-lead-chip-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.green-lead-stat-grid { display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 16px; }
+.green-lead-detail-grid { display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.green-lead-stat, .green-lead-field { background: rgba(255, 255, 255, 0.045); border: 1px solid var(--border-soft); border-radius: 8px; min-width: 0; padding: 12px; }
+.green-lead-stat span, .green-lead-field > span { color: var(--text-muted); display: block; font-size: 12px; line-height: 1.25; margin-bottom: 6px; }
+.green-lead-stat strong, .green-lead-field strong { display: block; font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; }
+pre { overflow-wrap: anywhere; white-space: pre-wrap; word-break: break-word; }
+
+/* ---- Busca de lead/cliente ---- */
+.green-search-results { background: var(--bg-card-soft); border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: var(--shadow-soft); left: 0; list-style: none; margin: 2px 0 0; max-height: 240px; overflow-y: auto; padding: 4px; position: absolute; right: 0; z-index: 5; }
+.green-search-results button { background: none; border: 0; color: var(--text-main); padding: 6px 8px; text-align: left; width: 100%; }
+.green-search-results button:hover, .green-search-results button:focus { background: rgba(111, 168, 67, 0.16); }
+
+@media (min-width: 768px) and (max-width: 1199.98px) {
+  .green-lead-stat-grid, .green-lead-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 991.98px) {
+  .btn.green-menu-toggle { display: inline-flex; }
+  .green-sidebar { bottom: 0; left: 0; overflow-y: auto; position: fixed; top: 0; transform: translateX(-100%); visibility: hidden; width: 240px; z-index: 1040; }
+  .green-sidebar.is-open { box-shadow: var(--shadow-soft); transform: translateX(0); visibility: visible; }
+}
+
+@media (max-width: 767.98px) {
+  .green-content { padding: 10px; }
+  .green-crm-page-header { padding: 14px 15px; }
+  .green-crm-title-actions { flex-direction: column; width: 100%; }
+  .green-crm-title-actions > a, .green-crm-title-actions > button { min-height: 40px; width: 100%; }
+  .green-crm-content-panel { padding: 15px; }
+  .datatable-tools { align-items: stretch; flex-direction: column; }
+  .datatable-tools .search-filter, .datatable-tools .form-select { margin: 0 !important; max-width: 100%; min-width: 0; width: 100% !important; }
+  .green-crm-table { min-width: 640px; }
+  .green-simple-table { min-width: 0; }
+  .green-simple-table thead { display: none; }
+  .green-simple-table, .green-simple-table tbody, .green-simple-table tr, .green-simple-table td { display: block; width: 100%; }
+  .green-simple-table tr { border: 1px solid var(--border-soft); border-radius: 8px; margin-bottom: 10px; padding: 8px; }
+  .green-simple-table td { border: 0; display: grid; gap: 8px; grid-template-columns: minmax(105px, 42%) 1fr; padding: 6px 0; white-space: normal; }
+  .green-simple-table td::before { color: var(--text-muted); content: attr(data-green-label); font-weight: 600; }
+  .green-simple-table td[colspan] { display: block; }
+  .green-simple-table td[colspan]::before { display: none; }
+  .green-kanban-board { min-height: auto; padding: 14px; scroll-snap-type: x mandatory; }
+  .green-kanban-column { flex-basis: calc(100vw - 42px); max-height: calc(100vh - 190px); scroll-snap-align: start; }
+  .green-kanban-meta-row { align-items: flex-start; flex-direction: column; gap: 2px; }
+  .green-kanban-meta-row span:first-child { flex: none; }
+  .green-kanban-meta-row strong { text-align: left; }
+  .nav-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
+  .nav-tabs .nav-item { flex: 0 0 auto; white-space: nowrap; }
+  .green-lead-tabs { padding: 0 10px; }
+  .green-lead-hero-main { flex-direction: column; }
+  .green-lead-chip-row { justify-content: flex-start; }
+  .green-lead-stat-grid, .green-lead-detail-grid { grid-template-columns: 1fr; }
+}
+
+@media print {
+  .green-sidebar, .green-topbar, .datatable-tools, .green-pagination, .green-crm-title-actions, td.option, th.option { display: none !important; }
+}
