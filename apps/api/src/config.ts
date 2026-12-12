@@ -19,11 +19,21 @@ const schema = z
     LOCAL_AUTH_SECRET: optional,
     // Cofre de senhas: "1:<base64 de 32 bytes>". Sem ela o cofre lista, mas não grava nem revela senhas.
     VAULT_KEYS: optional,
+    // Meta Lead Ads (somente servidor). O webhook responde 503 enquanto faltar o segredo correspondente.
+    META_APP_SECRET: optional,
+    META_WEBHOOK_VERIFY_TOKEN: optional,
+    META_PAGE_ACCESS_TOKEN: optional,
+    META_PAGE_ID: optional,
+    META_GRAPH_API_VERSION: optional,
+    META_GRAPH_BASE_URL: optional,
   })
   .superRefine((env, ctx) => {
     const need = (key: keyof typeof env, message: string) => {
       if (!env[key]) ctx.addIssue({ code: "custom", path: [key], message });
     };
+    if (env.NODE_ENV === "production" && env.META_GRAPH_BASE_URL) {
+      ctx.addIssue({ code: "custom", path: ["META_GRAPH_BASE_URL"], message: "uso somente em desenvolvimento e testes" });
+    }
     if (env.VAULT_KEYS) {
       try {
         parseVaultKeys(env.VAULT_KEYS);

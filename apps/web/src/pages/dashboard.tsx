@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { formatDate, formatMoney, formatNumber, TEMPERATURES } from "@green/domain";
 import { qs } from "../api";
+import { useSession } from "../session";
 import { Field, IconButton, Loading, Options, Page, useApi, useFields, useLookups, useModal } from "../ui";
 import { ImportModal } from "./import-modal";
 import { LeadModal } from "./lead-modals";
@@ -103,6 +104,7 @@ function FilterPanel({ current, onApply }: { current: Record<string, string>; on
 
 export function DashboardPage() {
   const modal = useModal();
+  const { me } = useSession();
   const [params, setParams] = useSearchParams();
   const current = Object.fromEntries(FILTERS.map((k) => [k, params.get(k) ?? ""]));
   const board = useApi<{ data: Record<string, any>; blocks: Record<string, any[]> }>(`/dashboard${qs(current)}`);
@@ -117,6 +119,7 @@ export function DashboardPage() {
           <button type="button" className="btn btn-default" onClick={() => modal((close) => <SaleModal onClose={close} />)}><ShoppingCart size={16} /> Nova venda</button>
           <button type="button" className="btn btn-default" title="Importar Excel CRM Vendidos" onClick={() => modal((close) => <ImportModal onClose={close} />)}><Upload size={16} /> Importar vendidos</button>
           <Link className="btn btn-default" to="/green_crm/renewals"><RefreshCw size={16} /> Ver reajustes</Link>
+          {me.abilities.metaView && <Link className="btn btn-default" to="/green_meta_leads"><Share2 size={16} /> Ver leads Facebook</Link>}
         </>
       }
     >

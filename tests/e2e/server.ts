@@ -5,6 +5,7 @@ import { createDatabase, createUser, migrate, seed } from "@green/db";
 import { buildApp } from "../../apps/api/src/app";
 import { loadConfig } from "../../apps/api/src/config";
 import { startCluster } from "../support/cluster";
+import { fakeLead, GRAPH_TOKEN, PAGE_ID, startGraph } from "../support/graph";
 import { E2E } from "./env";
 
 const cluster = await startCluster({ dir: `.tmp/pg-e2e-${process.pid}`, port: E2E.pgPort });
@@ -20,12 +21,26 @@ await seed(owner);
 for (const user of E2E.users) await createUser(owner, { ...user, password: E2E.password });
 await owner.close();
 
+const graph = await startGraph();
+for (const [project, meta] of Object.entries(E2E.meta)) {
+  graph.forms.set(meta.form, meta.leads.map((id, i) => fakeLead(
+    id,
+    { full_name: `Anuncio ${i + 1} ${project}`, phone_number: meta.phones[i]!, cidade: "Goiânia", vidas: "3" },
+    { form_id: meta.form, form_name: `Formulário ${project}`, campaign_name: `Campanha Meta ${project}` },
+  )));
+}
+
 const config = loadConfig({
   NODE_ENV: "test",
   DATABASE_URL: cluster.url(E2E.database, "api_login", "api"),
   AUTH_MODE: "local",
   LOCAL_AUTH_SECRET: "segredo-local-somente-para-testes-0123456789",
   VAULT_KEYS: `1:${Buffer.alloc(32, 1).toString("base64")}`,
+  META_APP_SECRET: "segredo-artificial-do-app",
+  META_WEBHOOK_VERIFY_TOKEN: "verificacao-artificial",
+  META_PAGE_ACCESS_TOKEN: GRAPH_TOKEN,
+  META_PAGE_ID: PAGE_ID,
+  META_GRAPH_BASE_URL: graph.url,
 });
 const db = createDatabase({ connectionString: config.DATABASE_URL, max: 8 });
 const app = await buildApp({ db, config, webRoot: resolve("dist/web") });
@@ -37,6 +52,7 @@ process.stdin.resume();
 process.stdin.on("end", async () => {
   await app.close();
   await db.close();
+  await graph.close();
   await cluster.stop();
   process.exit(0);
 });

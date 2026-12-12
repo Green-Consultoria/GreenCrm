@@ -20,3 +20,5 @@ export * as ads from "./services/ads";
 export * from "./services/dashboard";
 export * as passwords from "./services/passwords";
 export * from "./vault-cipher";
+export * as meta from "./services/meta";
+export * from "./meta-graph";

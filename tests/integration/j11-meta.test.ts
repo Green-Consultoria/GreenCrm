@@ -1,0 +1,262 @@
+import { spawn } from "node:child_process";
+import { createHmac } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { meta, metaEnv } from "@green/db";
+import { buildApp } from "../../apps/api/src/app";
+import { loadConfig } from "../../apps/api/src/config";
+import { createTestApp, type Session, type TestApp } from "../support/app";
+import { fakeLead, GRAPH_TOKEN, PAGE_ID, startGraph } from "../support/graph";
+
+const SECRET = "segredo-artificial-do-app";
+const VERIFY = "verificacao-artificial";
+let graph: Awaited<ReturnType<typeof startGraph>>;
+let t: TestApp;
+let admin: Session;
+let envVars: Record<string, string>;
+
+beforeAll(async () => {
+  graph = await startGraph();
+  envVars = { META_APP_SECRET: SECRET, META_WEBHOOK_VERIFY_TOKEN: VERIFY, META_PAGE_ID: PAGE_ID, META_PAGE_ACCESS_TOKEN: GRAPH_TOKEN, META_GRAPH_BASE_URL: graph.url };
+  t = await createTestApp(envVars);
+  admin = await t.admin();
+});
+afterAll(async () => {
+  await t.close();
+  await graph.close();
+});
+
+const env = () => metaEnv(envVars);
+const sign = (body: string | Buffer) => `sha256=${createHmac("sha256", SECRET).update(body).digest("hex")}`;
+const event = (leadgenId: string, extra: Record<string, unknown> = {}) => ({
+  object: "page",
+  entry: [{ id: PAGE_ID, changes: [{ field: "leadgen", value: { leadgen_id: leadgenId, page_id: PAGE_ID, form_id: "55", created_time: 1780300800, ...extra } }] }],
+});
+const post = (body: string | Buffer, signature: string | null = sign(body), app = t.app) =>
+  app.inject({
+    method: "POST", url: "/green_meta_leads/webhook", payload: body,
+    headers: { "content-type": "application/json", ...(signature ? { "x-hub-signature-256": signature } : {}) },
+  });
+const deliver = (leadgenId: string) => post(JSON.stringify(event(leadgenId)));
+const queued = (leadgenId: string) => t.owner.one("select * from green.meta_webhook_events where leadgen_id=$1", [leadgenId]);
+const count = async (sql: string, params: unknown[] = []) => (await t.owner.one(`select count(*) as n from ${sql}`, params))!.n as number;
+/** O worker usa o papel restrito: os testes da fila passam por ele. */
+const runWorker = () => meta.processBatch(t.workerDb, env(), 10);
+
+describe("J11 · webhook", () => {
+  it("verifica a assinatura do GET e devolve o challenge como texto", async () => {
+    const get = (query: string) => t.app.inject({ method: "GET", url: `/green_meta_leads/webhook?${query}` });
+    const ok = await get(`hub.mode=subscribe&hub.verify_token=${VERIFY}&hub.challenge=123abc`);
+    expect([ok.statusCode, ok.body, ok.headers["content-type"]]).toEqual([200, "123abc", "text/plain; charset=UTF-8"]);
+    expect((await get(`hub_mode=subscribe&hub_verify_token=${VERIFY}&hub_challenge=9`)).body).toBe("9");
+    for (const query of ["hub.mode=subscribe&hub.verify_token=errado&hub.challenge=1", `hub.mode=outro&hub.verify_token=${VERIFY}&hub.challenge=1`, `hub.mode=subscribe&hub.verify_token=${VERIFY}`, ""]) {
+      expect((await get(query)).statusCode).toBe(403);
+    }
+  });
+
+  it("responde 503 sem configuração", async () => {
+    const config = loadConfig({ NODE_ENV: "test", DATABASE_URL: t.url, AUTH_MODE: "local", LOCAL_AUTH_SECRET: "x".repeat(32) });
+    const app = await buildApp({ db: t.apiDb, config });
+    expect((await app.inject({ method: "GET", url: "/green_meta_leads/webhook?hub.mode=subscribe" })).statusCode).toBe(503);
+    expect((await post("{}", sign("{}"), app)).statusCode).toBe(503);
+    await app.close();
+    const noPage = await buildApp({ db: t.apiDb, config: { ...config, META_APP_SECRET: SECRET } });
+    expect((await post(JSON.stringify(event("1")), undefined, noPage)).statusCode).toBe(503);
+    await noPage.close();
+  });
+
+  it("valida os bytes originais, o limite de 2 MiB e o formato", async () => {
+    const body = JSON.stringify(event("100"));
+    expect((await post(body, null)).statusCode).toBe(403);
+    expect((await post(body, sign(`${body} `))).statusCode).toBe(403);
+    expect((await post(body, sign(body).replace("sha256=", "sha1="))).statusCode).toBe(403);
+    expect((await post(body, sign(body).toUpperCase().replace("SHA256=", "sha256="))).statusCode).toBe(200);
+    const spaced = `  ${JSON.stringify(event("101"), null, 4)}\n`;
+    expect((await post(spaced)).body).toBe("EVENT_RECEIVED");
+
+    const limit = Buffer.alloc(2_097_152, 0x20);
+    expect((await post(limit)).statusCode).toBe(400);
+    const tooBig = await post(Buffer.alloc(2_097_153, 0x20));
+    expect([tooBig.statusCode, tooBig.body]).toEqual([413, "Payload too large"]);
+    for (const invalid of ["nao-json", "[]", JSON.stringify({ object: "user", entry: [] }), JSON.stringify({ object: "page" })]) {
+      expect((await post(invalid)).statusCode).toBe(400);
+    }
+  });
+
+  it("ignora outra página, outro campo e IDs inválidos; reentrega não duplica", async () => {
+    const before = await count("green.meta_webhook_events");
+    for (const payload of [
+      event("200", { page_id: "999" }),
+      event("abc"),
+      { object: "page", entry: [{ id: PAGE_ID, changes: [{ field: "feed", value: {} }] }] },
+      { object: "page", entry: ["x", { id: PAGE_ID }] },
+    ]) {
+      expect((await post(JSON.stringify(payload))).body).toBe("EVENT_RECEIVED");
+    }
+    expect(await count("green.meta_webhook_events")).toBe(before);
+    await deliver("300");
+    await deliver("300");
+    expect(await count("green.meta_webhook_events where leadgen_id='300'")).toBe(1);
+    expect(await queued("300")).toMatchObject({ status: "pending", attempts: 0, form_id: "55", page_id: PAGE_ID });
+    expect(graph.requests).toHaveLength(0); // nada de Graph na recepção
+  });
+
+  it("responde 500 quando não consegue guardar, para a Meta reenviar", async () => {
+    await t.owner.query("revoke insert on green.meta_webhook_events from green_api");
+    try {
+      const response = await deliver("301");
+      expect([response.statusCode, response.body]).toEqual([500, "Temporary webhook storage failure"]);
+    } finally {
+      await t.owner.query("grant insert on green.meta_webhook_events to green_api");
+    }
+  });
+});
+
+describe("J11 · fila e gravação no CRM", () => {
+  beforeAll(async () => {
+    await t.owner.query("delete from green.meta_webhook_events");
+  });
+
+  it("o worker restrito cria cliente, contato, oportunidade, histórico e registro bruto", async () => {
+    graph.leads.set("1001", fakeLead("1001", { full_name: "Maria Sintética", phone_number: "(11) 98888-7777", email: "MARIA@example.test", cidade: "São Paulo", bairro: "Centro", quantas_vidas: "3" }, { ad_id: "ag:77" }));
+    await deliver("1001");
+    expect(await runWorker()).toEqual({ processed: 1, failed: 0 });
+    expect(await queued("1001")).toMatchObject({ status: "completed", attempts: 1, last_error_code: null });
+
+    const raw = (await t.owner.one("select * from green.meta_raw_leads where facebook_lead_id='1001'"))!;
+    expect(raw).toMatchObject({ process_status: "created", phone_normalized: "5511988887777", email: "maria@example.test", region: "São Paulo - Centro", facebook_ad_id: "77", facebook_form_id: "55", facebook_page_id: PAGE_ID });
+    expect(JSON.parse(raw.extra_fields)).toEqual({ quantas_vidas: "3" });
+    const record = (await admin.get(`/api/leads/${raw.green_lead_id}`)).body;
+    expect(record.lead).toMatchObject({ source_title: "Facebook Lead Ads", status_title: "Novo", temperature: "quente", owner_id: null, source_lead_id: "1001" });
+    expect(record.lead.lead_code).toMatch(/^GREEN-\d{6}$/);
+    expect(record.lead.notes).toBe("Origem: Facebook Lead Ads | Lead ID: 1001");
+    expect(record.interactions.map((i: any) => i.subject)).toEqual(["Lead capturado via Facebook Lead Ads"]);
+  });
+
+  it("queda depois de gravar: a trava vence em 10 minutos e a reentrega não duplica", async () => {
+    graph.leads.set("1002", fakeLead("1002", { nome: "Queda Sintética", telefone: "11 97777-0002" }));
+    await deliver("1002");
+    const claimed = (await meta.claimNext(t.workerDb))!;
+    await meta.ingestWebhookLead(t.workerDb, env(), claimed); // gravou e "caiu" antes de concluir
+    expect(await runWorker()).toEqual({ processed: 0, failed: 0 });
+    await t.owner.query("update green.meta_webhook_events set locked_at=now() - interval '11 minutes' where leadgen_id='1002'");
+    expect(await runWorker()).toEqual({ processed: 1, failed: 0 });
+    expect(await queued("1002")).toMatchObject({ status: "completed", attempts: 2 });
+    expect(await count("green.leads where source_lead_id='1002'")).toBe(1);
+    // A reserva antiga não encerra nem reabre o evento.
+    expect(await meta.failEvent(t.workerDb, claimed, new Error("tarde demais"))).toBe(0);
+  });
+
+  it("reservas simultâneas pegam eventos diferentes", async () => {
+    await deliver("1100");
+    await deliver("1101");
+    const claims = await Promise.all([meta.claimNext(t.workerDb), meta.claimNext(t.workerDb), meta.claimNext(t.workerDb)]);
+    expect(claims.filter(Boolean).map((c) => c!.leadgen_id).sort()).toEqual(["1100", "1101"]);
+    await t.owner.query("delete from green.meta_webhook_events where leadgen_id in ('1100','1101')");
+  });
+
+  it("falhas esperam 60, 300… segundos e a oitava encerra, sem guardar a URL", async () => {
+    graph.failures.set("1200", { status: 400, code: 190 });
+    await deliver("1200");
+    const waits: number[] = [];
+    for (let attempt = 1; attempt <= 8; attempt++) {
+      await t.owner.query("update green.meta_webhook_events set available_at=now() where leadgen_id='1200'");
+      expect(await runWorker()).toEqual({ processed: 0, failed: 1 });
+      const row = (await t.owner.one("select extract(epoch from available_at - now())::float8 as wait from green.meta_webhook_events where leadgen_id='1200'"))!;
+      waits.push(Math.round(row.wait / 10) * 10);
+    }
+    expect(waits).toEqual([60, 300, 900, 3600, 10800, 21600, 43200, 43200]);
+    const failed = (await queued("1200"))!;
+    expect(failed).toMatchObject({ status: "failed", attempts: 8, last_http_status: 400, last_error_code: "graph_api_code_190" });
+    expect(JSON.stringify(failed)).not.toContain(GRAPH_TOKEN);
+    expect(await runWorker()).toEqual({ processed: 0, failed: 0 });
+  });
+
+  it("entradas concorrentes criam um só lead e um só cliente", async () => {
+    const lead = fakeLead("2001", { full_name: "Concorrente Sintético", phone_number: "11955550000" });
+    const results = await Promise.all([meta.processLead(t.workerDb, lead, 0), meta.processLead(t.workerDb, lead, 0)]);
+    expect(results.sort()).toEqual(["created", "duplicate"]);
+    await Promise.all(["2002", "2003"].map((id) => meta.processLead(t.workerDb, fakeLead(id, { full_name: "Mesmo Telefone", phone_number: "11955551111" }), 0)));
+    expect(await count("green.client_contacts where phone_normalized='5511955551111'")).toBe(1);
+    expect(await count("green.leads where source_lead_id in ('2002','2003')")).toBe(2);
+    expect(await count("green.leads where source_lead_id='2001'")).toBe(1);
+  });
+
+  it("D-019 · formulário não renomeia nem apaga dados de cliente existente", async () => {
+    const leadId = (await admin.post("/api/leads", { name: "Empresa Já Cadastrada", client_type: "PJ", document_number: "11.222.333/0001-81", phone: "11944440000", email: "contato@empresa.test" })).body.id;
+    await meta.processLead(t.workerDb, fakeLead("2100", { full_name: "Pessoa do Formulário", phone_number: "(11) 94444-0000" }), 0);
+    const record = (await admin.get(`/api/leads/${leadId}`)).body;
+    expect(record.lead).toMatchObject({ client_name: "Empresa Já Cadastrada" });
+    expect(record.contacts[0]).toMatchObject({ email: "contato@empresa.test", phone_normalized: "5511944440000" });
+    expect(await count("green.clients where name='Pessoa do Formulário'")).toBe(0);
+  });
+});
+
+describe("J11 · tela, sincronização e permissões", () => {
+  it("lista sem o payload bruto e respeita as permissões", async () => {
+    const list = (await admin.get("/api/meta/leads?search=maria")).body.data;
+    expect(list).toMatchObject([{ full_name: "Maria Sintética", process_status: "created" }]);
+    expect(list[0]).not.toHaveProperty("raw_payload");
+    expect((await admin.get(`/api/meta/leads/${list[0].id}`)).body.data.lead_code).toMatch(/^GREEN-/);
+    expect((await admin.get("/api/meta/overview")).body.summary.total).toBeGreaterThan(3);
+
+    const staff = await t.login({ email: "equipe-meta@example.test" });
+    expect((await staff.get("/api/meta/leads")).status).toBe(200);
+    expect((await staff.post("/api/meta/sync")).body.message).toBe("Você não tem permissão para sincronizar.");
+    expect((await staff.post("/api/meta/reprocess", { id: list[0].id })).body.message).toBe("Você não tem permissão para reprocessar.");
+    expect((await staff.get("/api/meta/settings")).status).toBe(403);
+  });
+
+  it("sincroniza os formulários com paginação e conta duplicados", async () => {
+    await admin.post("/api/meta/settings", { green_meta_form_ids: "", green_meta_since_days: "" });
+    expect((await admin.post("/api/meta/sync")).body).toMatchObject({ success: false, message: "Sincronização falhou. Falha na sincronização. Verifique a configuração da integração." });
+
+    graph.forms.set("55", ["3001", "3002", "3003"].map((id) => fakeLead(id, { full_name: `Sync ${id}`, email: `s${id}@example.test` }, { campaign_name: "Campanha Sintética" })));
+    await admin.post("/api/meta/settings", { green_meta_form_ids: " 55 , ", green_meta_since_days: "7" });
+    const settings = (await admin.get("/api/meta/settings")).body;
+    expect(settings).toMatchObject({ form_ids: "55 ,", since_days: 7, token_configured: true, app_secret_configured: true });
+    expect(JSON.stringify(settings)).not.toContain(GRAPH_TOKEN);
+    expect(JSON.stringify(settings)).not.toContain(SECRET);
+
+    expect((await admin.post("/api/meta/sync")).body.message).toBe("Sincronização concluída. processed=3 created=3 updated=0 duplicate_updates=0 errors=0");
+    expect((await admin.post("/api/meta/sync")).body.message).toContain("duplicate_updates=3");
+    const overview = (await admin.get("/api/meta/overview")).body;
+    expect(overview).toMatchObject({ summary: { duplicated: 3 }, last_run: { status: "success" }, campaigns: ["Campanha Sintética"] });
+    const raw = (await t.owner.one("select green_lead_id from green.meta_raw_leads where facebook_lead_id='3001'"))!;
+    expect((await t.owner.one("select owner_id from green.leads where id=$1", [raw.green_lead_id]))!.owner_id).toBe(admin.id);
+    const since = Number(graph.requests.find((u) => u.searchParams.has("since"))!.searchParams.get("since"));
+    expect(Math.round((Date.now() / 1000 - since) / 86400)).toBe(7);
+  });
+
+  it("reprocessa um registro com erro", async () => {
+    const id = await t.owner.insert("meta_raw_leads", { facebook_lead_id: "4001", process_status: "error", raw_payload: JSON.stringify(fakeLead("4001", { full_name: "Reprocessado" })) });
+    expect((await admin.post("/api/meta/reprocess", { id })).body).toEqual({ success: true, message: "Lead reprocessado (created)." });
+    expect((await admin.post("/api/meta/reprocess", { id: 999999 })).body.message).toBe("Lead bruto não encontrado.");
+    expect((await admin.post("/api/meta/reprocess", {})).body.message).toBe("Lead inválido.");
+  });
+
+  it("o processo do worker consome a fila e registra o heartbeat", async () => {
+    await t.owner.query("delete from green.meta_webhook_events");
+    graph.leads.set("5001", fakeLead("5001", { full_name: "Processo Worker", phone_number: "11933330000" }));
+    await deliver("5001");
+    const url = new URL(t.url);
+    url.username = "worker_login";
+    url.password = "worker";
+    const child = spawn(process.execPath, ["--import", "tsx", "apps/worker/src/main.ts"], {
+      env: { ...process.env, ...envVars, DATABASE_URL: url.toString(), WORKER_INTERVAL_SECONDS: "1" },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let output = "";
+    child.stdout.on("data", (d) => (output += d));
+    child.stderr.on("data", (d) => (output += d));
+    try {
+      await expect.poll(async () => (await queued("5001"))?.status, { timeout: 20_000, interval: 200 }).toBe("completed");
+      await expect.poll(async () => (await admin.get("/api/meta/settings")).body.queue.worker?.processed, { timeout: 5_000 }).toBeGreaterThan(0);
+    } finally {
+      child.kill();
+      await new Promise((resolve) => (child.exitCode === null && child.signalCode === null ? child.once("exit", resolve) : resolve(null)));
+    }
+    expect(output).toContain("Worker: iniciado.");
+    expect(output).not.toContain(GRAPH_TOKEN);
+    expect(output).not.toContain("Processo Worker");
+  }, 40_000);
+});

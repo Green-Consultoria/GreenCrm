@@ -1,0 +1,368 @@
+/** Porte de Meta_lead_webhook_queue_service, Meta_lead_sync_service e dos modelos do plugin. */
+import { mapMetaLead, META_ID, metaNotes, parseDate, toInt, type MappedLead, type MetaLead, type WebhookEvent } from "@green/domain";
+import { Where, type Database, type Db, type Row } from "../db";
+import { graphGet, graphUrl, MetaGraphError, type MetaEnv } from "../meta-graph";
+import { getSetting } from "../users";
+import { audit } from "./audit";
+import { addSystemInteraction, clientCode, leadCode, type Input } from "./leads";
+
+export const SOURCE_TITLE = "Facebook Lead Ads";
+export const MAX_ATTEMPTS = 8;
+export const STALE_LOCK_MINUTES = 10;
+export const RETRY_DELAYS = [60, 300, 900, 3600, 10800, 21600, 43200];
+
+// ---- Fila do webhook ----
+
+export async function enqueue(database: Database, events: WebhookEvent[]): Promise<number> {
+  return database.tx(async (db) => {
+    let inserted = 0;
+    for (const e of events) {
+      if (!META_ID.test(e.leadgen_id) || !META_ID.test(e.page_id)) continue;
+      inserted += await db.exec(
+        `insert into green.meta_webhook_events (leadgen_id, page_id, form_id, ad_id, created_time)
+         values ($1,$2,$3,$4,$5) on conflict (leadgen_id) do nothing`,
+        [e.leadgen_id, e.page_id, e.form_id, e.ad_id, e.created_time],
+      );
+    }
+    return inserted;
+  });
+}
+
+export const releaseStaleLocks = (db: Db) =>
+  db.exec(
+    `update green.meta_webhook_events set status='pending', locked_at=null, lock_token=null, available_at=now()
+      where status='processing' and locked_at < now() - make_interval(mins => $1::int)`,
+    [STALE_LOCK_MINUTES],
+  );
+
+/** Reserva atômica em uma única instrução: a conexão volta ao pool antes da chamada à Graph. */
+export const claimNext = (db: Db): Promise<Row | null> =>
+  db.one(
+    `update green.meta_webhook_events set status='processing', attempts=attempts+1, locked_at=now(), lock_token=gen_random_uuid()
+      where id = (select id from green.meta_webhook_events where status='pending' and available_at<=now()
+                   order by id limit 1 for update skip locked)
+      returning *`,
+  );
+
+// Só a reserva vigente pode encerrar o evento.
+export const completeEvent = (db: Db, event: Row) =>
+  db.exec(
+    `update green.meta_webhook_events set status='completed', processed_at=now(), locked_at=null, lock_token=null, last_http_status=null, last_error_code=null
+      where id=$1 and lock_token=$2 and status='processing'`,
+    [event.id, event.lock_token],
+  );
+
+export function failureCode(error: unknown): { httpStatus: number | null; code: string } {
+  if (!(error instanceof MetaGraphError)) return { httpStatus: null, code: "processing_error" };
+  return { httpStatus: error.httpStatus, code: error.graphCode === null ? "graph_api_error" : `graph_api_code_${error.graphCode}` };
+}
+
+export function failEvent(db: Db, event: Row, error: unknown) {
+  const { httpStatus, code } = failureCode(error);
+  const delay = RETRY_DELAYS[Math.min(Math.max(event.attempts - 1, 0), RETRY_DELAYS.length - 1)]!;
+  return db.exec(
+    `update green.meta_webhook_events set status=$3, locked_at=null, lock_token=null, available_at=now() + make_interval(secs => $4::int),
+            last_http_status=$5, last_error_code=$6
+      where id=$1 and lock_token=$2 and status='processing'`,
+    [event.id, event.lock_token, event.attempts >= MAX_ATTEMPTS ? "failed" : "pending", delay, httpStatus, code.slice(0, 80)],
+  );
+}
+
+export async function processBatch(database: Database, env: MetaEnv, limit = 10, shouldStop: () => boolean = () => false) {
+  const result = { processed: 0, failed: 0 };
+  if (!env.accessToken || !env.pageId) return result;
+  await releaseStaleLocks(database);
+  for (let i = 0; i < Math.max(1, Math.min(50, limit)) && !shouldStop(); i++) {
+    const event = await claimNext(database);
+    if (!event) break;
+    try {
+      await ingestWebhookLead(database, env, event);
+      await completeEvent(database, event);
+      result.processed++;
+    } catch (error) {
+      await failEvent(database, event, error);
+      result.failed++;
+    }
+  }
+  return result;
+}
+
+export async function ingestWebhookLead(database: Database, env: MetaEnv, event: Row): Promise<string> {
+  if (!env.pageId || event.page_id !== env.pageId) throw new Error("page_not_configured");
+  if (!env.accessToken) throw new Error("page_token_not_configured");
+  if (!META_ID.test(event.leadgen_id)) throw new Error("invalid_leadgen_id");
+
+  const lead = await graphGet(env, graphUrl(env, [event.leadgen_id], { fields: "id,created_time,field_data,ad_id,form_id" }));
+  if (String(lead.id ?? "") !== event.leadgen_id) throw new Error("lead_fetch_mismatch");
+  lead.page_id = event.page_id;
+  lead.form_id ||= event.form_id ?? undefined;
+  lead.ad_id ||= event.ad_id ?? undefined;
+  lead.created_time ||= event.created_time ?? undefined;
+  return processLead(database, lead, 0);
+}
+
+// ---- Gravação no CRM ----
+
+const RAW_FIELDS = [
+  "facebook_lead_id", "facebook_page_id", "facebook_form_id", "facebook_ad_id", "facebook_campaign_id", "facebook_adset_id",
+  "form_name", "campaign_name", "ad_name", "full_name", "phone_original", "phone_normalized", "email", "region", "extra_fields",
+  "raw_payload", "facebook_created_time",
+] as const;
+
+const rawRow = (m: MappedLead, status: string, message: string | null): Row => ({
+  ...Object.fromEntries(RAW_FIELDS.map((k) => [k, m[k]])),
+  process_status: status,
+  process_message: message,
+  deleted: false,
+});
+
+const rawByFacebookId = (db: Db, facebookId: string) => db.one("select * from green.meta_raw_leads where facebook_lead_id=$1 and not deleted", [facebookId]);
+const saveRaw = async (db: Db, existing: Row | null, data: Row) => (existing ? db.update("meta_raw_leads", existing.id, data) : db.insert("meta_raw_leads", data));
+const advisoryLock = (db: Db, key: string) => db.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", [key]);
+
+async function facebookSourceId(db: Db): Promise<number> {
+  const row = await db.one("select id from green.sources where not deleted and title=$1 order by id limit 1", [SOURCE_TITLE]);
+  return row ? row.id : db.insert("sources", { title: SOURCE_TITLE });
+}
+
+async function defaultStatusId(db: Db): Promise<number | null> {
+  const row = await db.one(
+    `select id from green.lead_statuses where not deleted and (title='Novo' or not is_final)
+      order by (title='Novo') desc, sort, id limit 1`,
+  );
+  return row?.id ?? null;
+}
+
+/** Preenche apenas o que está vazio (D-019): o formulário não apaga nem troca dados já cadastrados. */
+const onlyMissing = (current: Row, data: Row) =>
+  Object.fromEntries(Object.entries(data).filter(([key, value]) => value !== null && value !== "" && !current[key]));
+
+export async function processLead(database: Database, lead: MetaLead, userId: number): Promise<"created" | "updated" | "duplicate"> {
+  const m = mapMetaLead(lead);
+  if (!m.facebook_lead_id) throw new Error("Lead sem ID do Facebook.");
+
+  try {
+    return await database.tx(async (db) => {
+      // Duas entradas concorrentes do mesmo lead ou do mesmo contato são serializadas.
+      await advisoryLock(db, `meta:lead:${m.facebook_lead_id}`);
+      const raw = await rawByFacebookId(db, m.facebook_lead_id);
+      if (raw?.green_lead_id) return "duplicate";
+      if (m.phone_normalized || m.email) await advisoryLock(db, `meta:contact:${m.phone_normalized || m.email}`);
+
+      const sourceId = await facebookSourceId(db);
+      const statusId = await defaultStatusId(db);
+      const byContact = (column: "phone_normalized" | "email", value: string) =>
+        db.one(
+          `select c.* from green.clients c join green.client_contacts x on x.client_id=c.id
+            where not c.deleted and not x.deleted and x.${column}=$1 order by x.is_primary desc, x.id limit 1`,
+          [value],
+        );
+      const client = (m.phone_normalized ? await byContact("phone_normalized", m.phone_normalized) : null) ?? (m.email ? await byContact("email", m.email) : null);
+
+      let clientId: number;
+      if (client) {
+        clientId = client.id;
+        await db.update("clients", clientId, { updated_by: userId });
+      } else {
+        clientId = await db.insert("clients", { client_type: "NAO_INFORMADO", name: m.full_name ?? "Lead Facebook", status: "Ativo", created_by: userId, updated_by: userId });
+        const year = (await db.one("select to_char(now(), 'YYYY') as y"))!.y as string;
+        await db.update("clients", clientId, { client_code: clientCode(year, clientId) });
+      }
+
+      if (m.phone_normalized || m.email) {
+        const contact = await db.one("select * from green.client_contacts where client_id=$1 and not deleted order by is_primary desc, id limit 1", [clientId]);
+        const data = { name: m.full_name, phone_original: m.phone_original, phone_normalized: m.phone_normalized, email: m.email };
+        if (!contact) await db.insert("client_contacts", { ...data, client_id: clientId, is_primary: true, created_by: userId, updated_by: userId });
+        else await db.update("client_contacts", contact.id, { ...onlyMissing(contact, data), updated_by: userId });
+      }
+
+      const existing = await db.one("select * from green.leads where not deleted and source_id=$1 and source_lead_id=$2 limit 1", [sourceId, m.facebook_lead_id]);
+      const tracking = {
+        client_id: clientId,
+        source_id: sourceId,
+        source_lead_id: m.facebook_lead_id,
+        campaign_id: m.facebook_campaign_id,
+        adset_id: m.facebook_adset_id,
+        ad_id: m.facebook_ad_id,
+        meta_form_id: m.facebook_form_id,
+        updated_by: userId,
+      };
+      const notes = metaNotes(m);
+      let leadId: number;
+      if (existing) {
+        leadId = existing.id;
+        // Nunca sobrescreve o trabalho manual de um lead que já existe.
+        await db.update("leads", leadId, { ...tracking, ...onlyMissing(existing, { region: m.region, notes }) });
+      } else {
+        const now = new Date().toISOString();
+        leadId = await db.insert("leads", {
+          ...tracking, region: m.region, notes, status_id: statusId, temperature: "quente", owner_id: userId || null,
+          temperature_changed_at: now, status_changed_at: now, created_by: userId,
+        });
+        await db.update("leads", leadId, { lead_code: leadCode(leadId) });
+        await addSystemInteraction(db, leadId, "Lead capturado via Facebook Lead Ads", notes, userId);
+        await audit(db, "lead", leadId, "created_meta", null, { source: SOURCE_TITLE, campaign_id: m.facebook_campaign_id }, userId);
+      }
+
+      await saveRaw(db, raw, { ...rawRow(m, existing ? "linked" : "created", null), green_client_id: clientId, green_lead_id: leadId });
+      return existing ? "updated" : "created";
+    });
+  } catch (error) {
+    // Registro do erro fora da transação desfeita; sem sobrescrever um lead já vinculado.
+    await database
+      .tx(async (db) => {
+        await advisoryLock(db, `meta:lead:${m.facebook_lead_id}`);
+        const raw = await rawByFacebookId(db, m.facebook_lead_id);
+        if (!raw?.green_lead_id) await saveRaw(db, raw, rawRow(m, "error", "processing_error"));
+      })
+      .catch(() => {});
+    throw error;
+  }
+}
+
+// ---- Sincronização manual e reprocessamento ----
+
+export async function syncSettings(db: Db) {
+  const formIds = (await getSetting(db, "green_meta_form_ids")).trim();
+  return { formIds, forms: formIds.split(",").map((f) => f.trim()).filter(Boolean), sinceDays: toInt(await getSetting(db, "green_meta_since_days")) || 30 };
+}
+
+async function fetchFormLeads(env: MetaEnv, forms: string[], sinceDays: number, maxPages = 100): Promise<MetaLead[]> {
+  if (!env.accessToken) throw new Error("Token de acesso do Facebook (Page Access Token) não configurado.");
+  if (!forms.length) throw new Error("Nenhum Form ID configurado.");
+  const all: MetaLead[] = [];
+  for (const formId of forms) {
+    let url = graphUrl(env, [formId, "leads"], {
+      limit: 100,
+      fields: "id,created_time,field_data,ad_id,ad_name,adset_id,adset_name,campaign_id,campaign_name,form_id,platform",
+      since: Math.floor(Date.now() / 1000) - sinceDays * 86400,
+    });
+    for (let page = 0; url && page < maxPages; page++) {
+      const response = await graphGet(env, url);
+      for (const lead of (Array.isArray(response.data) ? response.data : []) as MetaLead[]) {
+        lead.form_id ||= formId;
+        all.push(lead);
+      }
+      url = String(response.paging?.next ?? "");
+    }
+  }
+  return all;
+}
+
+export async function runSync(database: Database, env: MetaEnv, userId: number) {
+  const runId = await database.insert("meta_sync_runs", { started_at: new Date().toISOString(), status: "running", message: "Sincronização iniciada." });
+  const totals = { processed: 0, created: 0, updated: 0, duplicate_updates: 0, errors: 0 };
+  let status: "success" | "partial" | "failed";
+  let message: string;
+  try {
+    const { forms, sinceDays } = await syncSettings(database);
+    for (const lead of await fetchFormLeads(env, forms, sinceDays)) {
+      try {
+        const result = await processLead(database, lead, userId);
+        totals.processed++;
+        totals[result === "duplicate" ? "duplicate_updates" : result]++;
+      } catch {
+        totals.errors++;
+      }
+    }
+    status = totals.errors ? "partial" : "success";
+    message = `processed=${totals.processed} created=${totals.created} updated=${totals.updated} duplicate_updates=${totals.duplicate_updates} errors=${totals.errors}`;
+  } catch {
+    status = "failed";
+    message = "Falha na sincronização. Verifique a configuração da integração.";
+    totals.errors++;
+  }
+  await database.update("meta_sync_runs", runId, { finished_at: new Date().toISOString(), status, message, ...totals });
+  return { ...totals, status, message, run_id: runId, success: status !== "failed" };
+}
+
+export async function reprocessRaw(database: Database, rawId: number, userId: number): Promise<{ success: boolean; message: string }> {
+  const raw = await database.one("select * from green.meta_raw_leads where id=$1 and not deleted", [rawId]);
+  if (!raw) return { success: false, message: "Lead bruto não encontrado." };
+  let payload: unknown = null;
+  try {
+    payload = JSON.parse(raw.raw_payload);
+  } catch {
+    /* tratado abaixo */
+  }
+  if (!payload || typeof payload !== "object") return { success: false, message: "Payload bruto inválido para reprocessamento." };
+  try {
+    return { success: true, message: `Lead reprocessado (${await processLead(database, payload as MetaLead, userId)}).` };
+  } catch {
+    return { success: false, message: "Falha ao reprocessar o lead." };
+  }
+}
+
+// ---- Consultas das telas ----
+
+// O payload bruto não sai nas respostas de tela.
+const RAW_COLUMNS = `id, facebook_lead_id, facebook_form_id, form_name, campaign_name, ad_name, full_name, phone_original, phone_normalized, email, region,
+  extra_fields, facebook_created_time, imported_at, green_lead_id, process_status, process_message`;
+
+export function listRaw(db: Db, filters: Input = {}) {
+  const w = new Where();
+  for (const field of ["process_status", "facebook_form_id", "campaign_name"] as const) {
+    const value = String(filters[field] ?? "");
+    if (value) w.add(`${field}=${w.param(value)}`);
+  }
+  for (const [field, op] of [["captured_from", ">="], ["captured_to", "<="]] as const) {
+    const date = parseDate(filters[field]);
+    if (date) w.add(`facebook_created_time::date ${op} ${w.param(date)}::date`);
+  }
+  const search = String(filters.search ?? "");
+  if (search) {
+    const p = w.param(search);
+    w.add(["full_name", "email", "phone_normalized", "campaign_name"].map((c) => `green.contains(${c},${p})`).join(" or "));
+  }
+  return db.query(`select ${RAW_COLUMNS} from green.meta_raw_leads where not deleted${w.and()} order by id desc`, w.params);
+}
+
+export const getRaw = (db: Db, id: number) =>
+  db.one(
+    `select ${RAW_COLUMNS.split(",").map((c) => `r.${c.trim()}`).join(", ")}, l.lead_code
+       from green.meta_raw_leads r left join green.leads l on l.id=r.green_lead_id and not l.deleted
+      where r.id=$1 and not r.deleted`,
+    [id],
+  );
+
+export async function overview(db: Db) {
+  const summary = (await db.one(
+    `select count(*) as total, count(*) filter (where process_status='created') as created, count(*) filter (where process_status='linked') as linked,
+            count(*) filter (where process_status='error') as errors, count(*) filter (where process_status='pending') as pending
+       from green.meta_raw_leads where not deleted`,
+  ))!;
+  const runs = await db.query("select * from green.meta_sync_runs order by started_at desc, id desc limit 8");
+  const campaigns = await db.query("select distinct campaign_name from green.meta_raw_leads where not deleted and coalesce(campaign_name,'')<>'' order by campaign_name");
+  const forms = await db.query(
+    `select facebook_form_id, max(form_name) as form_name from green.meta_raw_leads
+      where not deleted and coalesce(facebook_form_id,'')<>'' group by facebook_form_id order by form_name`,
+  );
+  return {
+    summary: { ...summary, duplicated: runs[0]?.duplicate_updates ?? 0 },
+    last_run: runs[0] ?? null,
+    campaigns: campaigns.map((c) => c.campaign_name as string),
+    forms: forms.map((f) => ({ id: f.facebook_form_id as string, label: (f.form_name || f.facebook_form_id) as string })),
+  };
+}
+
+export async function queueStats(db: Db) {
+  const queue = (await db.one(
+    `select count(*) filter (where status='pending') as pending, count(*) filter (where status='processing') as processing,
+            count(*) filter (where status='failed') as failed,
+            coalesce(extract(epoch from now() - min(created_at) filter (where status in ('pending','processing'))), 0)::int as oldest_seconds
+       from green.meta_webhook_events`,
+  ))!;
+  const worker = await db.one(
+    `select beat_at, processed, errors, extract(epoch from now() - beat_at)::int as seconds_ago
+       from green.worker_heartbeats where worker_name='meta-leads'`,
+  );
+  return { ...queue, worker };
+}
+
+export const heartbeat = (db: Db, processed: number, errors: number, starting = false) =>
+  db.query(
+    `insert into green.worker_heartbeats (worker_name, processed, errors) values ('meta-leads', $1, $2)
+     on conflict (worker_name) do update set beat_at=now(), processed=green.worker_heartbeats.processed + $1,
+       errors=green.worker_heartbeats.errors + $2, started_at=case when $3 then now() else green.worker_heartbeats.started_at end`,
+    [processed, errors, starting],
+  );

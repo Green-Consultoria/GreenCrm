@@ -4,3 +4,4 @@ export * from "./labels";
 export * from "./commission";
 export * from "./sales";
 export * from "./import";
+export * from "./meta";

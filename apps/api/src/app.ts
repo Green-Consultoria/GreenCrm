@@ -13,6 +13,7 @@ import { gradeRoutes } from "./routes/grades";
 import { importRoutes } from "./routes/imports";
 import { leadRoutes } from "./routes/leads";
 import { managementRoutes } from "./routes/management";
+import { metaRoutes, webhookRoutes } from "./routes/meta";
 import { passwordRoutes } from "./routes/passwords";
 import { taskRoutes } from "./routes/tasks";
 
@@ -74,6 +75,7 @@ export async function buildApp({ db, config, webRoot, logger = false }: AppDeps)
   });
 
   publicAuthRoutes(app, db, config);
+  await webhookRoutes(app, db, config);
 
   const verify = createVerifier(config);
   await app.register(
@@ -91,6 +93,7 @@ export async function buildApp({ db, config, webRoot, logger = false }: AppDeps)
       gradeRoutes(api, db);
       managementRoutes(api, db);
       passwordRoutes(api, db, createVaultCipher(config.VAULT_KEYS));
+      metaRoutes(api, db, config);
       await importRoutes(api, db);
     },
     { prefix: "/api" },

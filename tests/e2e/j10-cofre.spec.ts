@@ -28,7 +28,7 @@ test("J10 · cria, edita sem trocar a senha, revela, copia e exclui", async ({ p
   await row.getByRole("button", { name: "Revelar/copiar senha" }).click();
   await expect(dialog(page)).toContainText(secret);
   await expect(page.getByText("Senha copiada para a área de transferência.")).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(secret);
+  expect(await page.evaluate("navigator.clipboard.readText()")).toBe(secret);
   await dialog(page).getByRole("button", { name: "Fechar janela" }).click();
   await expect(page.locator("body")).not.toContainText(secret);
 
