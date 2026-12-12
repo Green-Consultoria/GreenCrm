@@ -1,13 +1,17 @@
 import { useState } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation } from "react-router";
-import { DollarSign, FileText, LogOut, Menu, Settings, ShoppingCart, SlidersHorizontal, SquareCheck, SquareKanban, Users, type LucideIcon } from "lucide-react";
+import { ChartColumn, DollarSign, FileText, LogOut, Megaphone, Menu, RefreshCw, Settings, ShoppingCart, SlidersHorizontal, SquareCheck, SquareKanban, TriangleAlert, Users, type LucideIcon } from "lucide-react";
 import { useSession } from "./session";
+import { AdsPage, RoiPage } from "./pages/ads";
 import { CommissionsPage } from "./pages/commissions";
+import { DashboardPage } from "./pages/dashboard";
+import { DataQualityPage } from "./pages/data-quality";
 import { GradePage, GradesPage, VersionPage } from "./pages/grades";
 import { KanbanPage } from "./pages/kanban";
 import { LeadRecordPage } from "./pages/lead-record";
 import { LeadsPage } from "./pages/leads";
 import { QuotePage, QuotesPage } from "./pages/quotes";
+import { RenewalsPage } from "./pages/renewals";
 import { SalesPage } from "./pages/sales";
 import { SettingsPage } from "./pages/settings";
 import { TasksPage } from "./pages/tasks";
@@ -26,6 +30,7 @@ export function App() {
 
   // Mesma ordem do menu do plugin.
   const menu: Item[] = [
+    { to: "/green_crm", label: "Dashboard", icon: ChartColumn },
     { to: "/green_crm/leads", label: "Leads", icon: Users },
     { to: "/green_crm/kanban", label: "Funil / Kanban", icon: SquareKanban },
     { to: "/green_crm/tasks", label: "Tarefas e lembretes", icon: SquareCheck, show: me.abilities.viewCrm },
@@ -33,10 +38,14 @@ export function App() {
     { to: "/green_crm/sales", label: "Vendas", icon: ShoppingCart },
     { to: "/green_crm/commissions", label: "Comissões", icon: DollarSign },
     { to: "/green_crm/commission_grades", label: "Grades de comissão", icon: SlidersHorizontal },
+    { to: "/green_crm/ad_campaigns", label: "Gerenciador de anúncios", icon: Megaphone },
+    { to: "/green_crm/renewals", label: "Reajustes", icon: RefreshCw },
+    { to: "/green_crm/data_quality", label: "Dados Pendentes", icon: TriangleAlert },
     { to: "/green_crm/settings/statuses", label: "Configurações", icon: Settings },
   ];
   const active = (to: string) =>
-    location.pathname.startsWith(to.replace("/settings/statuses", "/settings")) ||
+    (to === "/green_crm" ? location.pathname === to : location.pathname.startsWith(to.replace("/settings/statuses", "/settings"))) ||
+    (to.endsWith("/ad_campaigns") && /^\/green_crm\/(ad|roi)/.test(location.pathname)) ||
     (to.endsWith("/leads") && location.pathname.startsWith("/green_crm/lead/")) ||
     (to.endsWith("/quotes") && location.pathname.startsWith("/green_crm/quote/")) ||
     (to.endsWith("/commission_grades") && location.pathname.startsWith("/green_crm/commission_grade"));
@@ -48,7 +57,7 @@ export function App() {
         <ul>
           {menu.filter((item) => item.show !== false).map((item) => (
             <li key={item.to}>
-              <NavLink to={item.to} className={active(item.to) ? "active" : ""} onClick={() => setOpen(false)}>
+              <NavLink to={item.to} end={item.to === "/green_crm"} className={active(item.to) ? "active" : ""} onClick={() => setOpen(false)}>
                 <item.icon size={17} aria-hidden /> {item.label}
               </NavLink>
             </li>
@@ -65,8 +74,14 @@ export function App() {
         </header>
         <main className="green-crm-page green-content">
           <Routes>
-            <Route path="/" element={<Navigate to="/green_crm/leads" replace />} />
-            <Route path="/green_crm" element={<Navigate to="/green_crm/leads" replace />} />
+            <Route path="/" element={<Navigate to="/green_crm" replace />} />
+            <Route path="/green_crm" element={<DashboardPage />} />
+            <Route path="/green_crm/renewals" element={<RenewalsPage />} />
+            <Route path="/green_crm/data_quality" element={<DataQualityPage />} />
+            <Route path="/green_crm/ad_campaigns" element={<AdsPage key="campaign" kind="campaign" />} />
+            <Route path="/green_crm/ad_sets" element={<AdsPage key="adset" kind="adset" />} />
+            <Route path="/green_crm/ads" element={<AdsPage key="ad" kind="ad" />} />
+            <Route path="/green_crm/roi" element={<RoiPage />} />
             <Route path="/green_crm/leads" element={<LeadsPage />} />
             <Route path="/green_crm/lead/:id" element={<LeadRecordPage />} />
             <Route path="/green_crm/kanban" element={<KanbanPage />} />

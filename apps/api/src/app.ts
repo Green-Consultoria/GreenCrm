@@ -12,6 +12,7 @@ import { commerceRoutes } from "./routes/commerce";
 import { gradeRoutes } from "./routes/grades";
 import { importRoutes } from "./routes/imports";
 import { leadRoutes } from "./routes/leads";
+import { managementRoutes } from "./routes/management";
 import { taskRoutes } from "./routes/tasks";
 
 export interface AppDeps {
@@ -87,6 +88,7 @@ export async function buildApp({ db, config, webRoot, logger = false }: AppDeps)
       taskRoutes(api, db);
       commerceRoutes(api, db);
       gradeRoutes(api, db);
+      managementRoutes(api, db);
       await importRoutes(api, db);
     },
     { prefix: "/api" },

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { dialog, login, submit, watchErrors } from "./helpers";
+import { dialog, goTo, login, submit, watchErrors } from "./helpers";
 
 test("J02 · cadastra PF e PJ, edita contatos e vidas, abre as 11 abas e persiste após recarregar", async ({ page }, info) => {
   const errors = watchErrors(page);
@@ -7,6 +7,7 @@ test("J02 · cadastra PF e PJ, edita contatos e vidas, abre as 11 abas e persist
   const pf = `Pessoa Sintética ${tag}`;
   const pj = `Empresa Sintética ${tag}`;
   await login(page);
+  await goTo(page, "Leads");
 
   await page.getByRole("button", { name: "Novo cliente" }).click();
   await dialog(page).getByRole("textbox", { name: "Nome", exact: true }).fill(pf);

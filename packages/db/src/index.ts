@@ -14,3 +14,7 @@ export * as sales from "./services/sales";
 export * as quotes from "./services/quotes";
 export * from "./services/record";
 export * as imports from "./services/imports";
+export * as renewals from "./services/renewals";
+export * as quality from "./services/quality";
+export * as ads from "./services/ads";
+export * from "./services/dashboard";
