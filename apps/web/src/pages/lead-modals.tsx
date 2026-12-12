@@ -1,6 +1,7 @@
 /** modal_lead, modal_contact, modal_life, modal_interaction e modal_task (criação pela ficha). */
 import { PRIORITIES, TEMPERATURES } from "@green/domain";
 import { api, post } from "../api";
+import { useSession } from "../session";
 import { Field, FormModal, Modal,Options, useFields, useFresh, useLookups, type Lookups } from "../ui";
 
 const PRIORITY_OPTIONS = Object.entries(PRIORITIES).map(([id, p]) => ({ id, label: p.label }));
@@ -130,7 +131,8 @@ export function InteractionModal({ leadId, onClose }: { leadId: number; onClose:
 
 export function LeadTaskModal({ leadId, onClose }: { leadId: number; onClose: () => void }) {
   const lookups = useLookups();
-  const f = useFields({ priority: "media" });
+  const { me } = useSession();
+  const f = useFields({ priority: "media", responsible_id: me.user.id });
   return (
     <FormModal title="Criar tarefa" onClose={onClose} onSubmit={() => api(`/leads/${leadId}/tasks`, { body: f.values })}>
       <Field label="Título"><input className="form-control" required {...f.bind("title")} /></Field>

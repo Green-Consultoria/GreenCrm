@@ -19,6 +19,7 @@ export * as quality from "./services/quality";
 export * as ads from "./services/ads";
 export * from "./services/dashboard";
 export * as passwords from "./services/passwords";
+export * as users from "./services/users";
 export * from "./vault-cipher";
 export * as meta from "./services/meta";
 export * from "./meta-graph";

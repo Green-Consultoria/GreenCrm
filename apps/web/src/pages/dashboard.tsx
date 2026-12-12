@@ -119,7 +119,7 @@ export function DashboardPage() {
           <button type="button" className="btn btn-default" onClick={() => modal((close) => <SaleModal onClose={close} />)}><ShoppingCart size={16} /> Nova venda</button>
           <button type="button" className="btn btn-default" title="Importar Excel CRM Vendidos" onClick={() => modal((close) => <ImportModal onClose={close} />)}><Upload size={16} /> Importar vendidos</button>
           <Link className="btn btn-default" to="/green_crm/renewals"><RefreshCw size={16} /> Ver reajustes</Link>
-          {me.abilities.metaView && <Link className="btn btn-default" to="/green_meta_leads"><Share2 size={16} /> Ver leads Facebook</Link>}
+          {me.abilities.metaView && <Link className="btn btn-default" to="/green_meta_leads" title="Ver leads do Facebook / Trafego Pago"><Share2 size={16} /> Ver leads Facebook</Link>}
         </>
       }
     >

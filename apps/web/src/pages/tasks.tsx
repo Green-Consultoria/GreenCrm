@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { Check, CirclePlus, Pencil, Search, Trash2 } from "lucide-react";
 import { formatDate, PRIORITIES, TASK_STATUSES } from "@green/domain";
 import { del, post, qs } from "../api";
+import { useSession } from "../session";
 import { DataTable, type Column } from "../table";
 import { Badge, dateTimeInput, Field, FormModal, IconButton, Modal, Options, Page, useAction, useApi, useFields, useFresh, useModal } from "../ui";
 
@@ -18,7 +19,8 @@ function TaskModal({ id, onClose }: { id?: number; onClose: () => void }) {
 }
 
 function TaskForm({ task, meta, onClose }: { task?: any; meta: { members: any[]; leads: any[] }; onClose: () => void }) {
-  const f = useFields(task ? { ...task, due_date: dateTimeInput(task.due_date) } : { priority: "media" });
+  const { me } = useSession();
+  const f = useFields(task ? { ...task, due_date: dateTimeInput(task.due_date) } : { priority: "media", responsible_id: me.user.id });
   return (
     <FormModal
       title={task ? "Editar tarefa" : "Nova tarefa"}

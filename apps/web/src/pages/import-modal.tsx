@@ -1,10 +1,11 @@
 /** importar_modal, importar_preview e importar_relatorio: nada é gravado antes da confirmação. */
 import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { Link, useParams } from "react-router";
 import { CircleCheck, Search } from "lucide-react";
 import { formatDate, formatNumber, type PreviewRow } from "@green/domain";
 import { api, post } from "../api";
-import { Modal, useToast } from "../ui";
+import { Loading, Modal, Page, useApi, useToast } from "../ui";
 
 const money = (v: string | null) => (v === null ? "-" : formatNumber(v));
 const rate = (v: string | null) => (v === null ? "-" : new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 }).format(Number(v)));
@@ -18,6 +19,37 @@ type Step =
   | { name: "file" }
   | { name: "preview"; id: string; rows: PreviewRow[]; hasErrors: boolean }
   | { name: "report"; batch: any; rows: any[] };
+
+function ImportReport({ batch, rows }: { batch: any; rows: any[] }) {
+  return (
+    <>
+      <h5>Relatorio de importacao</h5>
+      <p><strong>Batch:</strong> {batch.id}</p>
+      <p><strong>Sucessos:</strong> {batch.success_rows}</p>
+      <p><strong>Erros:</strong> {batch.error_rows}</p>
+      <div className="table-responsive">
+        <table className="table table-bordered">
+          <thead><tr><th>Linha</th><th>Acao</th><th>Entidade</th><th>ID</th><th>Erro</th><th>Aviso</th></tr></thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.id}><td>{row.row_number}</td><td>{row.action}</td><td>{row.entity_type}</td><td>{row.target_id}</td><td>{row.error_message}</td><td>{row.warning_message}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+/** R033 · relatório de um lote já confirmado. */
+export function ImportReportPage() {
+  const report = useApi<{ batch: any; rows: any[] }>(`/imports/${useParams().id}`);
+  return (
+    <Page title="Relatorio de importacao">
+      <div className="green-crm-content-panel"><Loading query={report}>{(data) => <ImportReport {...data} />}</Loading></div>
+    </Page>
+  );
+}
 
 export function ImportModal({ onClose }: { onClose: () => void }) {
   const [step, setStep] = useState<Step>({ name: "file" });
@@ -136,20 +168,8 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
       {step.name === "report" && (
         <>
           <div className="modal-body">
-            <h5>Relatorio de importacao</h5>
-            <p><strong>Batch:</strong> {step.batch.id}</p>
-            <p><strong>Sucessos:</strong> {step.batch.success_rows}</p>
-            <p><strong>Erros:</strong> {step.batch.error_rows}</p>
-            <div className="table-responsive">
-              <table className="table table-bordered">
-                <thead><tr><th>Linha</th><th>Acao</th><th>Entidade</th><th>ID</th><th>Erro</th><th>Aviso</th></tr></thead>
-                <tbody>
-                  {step.rows.map((row) => (
-                    <tr key={row.id}><td>{row.row_number}</td><td>{row.action}</td><td>{row.entity_type}</td><td>{row.target_id}</td><td>{row.error_message}</td><td>{row.warning_message}</td></tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ImportReport batch={step.batch} rows={step.rows} />
+            <Link to={`/green_crm/import_report/${step.batch.id}`} onClick={onClose}>Abrir relatório em página</Link>
           </div>
           <div className="modal-footer">
             <button type="button" className="btn btn-default" onClick={onClose}>Fechar</button>

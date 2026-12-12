@@ -181,13 +181,14 @@ export function QuotePage() {
             title={quote.quote_code || `Cotação #${quote.id}`}
             actions={
               <>
-                <Link className="btn btn-default" to="/green_crm/quotes"><ArrowLeft size={16} /> Cotações</Link>
-                <button type="button" className="btn btn-default" onClick={() => modal((close) => <OptionModal quoteId={id} onClose={close} />)}><CirclePlus size={16} /> Adicionar opção</button>
-                <button type="button" className="btn btn-default" onClick={() => action(() => post(`/quotes/${id}/send`))}><Send size={16} /> Marcar enviada</button>
-                <button type="button" className="btn btn-default" onClick={() => action(() => post(`/quotes/${id}/accept`, {}))}><CircleCheck size={16} /> Marcar aceita</button>
+                <Link className="btn btn-default" to="/green_crm/quotes" title="Voltar para cotações"><ArrowLeft size={16} /> Cotações</Link>
+                <button type="button" className="btn btn-primary" onClick={() => modal((close) => <OptionModal quoteId={id} onClose={close} />)}><CirclePlus size={16} /> Adicionar opção</button>
+                <button type="button" className="btn btn-default" title="Marcar cotação como enviada" onClick={() => action(() => post(`/quotes/${id}/send`))}><Send size={16} /> Marcar enviada</button>
+                <button type="button" className="btn btn-default" title="Marcar cotação como aceita" onClick={() => action(() => post(`/quotes/${id}/accept`, {}))}><CircleCheck size={16} /> Marcar aceita</button>
                 <button
                   type="button"
-                  className="btn btn-primary"
+                  className="btn btn-success"
+                  title="Converter opção selecionada em venda"
                   onClick={async () => { if (await action(() => post(`/quotes/${id}/convert`))) navigate("/green_crm/sales"); }}
                 ><ShoppingCart size={16} /> Converter opção selecionada em venda</button>
               </>
@@ -197,7 +198,7 @@ export function QuotePage() {
               <div className="green-lead-detail-grid">
                 {info.map(([label, value]) => <div key={label} className="green-lead-field"><span>{label}</span><strong>{value}</strong></div>)}
               </div>
-              {quote.notes && <p className="mt-3"><strong>Observações da cotação:</strong><br /><span className="green-pre">{quote.notes}</span></p>}
+              <p className="mt-3"><strong>Observações da cotação</strong><br /><span className="green-pre">{quote.notes || "-"}</span></p>
               <div className="green-quote-option-grid">
                 {options.map((o) => (
                   <article key={o.id} className={`green-quote-option-card ${o.is_selected ? "is-selected" : ""}`}>
@@ -217,13 +218,13 @@ export function QuotePage() {
                       ["Acomodação", o.accommodation || o.plan_accommodation || "-"],
                       ["Hospital preferido", o.hospital_match ? "Atende" : "Não informado"],
                     ].map(([label, value]) => <div key={label} className="green-option-row"><span>{label}</span><strong>{value}</strong></div>)}
-                    {[["Rede/hospitais", o.network_notes], ["Hospital de preferência", o.preferred_hospital_notes], ["Pontos positivos", o.pros], ["Pontos negativos", o.cons]]
+                    {[["Rede/hospitais", o.network_notes || "-"], ["Hospital de preferência", o.preferred_hospital_notes], ["Pontos positivos", o.pros || "-"], ["Pontos negativos", o.cons || "-"]]
                       .filter(([, value]) => value)
                       .map(([label, value]) => <div key={label} className="mt-2"><strong>{label}</strong><div className="green-pre">{value}</div></div>)}
                     <div className="green-crm-action-group mt-3">
-                      <button type="button" className="btn btn-default btn-sm" onClick={() => action(() => post(`/quote-options/${o.id}/select`))}><Check size={14} /> Selecionar</button>
-                      <button type="button" className="btn btn-default btn-sm" onClick={() => modal((close) => <OptionModal quoteId={id} option={o} onClose={close} />)}><Pencil size={14} /> Editar</button>
-                      <button type="button" className="btn btn-default btn-sm" onClick={() => action(() => del(`/quote-options/${o.id}`), { title: "Excluir opção?", label: "Excluir" })}><Trash2 size={14} /> Excluir</button>
+                      <button type="button" className="btn btn-default btn-sm" title="Marcar opção como selecionada" onClick={() => action(() => post(`/quote-options/${o.id}/select`))}><Check size={14} /> Selecionar</button>
+                      <button type="button" className="btn btn-default btn-sm" title="Editar opção" onClick={() => modal((close) => <OptionModal quoteId={id} option={o} onClose={close} />)}><Pencil size={14} /> Editar</button>
+                      <button type="button" className="btn btn-default btn-sm" title="Excluir opção" onClick={() => action(() => del(`/quote-options/${o.id}`), { title: "Excluir opção?", label: "Excluir" })}><Trash2 size={14} /> Excluir</button>
                     </div>
                   </article>
                 ))}

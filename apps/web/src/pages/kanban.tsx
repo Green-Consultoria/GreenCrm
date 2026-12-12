@@ -81,7 +81,7 @@ export function KanbanPage() {
         </div>
         <div className="green-crm-title-actions">
           <button type="button" className="btn btn-primary" onClick={() => modal((close) => <LeadModal onClose={close} />)}><CirclePlus size={16} /> Novo lead</button>
-          <Link className="btn btn-default" to="/green_crm/leads"><List size={16} /> Lista</Link>
+          <Link className="btn btn-default" to="/green_crm/leads" title="Ver lista de leads"><List size={16} /> Lista</Link>
         </div>
       </header>
       <Loading query={board}>

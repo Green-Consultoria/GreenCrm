@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation } from "react-router";
-import { ChartColumn, DollarSign, FileText, Lock, LogOut, Megaphone, Menu, RefreshCw, Settings, Share2, ShoppingCart, SlidersHorizontal, SquareCheck, SquareKanban, TriangleAlert, Users, type LucideIcon } from "lucide-react";
+import { ChartColumn, DollarSign, FileText, Lock, LogOut, Megaphone, Menu, RefreshCw, Settings, Share2, UserCog, ShoppingCart, SlidersHorizontal, SquareCheck, SquareKanban, TriangleAlert, Users, type LucideIcon } from "lucide-react";
 import { useSession } from "./session";
 import { AdsPage, RoiPage } from "./pages/ads";
 import { CommissionsPage } from "./pages/commissions";
@@ -11,6 +11,8 @@ import { KanbanPage } from "./pages/kanban";
 import { LeadRecordPage } from "./pages/lead-record";
 import { LeadsPage } from "./pages/leads";
 import { MetaLeadsPage, MetaSettingsPage } from "./pages/meta";
+import { ImportReportPage } from "./pages/import-modal";
+import { UsersPage } from "./pages/users";
 import { PasswordsPage } from "./pages/passwords";
 import { QuotePage, QuotesPage } from "./pages/quotes";
 import { RenewalsPage } from "./pages/renewals";
@@ -46,6 +48,7 @@ export function App() {
     { to: "/green_crm/passwords", label: "Banco de senhas", icon: Lock, show: me.abilities.viewPasswords },
     { to: "/green_crm/settings/statuses", label: "Configurações", icon: Settings },
     { to: "/green_meta_leads", label: "Leads Meta Ads", icon: Share2, show: me.abilities.metaView },
+    { to: "/usuarios", label: "Usuários e permissões", icon: UserCog, show: me.abilities.admin },
   ];
   const active = (to: string) =>
     (to === "/green_crm" ? location.pathname === to : location.pathname.startsWith(to.replace("/settings/statuses", "/settings"))) ||
@@ -80,6 +83,9 @@ export function App() {
           <Routes>
             <Route path="/" element={<Navigate to="/green_crm" replace />} />
             <Route path="/green_crm" element={<DashboardPage />} />
+            <Route path="/green_crm/index" element={<Navigate to="/green_crm" replace />} />
+            <Route path="/green_crm/import_report/:id" element={<ImportReportPage />} />
+            <Route path="/usuarios" element={<UsersPage />} />
             <Route path="/green_crm/renewals" element={<RenewalsPage />} />
             <Route path="/green_crm/data_quality" element={<DataQualityPage />} />
             <Route path="/green_crm/ad_campaigns" element={<AdsPage key="campaign" kind="campaign" />} />

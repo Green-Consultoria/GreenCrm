@@ -225,7 +225,7 @@ export function LeadRecordPage() {
                   key: t.id,
                   cells: [t.title, formatDate(t.due_date, true), show(t.responsible_name), <StatusBadge status={t.status} />,
                     t.status === "concluida" ? null : (
-                      <button type="button" className="btn btn-default btn-sm" onClick={() => action(() => post(`/tasks/${t.id}/complete`))}><CircleCheck size={16} /> Concluir</button>
+                      <button type="button" className="btn btn-default btn-sm" title="Concluir tarefa" onClick={() => action(() => post(`/tasks/${t.id}/complete`))}><CircleCheck size={16} /> Concluir</button>
                     )],
                 }))}
               />
@@ -248,7 +248,7 @@ export function LeadRecordPage() {
             <header className="green-crm-page-header">
               <h1>{lead.client_name}</h1>
               <div className="green-crm-title-actions">
-                <Link className="btn btn-default" to="/green_crm/leads"><ArrowLeft size={16} /> Leads</Link>
+                <Link className="btn btn-default" to="/green_crm/leads" title="Voltar para leads"><ArrowLeft size={16} /> Leads</Link>
                 <button type="button" className="btn btn-default" onClick={open((close) => <LeadModal id={id} onClose={close} />)}><Pencil size={16} /> Editar lead</button>
                 <button type="button" className="btn btn-default" onClick={newQuote}><FileText size={16} /> Nova cotação</button>
                 <button type="button" className="btn btn-default" onClick={newInteraction}><MessageCircle size={16} /> Registrar interação</button>

@@ -13,6 +13,7 @@ import { gradeRoutes } from "./routes/grades";
 import { importRoutes } from "./routes/imports";
 import { leadRoutes } from "./routes/leads";
 import { managementRoutes } from "./routes/management";
+import { userRoutes } from "./routes/users";
 import { metaRoutes, webhookRoutes } from "./routes/meta";
 import { passwordRoutes } from "./routes/passwords";
 import { taskRoutes } from "./routes/tasks";
@@ -22,14 +23,17 @@ export interface AppDeps {
   config: Config;
   webRoot?: string;
   logger?: boolean;
+  /** Destino dos logs; o padrão é a saída do processo. */
+  logStream?: { write(line: string): void };
 }
 
-export async function buildApp({ db, config, webRoot, logger = false }: AppDeps): Promise<FastifyInstance> {
+export async function buildApp({ db, config, webRoot, logger = false, logStream }: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
     trustProxy: true,
     bodyLimit: 1_048_576,
     logger: logger
       ? {
+          ...(logStream ? { stream: logStream } : {}),
           // Logs sem query string (pode conter nome/telefone), corpo, cabeçalhos ou tokens.
           serializers: {
             req: (req) => ({ method: req.method, url: String(req.url).split("?")[0] }),
@@ -94,6 +98,7 @@ export async function buildApp({ db, config, webRoot, logger = false }: AppDeps)
       managementRoutes(api, db);
       passwordRoutes(api, db, createVaultCipher(config.VAULT_KEYS));
       metaRoutes(api, db, config);
+      userRoutes(api, db, config);
       await importRoutes(api, db);
     },
     { prefix: "/api" },
