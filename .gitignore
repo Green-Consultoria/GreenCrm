@@ -1,0 +1,12 @@
+/referencia/
+/ref-temp-*/
+node_modules/
+.env*
+!.env.example
+dist/
+coverage/
+playwright-report/
+test-results/
+*.log
+.supabase/
+supabase/.temp/
