@@ -88,7 +88,7 @@ describe("J10 · cofre", () => {
     expect(oldKey.decrypt(value, id)).toBe("outra-senha");
     expect(oldKey.decrypt(value, id + 1)).toBeNull(); // cifra copiada para outro registro
     expect(onlyNew.decrypt(value, id)).toBeNull();
-    await expect(passwords.revealPassword(owner, onlyNew, id, 1)).rejects.toThrow("Não foi possível descriptografar a senha.");
+    await expect(passwords.revealPassword(owner, onlyNew, { id: 1, isAdmin: true }, id)).rejects.toThrow("Não foi possível descriptografar a senha.");
 
     expect(await passwords.rotateVault(t.owner, onlyNew)).toMatchObject({ rotated: 0, unreadable: 2 });
     expect((await stored(id)).encrypted_password).toBe(value);

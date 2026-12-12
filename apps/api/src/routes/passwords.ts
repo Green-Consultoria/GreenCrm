@@ -18,22 +18,22 @@ export function passwordRoutes(app: FastifyInstance, db: Database, cipher: Vault
     requirePermission(request, "green_crm_reveal_passwords", true, "Sem permissão para revelar senha.");
   };
 
-  app.get("/passwords", { preHandler: view }, async (r) => ({ data: await passwords.listPasswords(db, { ...query(r), id: undefined }) }));
-  app.get("/passwords/options", { preHandler: view }, async () => ({ categories: await passwords.categories(db), members: await listMembers(db) }));
+  app.get("/passwords", { preHandler: view }, async (r) => ({ data: await passwords.listPasswords(db, r.user, { ...query(r), id: undefined }) }));
+  app.get("/passwords/options", { preHandler: view }, async (r) => ({ categories: await passwords.categories(db, r.user), members: await listMembers(db) }));
   app.get("/passwords/:id", { preHandler: manage("Sem permissão para gerenciar senhas.") }, async (r) => {
-    const record = await passwords.getPassword(db, param(r));
+    const record = await passwords.getPassword(db, r.user, param(r));
     if (!record) throw notFound("Acesso não encontrado.");
     return { data: record };
   });
   app.post("/passwords", { preHandler: manage("Sem permissão para gerenciar senhas.") }, async (r) =>
-    saved(await passwords.savePassword(db, cipher, body(r), r.user.id), "Acesso salvo."));
-  app.post("/passwords/:id/reveal", { preHandler: reveal }, async (r) => ({ success: true, password: await passwords.revealPassword(db, cipher, param(r), r.user.id) }));
+    saved(await passwords.savePassword(db, cipher, body(r), r.user), "Acesso salvo."));
+  app.post("/passwords/:id/reveal", { preHandler: reveal }, async (r) => ({ success: true, password: await passwords.revealPassword(db, cipher, r.user, param(r)) }));
   app.post("/passwords/:id/copy", { preHandler: reveal }, async (r) => {
-    await passwords.logCopy(db, param(r), r.user.id);
+    await passwords.logCopy(db, r.user, param(r));
     return { success: true };
   });
   app.delete("/passwords/:id", { preHandler: manage("Sem permissão.") }, async (r) => {
-    await passwords.deletePassword(db, param(r), r.user.id);
+    await passwords.deletePassword(db, r.user, param(r));
     return done("Acesso removido.");
   });
 }

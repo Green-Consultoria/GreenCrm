@@ -391,7 +391,10 @@ async function load(
   // 5. Usuários: perfis sem senha. O vínculo com o Supabase Auth é feito depois, por pessoa.
   const userMap = await importUsers(db, dump, prefix, prepared, report);
 
-  // 6. Cofre.
+  // 6. Cofre. Privado agora restringe de verdade: sem responsável ativo, ninguém abre.
+  const active = new Set((await db.query("select id from green.profiles where status='active' and user_type='staff' and not deleted")).map((r) => Number(r.id)));
+  const locked = prepared.get("password_vault")!.filter((r) => r.visibility_scope === "private" && r.deleted !== true && !active.has(Number(r.owner_user_id)));
+  if (locked.length) report.avisos.push(`acessos privados sem responsável ativo (definir o responsável antes da virada): ids ${locked.map((r) => r.id).join(", ")}`);
   const stored = new Map((await db.query("select id, encrypted_password from green.password_vault")).map((r) => [Number(r.id), r.encrypted_password as string | null]));
   for (const row of prepared.get("password_vault")!) {
     const id = Number(row.id);
