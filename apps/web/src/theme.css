@@ -254,3 +254,6 @@ pre { overflow-wrap: anywhere; white-space: pre-wrap; word-break: break-word; }
 @media print {
   .green-sidebar, .green-topbar, .datatable-tools, .green-pagination, .green-crm-title-actions, td.option, th.option { display: none !important; }
 }
+.green-table-import { --green-crm-table-min: 2600px; }
+.green-row-danger > td { background: var(--danger-bg) !important; }
+.green-row-warning > td { background: rgba(255, 212, 90, 0.08) !important; }

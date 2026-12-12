@@ -10,6 +10,7 @@ import type { Config } from "./config";
 import { catalogRoutes } from "./routes/catalog";
 import { commerceRoutes } from "./routes/commerce";
 import { gradeRoutes } from "./routes/grades";
+import { importRoutes } from "./routes/imports";
 import { leadRoutes } from "./routes/leads";
 import { taskRoutes } from "./routes/tasks";
 
@@ -86,6 +87,7 @@ export async function buildApp({ db, config, webRoot, logger = false }: AppDeps)
       taskRoutes(api, db);
       commerceRoutes(api, db);
       gradeRoutes(api, db);
+      await importRoutes(api, db);
     },
     { prefix: "/api" },
   );

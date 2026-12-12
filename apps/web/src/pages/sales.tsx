@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, CircleCheck, CirclePlus, CircleX, DollarSign, List, Pencil, RefreshCw, Repeat, Search } from "lucide-react";
+import { Check, CircleCheck, CirclePlus, CircleX, DollarSign, List, Pencil, RefreshCw, Repeat, Search, Upload } from "lucide-react";
 import {
   addMonths, checklistProgress, CHECKLIST_STATUSES, competence, formatDate, formatMoney, formatNumber, IMPLANTATION_STATUSES, MONTH_NAMES,
   modalRatesFromMultiplier, parseMoney, SALE_STATUSES,
@@ -10,6 +10,7 @@ import {
 import { api, post, qs } from "../api";
 import { useSession } from "../session";
 import { DataTable, type Column } from "../table";
+import { ImportModal } from "./import-modal";
 import {
   Badge, entries, Field, FormModal, IconButton, Modal, moneyInput, Options, Page, useAction, useApi, useFields, useFresh, useLookups, useModal, useToast,
   type Lookups,
@@ -422,7 +423,12 @@ export function SalesPage() {
     <Page
       title="Vendas"
       subtitle="Vendas fechadas, implantação e geração de comissões por contrato."
-      actions={<button type="button" className="btn btn-primary" onClick={() => modal((close) => <SaleModal onClose={close} />)}><CirclePlus size={16} /> Nova venda</button>}
+      actions={
+        <>
+          <button type="button" className="btn btn-default" title="Importar Excel CRM Vendidos" onClick={() => modal((close) => <ImportModal onClose={close} />)}><Upload size={16} /> Importar vendidos</button>
+          <button type="button" className="btn btn-primary" onClick={() => modal((close) => <SaleModal onClose={close} />)}><CirclePlus size={16} /> Nova venda</button>
+        </>
+      }
     >
       <div className="green-crm-content-panel">
         <form className="row align-items-end" onSubmit={(e) => { e.preventDefault(); setApplied({ ...filters.values }); }}>
