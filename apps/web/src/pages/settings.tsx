@@ -2,6 +2,7 @@
 import { NavLink, useParams } from "react-router";
 import { CirclePlus, Pencil } from "lucide-react";
 import { post } from "../api";
+import { useAbilities } from "../session";
 import { DataTable, type Column } from "../table";
 import { Field, FormModal, IconButton, Options, Page, useApi, useFields, useLookups, useModal } from "../ui";
 
@@ -59,6 +60,7 @@ export function SettingsPage() {
   const tab = requested === "operators" || requested === "plans" ? requested : "statuses";
   const modal = useModal();
   const list = useApi<{ data: any[] }>(`/settings/${tab}`);
+  const may = useAbilities();
   const edit = (row?: any) =>
     modal((close) =>
       tab === "statuses" ? <StatusModal row={row} onClose={close} /> : tab === "operators" ? <OperatorModal row={row} onClose={close} /> : <PlanModal row={row} onClose={close} />,
@@ -72,7 +74,7 @@ export function SettingsPage() {
     { title: "Nome", value: (r) => r.name },
     { title: "Normalizado", value: (r) => r.normalized_name },
     { title: "Status", value: (r) => r.status },
-    actions,
+    ...(may.manageSettings ? [actions] : []),
   ];
   const columns: Column<any>[] =
     tab === "statuses"
@@ -82,13 +84,13 @@ export function SettingsPage() {
           { title: "Final", value: (r) => yesNo(r.is_final) },
           { title: "Ganho", value: (r) => yesNo(r.is_won) },
           { title: "Perdido", value: (r) => yesNo(r.is_lost) },
-          actions,
+          ...(may.manageSettings ? [actions] : []),
         ]
       : catalog;
   const label = tab === "statuses" ? "Novo status" : tab === "operators" ? "Nova operadora" : "Novo plano";
 
   return (
-    <Page title="Configuracoes Green" actions={<button type="button" className="btn btn-primary" onClick={() => edit()}><CirclePlus size={16} /> {label}</button>}>
+    <Page title="Configuracoes Green" actions={may.manageSettings && <button type="button" className="btn btn-primary" onClick={() => edit()}><CirclePlus size={16} /> {label}</button>}>
       <ul className="nav nav-tabs green-lead-tabs">
         {[["statuses", "Status do funil"], ["operators", "Operadoras"], ["plans", "Planos"]].map(([key, text]) => (
           <li key={key} className="nav-item"><NavLink className="nav-link" to={`/green_crm/settings/${key}`}>{text}</NavLink></li>

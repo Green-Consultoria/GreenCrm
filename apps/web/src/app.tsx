@@ -27,6 +27,8 @@ interface Item {
   show?: boolean;
 }
 
+const NoAccess = () => <div className="alert alert-warning" role="alert">Seu usuário não tem permissão para acessar esta área. Fale com um administrador.</div>;
+
 export function App() {
   const { me, logout } = useSession();
   const [open, setOpen] = useState(false);
@@ -34,22 +36,25 @@ export function App() {
 
   // Mesma ordem do menu do plugin.
   const menu: Item[] = [
-    { to: "/green_crm", label: "Dashboard", icon: ChartColumn },
-    { to: "/green_crm/leads", label: "Leads", icon: Users },
-    { to: "/green_crm/kanban", label: "Funil / Kanban", icon: SquareKanban },
+    { to: "/green_crm", label: "Dashboard", icon: ChartColumn, show: me.abilities.viewCrm },
+    { to: "/green_crm/leads", label: "Leads", icon: Users, show: me.abilities.viewCrm },
+    { to: "/green_crm/kanban", label: "Funil / Kanban", icon: SquareKanban, show: me.abilities.viewCrm },
     { to: "/green_crm/tasks", label: "Tarefas e lembretes", icon: SquareCheck, show: me.abilities.viewCrm },
-    { to: "/green_crm/quotes", label: "Cotações", icon: FileText },
-    { to: "/green_crm/sales", label: "Vendas", icon: ShoppingCart },
-    { to: "/green_crm/commissions", label: "Comissões", icon: DollarSign },
-    { to: "/green_crm/commission_grades", label: "Grades de comissão", icon: SlidersHorizontal },
-    { to: "/green_crm/ad_campaigns", label: "Gerenciador de anúncios", icon: Megaphone },
-    { to: "/green_crm/renewals", label: "Reajustes", icon: RefreshCw },
-    { to: "/green_crm/data_quality", label: "Dados Pendentes", icon: TriangleAlert },
+    { to: "/green_crm/quotes", label: "Cotações", icon: FileText, show: me.abilities.viewCrm },
+    { to: "/green_crm/sales", label: "Vendas", icon: ShoppingCart, show: me.abilities.viewCrm },
+    { to: "/green_crm/commissions", label: "Comissões", icon: DollarSign, show: me.abilities.viewCrm },
+    { to: "/green_crm/commission_grades", label: "Grades de comissão", icon: SlidersHorizontal, show: me.abilities.viewCrm },
+    { to: "/green_crm/ad_campaigns", label: "Gerenciador de anúncios", icon: Megaphone, show: me.abilities.viewCrm },
+    { to: "/green_crm/renewals", label: "Reajustes", icon: RefreshCw, show: me.abilities.viewCrm },
+    { to: "/green_crm/data_quality", label: "Dados Pendentes", icon: TriangleAlert, show: me.abilities.viewCrm },
     { to: "/green_crm/passwords", label: "Banco de senhas", icon: Lock, show: me.abilities.viewPasswords },
-    { to: "/green_crm/settings/statuses", label: "Configurações", icon: Settings },
+    { to: "/green_crm/settings/statuses", label: "Configurações", icon: Settings, show: me.abilities.viewCrm },
     { to: "/green_meta_leads", label: "Leads Meta Ads", icon: Share2, show: me.abilities.metaView },
     { to: "/usuarios", label: "Usuários e permissões", icon: UserCog, show: me.abilities.admin },
   ];
+  const home = me.abilities.viewCrm ? "/green_crm" : me.abilities.metaView ? "/green_meta_leads" : me.abilities.admin ? "/usuarios" : "/sem-acesso";
+  const blocked = (location.pathname.startsWith("/green_crm") && !me.abilities.viewCrm) || (location.pathname.startsWith("/green_meta_leads") && !me.abilities.metaView)
+    || (location.pathname === "/usuarios" && !me.abilities.admin);
   const active = (to: string) =>
     (to === "/green_crm" ? location.pathname === to : location.pathname.startsWith(to.replace("/settings/statuses", "/settings"))) ||
     (to.endsWith("/ad_campaigns") && /^\/green_crm\/(ad|roi)/.test(location.pathname)) ||
@@ -80,8 +85,10 @@ export function App() {
           <button type="button" className="btn btn-default btn-sm" onClick={logout}><LogOut size={15} /> Sair</button>
         </header>
         <main className="green-crm-page green-content">
+          {blocked && location.pathname === "/green_crm" && home !== "/green_crm" && home !== "/sem-acesso" ? <Navigate to={home} replace /> : blocked ? <NoAccess /> : (
           <Routes>
-            <Route path="/" element={<Navigate to="/green_crm" replace />} />
+            <Route path="/" element={<Navigate to={home} replace />} />
+            <Route path="/sem-acesso" element={<NoAccess />} />
             <Route path="/green_crm" element={<DashboardPage />} />
             <Route path="/green_crm/index" element={<Navigate to="/green_crm" replace />} />
             <Route path="/green_crm/import_report/:id" element={<ImportReportPage />} />
@@ -110,6 +117,7 @@ export function App() {
             <Route path="/green_crm/settings/:tab" element={<SettingsPage />} />
             <Route path="*" element={<div className="alert alert-warning">Página não encontrada.</div>} />
           </Routes>
+          )}
         </main>
       </div>
     </div>

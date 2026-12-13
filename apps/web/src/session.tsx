@@ -18,6 +18,8 @@ export interface Me {
 
 const SessionContext = createContext<{ me: Me; logout: () => void } | null>(null);
 export const useSession = () => useContext(SessionContext)!;
+/** O que a pessoa pode fazer. Só decide o que aparece; quem recusa é a API. */
+export const useAbilities = () => useSession().me.abilities;
 
 const KEY = "green.token";
 

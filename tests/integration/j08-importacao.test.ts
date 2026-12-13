@@ -11,7 +11,8 @@ let other: Session;
 beforeAll(async () => {
   t = await createTestApp();
   admin = await t.admin();
-  other = await t.login({ email: "outra@example.test" });
+  // Pode importar, mas não confirma a prévia de outra pessoa.
+  other = await t.login({ email: "outra@example.test", permissions: ["green_crm_view", "green_crm_manage_leads", "green_crm_manage_sales", "green_crm_manage_commissions"] });
 });
 afterAll(() => t.close());
 

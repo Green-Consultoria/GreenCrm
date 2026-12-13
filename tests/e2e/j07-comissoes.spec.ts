@@ -74,6 +74,7 @@ test("J06/J07 · grade, versão e regra pela tela; venda gera parcelas; baixa, e
   await dialog(page).getByRole("button", { name: "Gerar padrão por multiplicador" }).click();
   await expect(dialog(page).getByRole("row")).toHaveCount(6);
   await submit(page, "Gerar comissões");
-  await expect(page.getByText("5 parcela(s) gerada(s).")).toBeVisible();
+  // A parcela estornada continua ocupando o seu lugar: só as outras quatro são criadas (D-007).
+  await expect(page.getByText("4 parcela(s) gerada(s). 1 já recebida(s) ou estornada(s) mantida(s) sem duplicar.")).toBeVisible();
   expect(errors).toEqual([]);
 });

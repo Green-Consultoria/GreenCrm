@@ -17,20 +17,40 @@ test("J01 · admin vê o menu completo e navega", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("J01 · equipe sem flags: menu, acesso direto e API coerentes", async ({ page, request }) => {
+test("J01 · consulta: menu, botões e API coerentes", async ({ page, request }) => {
+  const errors = watchErrors(page);
   await login(page, "equipe@example.test");
   await expect(page.getByRole("heading", { name: "Green Dashboard" })).toBeVisible();
-  await expect(mainMenu(page).getByRole("link", { name: "Tarefas e lembretes", includeHidden: true })).toHaveCount(0);
-
+  await expect(page.getByRole("button", { name: "Novo cliente" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Nova venda" })).toHaveCount(0);
   await expect(mainMenu(page).getByRole("link", { name: "Banco de senhas", includeHidden: true })).toHaveCount(0);
+  await expect(mainMenu(page).getByRole("link", { name: "Usuários e permissões", includeHidden: true })).toHaveCount(0);
 
   await goTo(page, "Grades de comissão");
   await expect(page.getByRole("button", { name: "Nova grade" })).toHaveCount(0);
+  await goTo(page, "Tarefas e lembretes");
+  await expect(page.getByRole("heading", { name: "Tarefas e lembretes" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Nova tarefa" })).toHaveCount(0);
 
   const session = await apiSession(request, "equipe@example.test");
-  expect(await session.status("/tasks")).toBe(403);
+  expect(await session.status("/tasks")).toBe(200);
   expect(await session.status("/passwords")).toBe(403);
   expect((await session.post("/grades", { name: "Proibida" })).status).toBe(403);
+  expect((await session.post("/leads", { client_name: "Proibido" })).status).toBe(403);
+  expect(errors).toEqual([]);
+});
+
+test("J01 · sem nenhuma permissão não há menu nem dados", async ({ page, request }) => {
+  await login(page, "semacesso@example.test");
+  await expect(page.getByRole("alert")).toContainText("não tem permissão para acessar");
+  await expect(mainMenu(page).getByRole("link", { includeHidden: true })).toHaveCount(0);
+  await page.goto("/green_crm/sales");
+  await expect(page.getByRole("alert")).toContainText("não tem permissão para acessar");
+
+  const session = await apiSession(request, "semacesso@example.test");
+  expect(await session.status("/leads")).toBe(403);
+  expect(await session.status("/dashboard")).toBe(403);
+  expect(await session.status("/meta/leads")).toBe(403);
 });
 
 test("J01 · conta inativa não entra", async ({ page }) => {

@@ -13,7 +13,8 @@ Etapa 2, aprovada pelo responsável em 2026-12-12 (nada de publicar ou tocar em 
 6. D-005/D-021: todas as permissões valendo no backend e na interface; perfis por cargo com exceção por pessoa.
 Depois: auditoria técnica completa, teste de regressão por correção, preparo Supabase/Railway e relatório.
 
-Em curso: migração 0006 (cargos e autorização de senha) e regras de comissão.
+Feito: 2 a 6 (commits 9f74f46, a1fd976 e o de permissões). Último: typecheck, lint, build, vitest 160/160 e
+Playwright 66/66. Próximo: item 1 (V40–V42), auditoria técnica, preparo Supabase/Railway, evidências e relatório.
 
 Desenho (reversível):
 - Parcela estornada não conta; cancelada conta só o que entrou (previsto = recebido). Uma regra única em
@@ -53,12 +54,12 @@ Colunas de users/roles/settings do RISE, cifra do CodeIgniter 4 e fuso das datas
 1. Tabelas no schema privado `green` (sem prefixo `green_`), RLS ligado, sem acesso a anon/authenticated.
 2. IDs de usuário inteiros em `green.profiles` (preserva owner_id/created_by) + `auth_user_id` UUID.
 3. Autenticação `supabase` (produção) ou `local` (dev/teste, recusada com NODE_ENV=production).
-4. Permissões aplicadas exatamente onde o PHP aplica (docs/DIFERENCAS.md).
+4. Todas as permissões bloqueiam, na API (apps/api/src/access.ts) e na tela; cargo + exceções por pessoa (D-005, D-021).
 5. Seeds idempotentes, sem o soft delete destrutivo do legado (D-001).
 6. Sem o painel do RISE, "/" abre o Green Dashboard.
 
 ## Divergências
-`docs/DIFERENCAS.md` (D-001 a D-021). D-001 crítica para a migração; D-005, D-007, D-008, D-016 e D-017 pedem decisão do usuário.
+`docs/DIFERENCAS.md` (D-001 a D-024). D-001 crítica para a migração. D-005, D-007, D-008, D-016 e D-017 foram decididas e corrigidas.
 
 ## Bloqueios externos
 Sem credenciais Supabase/Railway/Meta. Sem ambiente legado para comparação visual. Sem Docker: a imagem não foi

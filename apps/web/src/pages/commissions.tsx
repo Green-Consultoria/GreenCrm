@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router";
 import { Activity, Clock, CircleCheck, CircleX, DollarSign, Eye, Gift, RotateCcw, SquareCheck, TriangleAlert, type LucideIcon } from "lucide-react";
 import { COMMISSION_STATUSES, formatDate, formatMoney, formatNumber, MONTH_NAMES } from "@green/domain";
 import { post, qs } from "../api";
+import { useAbilities } from "../session";
 import { DataTable, type Column } from "../table";
 import { Badge, Field, FormModal, IconButton, moneyInput, Options, Page, useAction, useApi, useFields, useLookups, useModal } from "../ui";
 import { SaleModal } from "./sales";
@@ -69,6 +70,7 @@ export function CommissionsPage() {
   const saleId = params.get("sale_id") ?? "";
   const modal = useModal();
   const action = useAction();
+  const may = useAbilities();
   const lookups = useLookups();
   const f = useFields({});
   const [filters, setFilters] = useState<Record<string, unknown>>({});
@@ -103,13 +105,13 @@ export function CommissionsPage() {
       cell: (c) => (
         <div className="green-crm-action-group">
           <IconButton title="Ver venda" onClick={() => modal((close) => <SaleModal id={c.sale_id} onClose={close} />)}><Eye size={16} /></IconButton>
-          {!["Recebido", "Cancelado", "Estornado"].includes(c.status) && (
+          {may.manageCommissions && !["Recebido", "Cancelado", "Estornado"].includes(c.status) && (
             <IconButton title="Dar baixa" onClick={() => modal((close) => <PaymentModal installment={c} onClose={close} />)}><CircleCheck size={16} /></IconButton>
           )}
-          {["Previsto", "A receber", "Parcial"].includes(c.status) && (
+          {may.manageCommissions && ["Previsto", "A receber", "Parcial"].includes(c.status) && (
             <IconButton title="Cancelar" onClick={() => action(() => post(`/commissions/${c.id}/cancel`, {}), { title: "Cancelar esta parcela de comissão?", label: "Cancelar parcela" })}><CircleX size={16} /></IconButton>
           )}
-          {["Recebido", "Parcial", "Divergente"].includes(c.status) && (
+          {may.manageCommissions && ["Recebido", "Parcial", "Divergente"].includes(c.status) && (
             <IconButton title="Estornar" onClick={() => modal((close) => <ReverseModal id={c.id} onClose={close} />)}><RotateCcw size={16} /></IconButton>
           )}
         </div>

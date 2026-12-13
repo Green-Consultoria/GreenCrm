@@ -1,7 +1,7 @@
 /** J12 · base sintética restaurada do zero, conciliada, usada de ponta a ponta e com rollback. */
 import { createHmac } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createDatabase, meta, metaEnv, migrateLegacy, parseDump, phpUnserialize, decryptCi4, encryptCi4, type LegacyOptions } from "@green/db";
+import { createDatabase, findSessionUser, meta, metaEnv, migrateLegacy, parseDump, phpUnserialize, decryptCi4, encryptCi4, type LegacyOptions } from "@green/db";
 import { buildApp } from "../../apps/api/src/app";
 import { loadConfig } from "../../apps/api/src/config";
 import { buildLegacySample, SAMPLE_LEGACY_KEY, SAMPLE_SECRET } from "../../scripts/legacy-sample";
@@ -100,6 +100,8 @@ describe("J12 · carga", () => {
     expect(report.cofre).toEqual({ com_senha: 1, convertidos: 1, preservados: 0 });
     expect(report.fila).toEqual({ eventos: 4, recolocados_de_processamento: 1 });
     expect(report.usuarios).toMatchObject({ lidos: 4, importados: 3, traducoes: [] });
+    expect(report.cargos).toEqual({ importados: 1 });
+    expect(report.avisos.join("\n")).toContain('cargo "Consultor" (1 pessoa(s)) passa a bloquear o que o sistema antigo não conferia: Gerenciar vendas');
     const text = JSON.stringify(report);
     for (const secret of ["Joana", "@legado", "@example", SAMPLE_SECRET, SAMPLE_LEGACY_KEY, "62980000001", "HASH-QUE"]) expect(text).not.toContain(secret);
     expect(report.avisos.join("\n")).toContain("green_operators id 9 está excluído mas em uso");
@@ -128,10 +130,11 @@ describe("J12 · carga", () => {
       { setting_name: "green_meta_form_ids", setting_value: "900000000000001" },
       { setting_name: "green_meta_since_days", setting_value: "45" },
     ]);
-    expect(await one("select legacy_user_id, permissions, status from green.profiles where id=5")).toEqual({
-      legacy_user_id: 5, status: "active",
-      permissions: { green_crm_view: "1", green_crm_manage_commission_grades: "", green_crm_view_passwords: "1" },
-    });
+    // O papel vira cargo com as flags do Green; a pessoa fica ligada a ele, sem exceções.
+    const migrated = (await one("select p.legacy_user_id, p.permissions, p.status, r.legacy_role_id, r.name, r.permissions as role_permissions from green.profiles p join green.access_roles r on r.id=p.role_id where p.id=5"))!;
+    const roleFlags = { green_crm_view: "1", green_crm_manage_sales: "", green_crm_manage_commission_grades: "", green_crm_view_passwords: "1" };
+    expect(migrated).toEqual({ legacy_user_id: 5, status: "active", permissions: {}, legacy_role_id: 2, name: "Consultor", role_permissions: roleFlags });
+    expect((await findSessionUser(t.apiDb, { provider: "local", subject: "5", issuedAt: Math.floor(Date.now() / 1000) }))!.permissions).toEqual(roleFlags);
     expect(await one("select status, deleted from green.profiles where id=12")).toEqual({ status: "inactive", deleted: true });
     expect(await one("select legacy_user_id from green.profiles where id=$1", [admin.id])).toEqual({ legacy_user_id: 1 });
     // Nenhuma senha veio junto: só existe a credencial local criada antes da carga.

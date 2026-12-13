@@ -47,14 +47,15 @@ describe("J01 · usuários e permissões", () => {
     expect(await as(token!, "GET", "/api/tasks")).toBe(200);
     expect(await as(token!, "POST", "/api/ads/campaign", { name: "Sem permissão" })).toBe(403);
     expect(await as(token!, "GET", "/api/passwords")).toBe(403);
-    expect((await audits(row.id)).map((a) => a.action)).toEqual(["user_created"]);
+    expect((await audits(row.id)).map((a) => a.action)).toEqual(["user_created", "password_set"]);
+    expect(JSON.stringify(await audits(row.id))).not.toContain(PASSWORD);
   });
 
   it("audita somente o que mudou", async () => {
     const row = await profile("nina@example.test");
     const same = { ...row, permissions: ["green_crm_view"] };
     await admin.post("/api/users", same);
-    expect(await audits(row.id)).toHaveLength(1);
+    expect(await audits(row.id)).toHaveLength(2);
 
     await admin.post("/api/users", { ...same, permissions: ["green_crm_view", "green_crm_manage_leads"] });
     const last = (await audits(row.id)).at(-1)!;

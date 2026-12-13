@@ -41,7 +41,7 @@ export function buildLegacySample(options: SampleOptions = {}): string {
       { id: 9, first_name: "Portal", last_name: "Cliente", email: "portal@legado.example.test", user_type: "client", is_admin: 0, role_id: 0, password: "HASH-QUE-NAO-PODE-SAIR", status: "active", deleted: 0 },
       { id: 12, first_name: "Antigo", last_name: "Vendedor", email: "antigo@legado.example.test", user_type: "staff", is_admin: 0, role_id: 2, password: "HASH-QUE-NAO-PODE-SAIR", status: "inactive", deleted: 1 },
     ],
-    roles: [{ id: 2, title: "Consultor", permissions: serialize({ green_crm_view: "1", green_crm_manage_commission_grades: "", green_crm_view_passwords: "1", ticket: "all" }), deleted: 0 }],
+    roles: [{ id: 2, title: "Consultor", permissions: serialize({ green_crm_view: "1", green_crm_manage_sales: "", green_crm_manage_commission_grades: "", green_crm_view_passwords: "1", ticket: "all" }), deleted: 0 }],
     settings: [
       { setting_name: "green_meta_form_ids", setting_value: "900000000000001", deleted: 0 },
       { setting_name: "green_meta_since_days", setting_value: "45", deleted: 0 },

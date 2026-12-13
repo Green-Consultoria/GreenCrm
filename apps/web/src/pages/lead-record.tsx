@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { ArrowLeft, Calendar, CirclePlus, CircleCheck, FileText, Mail, MessageCircle, Pencil, Phone, ShoppingCart, Trash2, User } from "lucide-react";
 import { formatDate, formatDocument, formatMoney, MONTH_NAMES } from "@green/domain";
 import { del, post } from "../api";
+import { useAbilities } from "../session";
 import { IconButton, Loading, StatusBadge, TemperatureBadge, useAction, useApi, useModal } from "../ui";
 import { ContactModal, InteractionModal, LeadModal, LeadTaskModal, LifeModal } from "./lead-modals";
 import { QuoteModal } from "./quotes";
@@ -47,6 +48,7 @@ export function LeadRecordPage() {
   const record = useApi<any>(`/leads/${id}`);
   const modal = useModal();
   const action = useAction();
+  const may = useAbilities();
 
   return (
     <Loading query={record}>
@@ -60,7 +62,7 @@ export function LeadRecordPage() {
         const newSale = open((close) => <SaleModal leadId={id} onClose={close} />);
         const newInteraction = open((close) => <InteractionModal leadId={id} onClose={close} />);
         const newTask = open((close) => <LeadTaskModal leadId={id} onClose={close} />);
-        const add = (label: string, onClick: () => void) => (
+        const add = (allowed: boolean, label: string, onClick: () => void) => allowed && (
           <button type="button" className="btn btn-primary mb-3" onClick={onClick}><CirclePlus size={16} /> {label}</button>
         );
 
@@ -117,7 +119,7 @@ export function LeadRecordPage() {
           ),
           contacts: (
             <>
-              {add("Adicionar contato", open((close) => <ContactModal clientId={lead.client_id} onClose={close} />))}
+              {add(may.manageLeads, "Adicionar contato", open((close) => <ContactModal clientId={lead.client_id} onClose={close} />))}
               <SimpleTable
                 head={["Nome", "Cargo/função", "Telefone", "Email", "Principal", "Ações"]}
                 empty="Nenhum contato cadastrado."
@@ -125,7 +127,7 @@ export function LeadRecordPage() {
                   key: c.id,
                   cells: [
                     show(c.name), show(c.role), show(c.phone_normalized || c.phone_original), show(c.email), c.is_primary ? "Sim" : "Não",
-                    <div className="green-crm-action-group">
+                    may.manageLeads && <div className="green-crm-action-group">
                       <IconButton title="Editar contato" onClick={open((close) => <ContactModal clientId={lead.client_id} contact={c} onClose={close} />)}><Pencil size={16} /></IconButton>
                       <IconButton title="Remover contato" onClick={() => action(() => del(`/contacts/${c.id}`), { title: "Remover contato?", label: "Remover" })}><Trash2 size={16} /></IconButton>
                     </div>,
@@ -136,14 +138,14 @@ export function LeadRecordPage() {
           ),
           lives: (
             <>
-              {add("Adicionar vida", open((close) => <LifeModal leadId={id} onClose={close} />))}
+              {add(may.manageLeads, "Adicionar vida", open((close) => <LifeModal leadId={id} onClose={close} />))}
               <SimpleTable
                 head={["Nome", "Idade", "Data nascimento", "Parentesco", "Ações"]}
                 empty="Nenhuma vida cadastrada."
                 rows={lives.map((l: any) => ({
                   key: l.id,
                   cells: [show(l.name), show(l.age), formatDate(l.birth_date), show(l.relationship),
-                    <IconButton title="Editar vida" onClick={open((close) => <LifeModal leadId={id} life={l} onClose={close} />)}><Pencil size={16} /></IconButton>],
+                    may.manageLeads && <IconButton title="Editar vida" onClick={open((close) => <LifeModal leadId={id} life={l} onClose={close} />)}><Pencil size={16} /></IconButton>],
                 }))}
               />
             </>
@@ -160,7 +162,7 @@ export function LeadRecordPage() {
           ),
           quotes: (
             <>
-              {add("Nova cotação", newQuote)}
+              {add(may.manageSales, "Nova cotação", newQuote)}
               <SimpleTable
                 head={["Código", "Status", "Validade", "Opção selecionada", "Ações"]}
                 empty="Nenhuma cotação cadastrada."
@@ -171,7 +173,7 @@ export function LeadRecordPage() {
                     cells: [
                       <Link to={`/green_crm/quote/${q.id}`}>{q.quote_code || q.id}</Link>, <StatusBadge status={q.status} />, formatDate(q.valid_until),
                       show(q.selected_monthly_value ? `${selected} (${formatMoney(q.selected_monthly_value)})` : selected),
-                      <IconButton title="Editar cotação" onClick={open((close) => <QuoteModal id={q.id} onClose={close} />)}><Pencil size={16} /></IconButton>,
+                      may.manageSales && <IconButton title="Editar cotação" onClick={open((close) => <QuoteModal id={q.id} onClose={close} />)}><Pencil size={16} /></IconButton>,
                     ],
                   };
                 })}
@@ -180,7 +182,7 @@ export function LeadRecordPage() {
           ),
           sales: (
             <>
-              <button type="button" className="btn btn-primary mb-3" onClick={newSale}><ShoppingCart size={16} /> Converter em venda</button>
+              {may.manageSales && <button type="button" className="btn btn-primary mb-3" onClick={newSale}><ShoppingCart size={16} /> Converter em venda</button>}
               <SimpleTable
                 head={["Código", "Data venda", "Operadora", "Plano", "Valor", "Implantação", "Fidelidade", "Status"]}
                 empty="Nenhuma venda vinculada."
@@ -204,7 +206,7 @@ export function LeadRecordPage() {
           ),
           history: (
             <>
-              {add("Registrar interação", newInteraction)}
+              {add(may.manageLeads, "Registrar interação", newInteraction)}
               <SimpleTable
                 head={["Data", "Tipo", "Assunto", "Descricao", "Usuario"]}
                 empty="Nenhuma interação registrada."
@@ -217,14 +219,14 @@ export function LeadRecordPage() {
           ),
           tasks: (
             <>
-              {add("Criar tarefa", newTask)}
+              {add(may.manageLeads, "Criar tarefa", newTask)}
               <SimpleTable
                 head={["Título", "Vencimento", "Responsável", "Status", "Ações"]}
                 empty="Nenhuma tarefa cadastrada."
                 rows={tasks.map((t: any) => ({
                   key: t.id,
                   cells: [t.title, formatDate(t.due_date, true), show(t.responsible_name), <StatusBadge status={t.status} />,
-                    t.status === "concluida" ? null : (
+                    t.status === "concluida" || !may.manageLeads ? null : (
                       <button type="button" className="btn btn-default btn-sm" title="Concluir tarefa" onClick={() => action(() => post(`/tasks/${t.id}/complete`))}><CircleCheck size={16} /> Concluir</button>
                     )],
                 }))}
@@ -249,11 +251,11 @@ export function LeadRecordPage() {
               <h1>{lead.client_name}</h1>
               <div className="green-crm-title-actions">
                 <Link className="btn btn-default" to="/green_crm/leads" title="Voltar para leads"><ArrowLeft size={16} /> Leads</Link>
-                <button type="button" className="btn btn-default" onClick={open((close) => <LeadModal id={id} onClose={close} />)}><Pencil size={16} /> Editar lead</button>
-                <button type="button" className="btn btn-default" onClick={newQuote}><FileText size={16} /> Nova cotação</button>
-                <button type="button" className="btn btn-default" onClick={newInteraction}><MessageCircle size={16} /> Registrar interação</button>
-                <button type="button" className="btn btn-default" onClick={newTask}><Calendar size={16} /> Criar tarefa</button>
-                {lead.status_title !== "Vendido" && <button type="button" className="btn btn-primary" onClick={newSale}><ShoppingCart size={16} /> Converter em venda</button>}
+                {may.manageLeads && <button type="button" className="btn btn-default" onClick={open((close) => <LeadModal id={id} onClose={close} />)}><Pencil size={16} /> Editar lead</button>}
+                {may.manageSales && <button type="button" className="btn btn-default" onClick={newQuote}><FileText size={16} /> Nova cotação</button>}
+                {may.manageLeads && <button type="button" className="btn btn-default" onClick={newInteraction}><MessageCircle size={16} /> Registrar interação</button>}
+                {may.manageLeads && <button type="button" className="btn btn-default" onClick={newTask}><Calendar size={16} /> Criar tarefa</button>}
+                {may.manageSales && lead.status_title !== "Vendido" && <button type="button" className="btn btn-primary" onClick={newSale}><ShoppingCart size={16} /> Converter em venda</button>}
               </div>
             </header>
             <ul className="nav nav-tabs green-lead-tabs" role="tablist">

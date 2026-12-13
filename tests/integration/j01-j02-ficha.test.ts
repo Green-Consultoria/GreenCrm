@@ -26,19 +26,19 @@ describe("J01 · acesso", () => {
   });
 
   it("revogar a sessão ou desativar a conta bloqueia a próxima operação", async () => {
-    const staff = await t.login({ email: "revogado@example.test" });
+    const staff = await t.login({ email: "revogado@example.test", permissions: ["green_crm_view"] });
     expect((await staff.get("/api/leads")).status).toBe(200);
     await t.owner.query("update green.profiles set sessions_revoked_at=now() + interval '1 second' where id=$1", [staff.id]);
     expect((await staff.get("/api/leads")).status).toBe(403);
-    const other = await t.login({ email: "desativado@example.test" });
+    const other = await t.login({ email: "desativado@example.test", permissions: ["green_crm_view"] });
     await t.owner.query("update green.profiles set status='inactive' where id=$1", [other.id]);
     expect((await other.get("/api/leads")).status).toBe(403);
   });
 
-  it("aplica as flags nos mesmos pontos do legado", async () => {
+  it("aplica as flags em toda a API; flag nunca configurada segue liberada, como no legado", async () => {
     const denied = await t.login({ email: "negado@example.test" }); // todas as flags materializadas como negadas
     expect((await denied.get("/api/tasks")).status).toBe(403);
-    expect((await denied.get("/api/leads")).status).toBe(200);
+    expect((await denied.get("/api/leads")).status).toBe(403);
     const migrated = await t.login({ email: "migrado@example.test", permissions: {} }); // flag nunca configurada
     expect((await migrated.get("/api/tasks")).status).toBe(200);
     const me = await denied.get("/api/me");

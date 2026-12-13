@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { Calendar, Eye, FileText, MessageCircle, ShoppingCart } from "lucide-react";
 import { formatDate, formatMoney, MONTH_NAMES, temperatureInfo, TEMPERATURES } from "@green/domain";
 import { post, qs } from "../api";
+import { useAbilities } from "../session";
 import { DataTable, type Column } from "../table";
 import { Badge, Field, FormModal, IconButton, Options, Page, StatusBadge, TemperatureBadge, useApi, useFields, useLookups, useModal } from "../ui";
 import { InteractionModal } from "./lead-modals";
@@ -25,6 +26,7 @@ function FollowupModal({ leadId, onClose }: { leadId: number; onClose: () => voi
 }
 
 export function RenewalsPage() {
+  const may = useAbilities();
   const modal = useModal();
   const lookups = useLookups();
   const f = useFields({ fidelity_days: "90", inactive_days: "30" });
@@ -71,10 +73,10 @@ export function RenewalsPage() {
         r.lead_id ? (
           <div className="green-crm-action-group">
             <Link to={`/green_crm/lead/${r.lead_id}`} className="btn btn-sm btn-default" title="Abrir lead" aria-label="Abrir lead"><Eye size={16} /></Link>
-            <IconButton title="Criar tarefa de follow-up" onClick={() => modal((close) => <FollowupModal leadId={r.lead_id} onClose={close} />)}><Calendar size={16} /></IconButton>
-            <IconButton title="Registrar interação" onClick={() => modal((close) => <InteractionModal leadId={r.lead_id} onClose={close} />)}><MessageCircle size={16} /></IconButton>
-            <IconButton title="Criar cotação" onClick={() => modal((close) => <QuoteModal leadId={r.lead_id} onClose={close} />)}><FileText size={16} /></IconButton>
-            {!["Vendido", "Vendida"].includes(r.status_title) && (
+            {may.manageLeads && <IconButton title="Criar tarefa de follow-up" onClick={() => modal((close) => <FollowupModal leadId={r.lead_id} onClose={close} />)}><Calendar size={16} /></IconButton>}
+            {may.manageLeads && <IconButton title="Registrar interação" onClick={() => modal((close) => <InteractionModal leadId={r.lead_id} onClose={close} />)}><MessageCircle size={16} /></IconButton>}
+            {may.manageSales && <IconButton title="Criar cotação" onClick={() => modal((close) => <QuoteModal leadId={r.lead_id} onClose={close} />)}><FileText size={16} /></IconButton>}
+            {may.manageSales && !["Vendido", "Vendida"].includes(r.status_title) && (
               <IconButton title="Converter em venda" onClick={() => modal((close) => <SaleModal leadId={r.lead_id} onClose={close} />)}><ShoppingCart size={16} /></IconButton>
             )}
           </div>

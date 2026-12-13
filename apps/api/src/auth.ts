@@ -1,6 +1,6 @@
 import { createRemoteJWKSet, jwtVerify, SignJWT, type JWTPayload } from "jose";
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { abilities, can, canMetaSync, canMetaView, type PermissionKey } from "@green/domain";
+import { abilities } from "@green/domain";
 import { BusinessError, findSessionUser, verifyPassword, type Database, type SessionUser, type TokenIdentity } from "@green/db";
 import type { Config } from "./config";
 
@@ -52,18 +52,6 @@ export async function authenticate(request: FastifyRequest, db: Database, verify
   const user = await findSessionUser(db, identity);
   if (!user) throw new BusinessError("Acesso não autorizado para este usuário.", 403, { code: "no_access" });
   request.user = user;
-}
-
-export function requirePermission(request: FastifyRequest, permission: PermissionKey, strict = false, message = "Você não tem permissão para esta ação.") {
-  if (!can(request.user, permission, strict)) throw new BusinessError(message, 403);
-}
-
-export function requireMeta(request: FastifyRequest, kind: "view" | "sync", message = "Você não tem permissão para acessar os leads do Facebook.") {
-  if (!(kind === "view" ? canMetaView(request.user) : canMetaSync(request.user))) throw new BusinessError(message, 403);
-}
-
-export function requireAdmin(request: FastifyRequest) {
-  if (!request.user.isAdmin) throw new BusinessError("Somente administradores.", 403);
 }
 
 export function publicAuthRoutes(app: FastifyInstance, db: Database, config: Config) {

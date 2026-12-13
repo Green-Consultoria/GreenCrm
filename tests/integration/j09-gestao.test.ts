@@ -111,13 +111,13 @@ describe("J09 · anúncios", () => {
     expect((await admin.del(`/api/ads/ad/${ad}`)).body.message).toBe("Registro inválido.");
   });
 
-  it("exige as permissões do legado", async () => {
+  it("consultar pede acesso ao CRM; gravar pede gerenciar configurações", async () => {
     const viewer = await t.login({ email: "veanuncios@example.test", permissions: { green_crm_view: "1", green_crm_manage_settings: "" } });
     expect((await viewer.get("/api/ads/campaign")).status).toBe(200);
     expect((await viewer.post("/api/ads/campaign", { name: "Não pode" })).body.message).toBe("Sem permissão.");
     const denied = await t.login({ email: "semver@example.test" });
     expect((await denied.get("/api/ads/campaign")).status).toBe(403);
-    expect((await denied.get("/api/dashboard")).status).toBe(200);
+    expect((await denied.get("/api/dashboard")).status).toBe(403);
   });
 
   it("ROI por venda só considera leads com campanha ou anúncio", async () => {

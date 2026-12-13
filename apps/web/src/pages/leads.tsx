@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { CirclePlus, Eye, FileText, Pencil, Search, ShoppingCart, Trash2 } from "lucide-react";
 import { formatDocument, formatNumber, MONTH_NAMES, TEMPERATURES } from "@green/domain";
 import { del, qs } from "../api";
+import { useAbilities } from "../session";
 import { DataTable, type Column } from "../table";
 import { Field, IconButton, Options, Page, StatusBadge, TemperatureBadge, useAction, useApi, useFields, useLookups, useModal } from "../ui";
 import { LeadModal } from "./lead-modals";
@@ -16,6 +17,7 @@ const money = (v: unknown) => formatNumber(v as string);
 export function LeadsPage() {
   const modal = useModal();
   const action = useAction();
+  const may = useAbilities();
   const lookups = useLookups();
   const filters = useFields({});
   const [applied, setApplied] = useState<Record<string, unknown>>({});
@@ -43,12 +45,12 @@ export function LeadsPage() {
       cell: (r) => (
         <div className="green-crm-action-group">
           <Link className="btn btn-default btn-sm" title="Abrir ficha" aria-label="Abrir ficha" to={`/green_crm/lead/${r.id}`}><Eye size={16} /></Link>
-          <IconButton title="Editar lead" onClick={() => modal((close) => <LeadModal id={r.id} onClose={close} />)}><Pencil size={16} /></IconButton>
-          <IconButton title="Criar cotação" onClick={() => modal((close) => <QuoteModal leadId={r.id} onClose={close} />)}><FileText size={16} /></IconButton>
-          {r.status_title !== "Vendido" && (
+          {may.manageLeads && <IconButton title="Editar lead" onClick={() => modal((close) => <LeadModal id={r.id} onClose={close} />)}><Pencil size={16} /></IconButton>}
+          {may.manageSales && <IconButton title="Criar cotação" onClick={() => modal((close) => <QuoteModal leadId={r.id} onClose={close} />)}><FileText size={16} /></IconButton>}
+          {may.manageSales && r.status_title !== "Vendido" && (
             <IconButton title="Converter em venda" onClick={() => modal((close) => <SaleModal leadId={r.id} onClose={close} />)}><ShoppingCart size={16} /></IconButton>
           )}
-          <IconButton title="Excluir" onClick={() => action(() => del(`/leads/${r.id}`), { title: "Excluir cliente?", label: "Excluir" })}><Trash2 size={16} /></IconButton>
+          {may.manageLeads && <IconButton title="Excluir" onClick={() => action(() => del(`/leads/${r.id}`), { title: "Excluir cliente?", label: "Excluir" })}><Trash2 size={16} /></IconButton>}
         </div>
       ),
     },
@@ -66,7 +68,7 @@ export function LeadsPage() {
     <Page
       title="Clientes / Capa comercial"
       subtitle={'Capa de atendimento com os dados principais do cliente e filtros por coluna. Use "Filtros da capa" para buscar por cada campo apresentado.'}
-      actions={<button type="button" className="btn btn-primary" onClick={() => modal((close) => <LeadModal onClose={close} />)}><CirclePlus size={16} /> Novo cliente</button>}
+      actions={may.manageLeads && <button type="button" className="btn btn-primary" onClick={() => modal((close) => <LeadModal onClose={close} />)}><CirclePlus size={16} /> Novo cliente</button>}
     >
       <div className="green-crm-content-panel">
         <details className="green-crm-section-panel">

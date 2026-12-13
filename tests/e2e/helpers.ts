@@ -7,7 +7,7 @@ export async function login(page: Page, email = "admin@example.test") {
   await page.getByLabel("Senha").fill(E2E.password);
   await page.getByRole("button", { name: "Entrar" }).click();
   // Só segue quando o login terminou (entrou ou recusou).
-  await expect(page.getByRole("button", { name: "Sair" }).or(page.getByRole("alert"))).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sair" }).or(page.getByRole("alert")).first()).toBeVisible();
 }
 
 /** Arrastar nativo do HTML5: o segundo movimento é o que dispara dragover no Playwright. */

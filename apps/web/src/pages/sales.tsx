@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, CircleCheck, CirclePlus, CircleX, DollarSign, List, Pencil, RefreshCw, Repeat, Search, Upload } from "lucide-react";
+import { Check, CircleCheck, CirclePlus, CircleX, DollarSign, Eye, List, Pencil, RefreshCw, Repeat, Search, Upload } from "lucide-react";
 import {
   addMonths, checklistProgress, CHECKLIST_STATUSES, competence, formatDate, formatMoney, formatNumber, IMPLANTATION_STATUSES, MONTH_NAMES,
   modalRatesFromMultiplier, parseMoney, SALE_STATUSES,
@@ -189,6 +189,7 @@ function SaleForm({ title, data, leadId, lookups, onClose }: { title: string; da
     <FormModal
       title={title}
       size="xl"
+      readOnly={!me.abilities.manageSales}
       onClose={onClose}
       onSubmit={() =>
         post("/sales", {
@@ -398,8 +399,8 @@ export function SalesPage() {
       className: "option",
       cell: (s) => (
         <div className="green-crm-action-group">
-          <IconButton title="Editar venda" onClick={() => modal((close) => <SaleModal id={s.id} onClose={close} />)}><Pencil size={16} /></IconButton>
-          <IconButton title="Gerar comissões" onClick={() => modal((close) => <CommissionGenerationModal saleId={s.id} onClose={close} />)}><DollarSign size={16} /></IconButton>
+          <IconButton title={me.abilities.manageSales ? "Editar venda" : "Ver venda"} onClick={() => modal((close) => <SaleModal id={s.id} onClose={close} />)}>{me.abilities.manageSales ? <Pencil size={16} /> : <Eye size={16} />}</IconButton>
+          {me.abilities.manageCommissions && <IconButton title="Gerar comissões" onClick={() => modal((close) => <CommissionGenerationModal saleId={s.id} onClose={close} />)}><DollarSign size={16} /></IconButton>}
           <Link className="btn btn-default btn-sm" title="Ver comissões" aria-label="Ver comissões" to={`/green_crm/commissions?sale_id=${s.id}`}><List size={16} /></Link>
           {!!s.commission_grade_id && me.abilities.recalculateCommissions && (
             <IconButton
@@ -407,7 +408,7 @@ export function SalesPage() {
               onClick={() => action(() => post(`/sales/${s.id}/recalculate`), { title: "Recalcular as comissões desta venda? Parcelas previstas serão substituídas; recebidas são preservadas.", label: "Recalcular" })}
             ><RefreshCw size={16} /></IconButton>
           )}
-          {s.status !== "Cancelada" && (
+          {me.abilities.manageSales && s.status !== "Cancelada" && (
             <IconButton title="Cancelar venda" onClick={() => action(() => post(`/sales/${s.id}/cancel`), { title: "Cancelar venda?", label: "Cancelar venda" })}><CircleX size={16} /></IconButton>
           )}
         </div>
@@ -425,8 +426,8 @@ export function SalesPage() {
       subtitle="Vendas fechadas, implantação e geração de comissões por contrato."
       actions={
         <>
-          <button type="button" className="btn btn-default" title="Importar Excel CRM Vendidos" onClick={() => modal((close) => <ImportModal onClose={close} />)}><Upload size={16} /> Importar vendidos</button>
-          <button type="button" className="btn btn-primary" onClick={() => modal((close) => <SaleModal onClose={close} />)}><CirclePlus size={16} /> Nova venda</button>
+          {me.abilities.importSales && <button type="button" className="btn btn-default" title="Importar Excel CRM Vendidos" onClick={() => modal((close) => <ImportModal onClose={close} />)}><Upload size={16} /> Importar vendidos</button>}
+          {me.abilities.manageSales && <button type="button" className="btn btn-primary" onClick={() => modal((close) => <SaleModal onClose={close} />)}><CirclePlus size={16} /> Nova venda</button>}
         </>
       }
     >

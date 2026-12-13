@@ -1,20 +1,44 @@
-/** Manutenção dos perfis da equipe: dados, permissões, situação, vínculo com o Auth e sessões. */
-import { ALL_PERMISSION_KEYS, materializePermissions, toInt } from "@green/domain";
+/** Manutenção dos perfis da equipe: dados, cargo, exceções de permissão, situação, vínculo com o Auth e sessões. */
+import { ALL_PERMISSION_KEYS, effectivePermissions, grants, materializePermissions, toInt } from "@green/domain";
 import type { Db } from "../db";
 import { BusinessError, notFound } from "../errors";
 import { hashPassword } from "../users";
-import { logChanges } from "./audit";
+import { audit, logChanges } from "./audit";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const AUDITED = ["first_name", "last_name", "email", "is_admin", "status", "permissions", "auth_user_id"];
+const AUDITED = ["first_name", "last_name", "email", "is_admin", "status", "role_id", "permissions", "auth_user_id"];
+const known = (keys: unknown[]) => keys.map(String).filter((k) => (ALL_PERMISSION_KEYS as string[]).includes(k));
 /** jsonb não preserva a ordem das chaves: compara sempre ordenado. */
 const canonical = (p: Record<string, unknown> | null) => JSON.stringify(Object.fromEntries(Object.entries(p ?? {}).sort()));
 
 export const listProfiles = (db: Db) =>
   db.query(
-    `select id, first_name, last_name, email, user_type, is_admin, status, permissions, auth_user_id
+    `select id, first_name, last_name, email, user_type, is_admin, status, role_id, permissions, auth_user_id
        from green.profiles where not deleted order by green.fold(first_name), green.fold(last_name), id`,
   );
+
+/** O que passa a valer quando o pedido não traz cargo nem permissões: nada muda para a pessoa. */
+async function keptPermissions(db: Db, old: Record<string, any> | null, roleId: number | null): Promise<Record<string, unknown>> {
+  if (!old) return roleId ? {} : materializePermissions([]);
+  if (roleId === old.role_id) return old.permissions;
+  // Trocou de cargo sem informar exceções: passa a valer o cargo novo.
+  if (roleId) return {};
+  // Saiu do cargo: congela o que a pessoa podia, para a ausência de flag não liberar mais nada.
+  const role = await db.one("select permissions from green.access_roles where id=$1 and not deleted", [old.role_id]);
+  const effective = effectivePermissions(role?.permissions, old.permissions);
+  return materializePermissions(ALL_PERMISSION_KEYS.filter((k) => grants(effective, k)));
+}
+
+async function nextPermissions(db: Db, input: Record<string, unknown>, old: Record<string, any> | null, roleId: number | null) {
+  if (roleId) {
+    const exceptions = input.exceptions;
+    if (!exceptions || typeof exceptions !== "object") return keptPermissions(db, old, roleId);
+    return Object.fromEntries(known(Object.keys(exceptions)).map((k) => [k, ["1", 1, true].includes((exceptions as any)[k]) ? "1" : ""]));
+  }
+  // Como ao salvar um papel no legado: todas as flags passam a ser explícitas.
+  if (Array.isArray(input.permissions)) return materializePermissions(known(input.permissions));
+  return keptPermissions(db, old, roleId);
+}
 
 export async function saveProfile(database: Db, input: Record<string, unknown>, actorId: number): Promise<number> {
   return database.tx(async (db) => {
@@ -36,7 +60,9 @@ export async function saveProfile(database: Db, input: Record<string, unknown>, 
     // Evita que o administrador se tranque fora.
     if (id === actorId && (!isAdmin || status !== "active")) throw new BusinessError("Você não pode remover o próprio acesso de administrador.");
 
-    const granted = Array.isArray(input.permissions) ? input.permissions.map(String).filter((k) => (ALL_PERMISSION_KEYS as string[]).includes(k)) : [];
+    // Pedido sem o campo não mexe no cargo; campo vazio tira o cargo.
+    const roleId = input.role_id === undefined ? (old?.role_id ?? null) : toInt(input.role_id) || null;
+    if (roleId && !(await db.one("select 1 from green.access_roles where id=$1 and not deleted", [roleId]))) throw new BusinessError("Cargo inválido.");
     const data = {
       first_name: firstName,
       last_name: String(input.last_name ?? "").trim(),
@@ -44,8 +70,8 @@ export async function saveProfile(database: Db, input: Record<string, unknown>, 
       is_admin: isAdmin,
       status,
       auth_user_id: authUserId,
-      // Como ao salvar um papel no legado: todas as flags passam a ser explícitas.
-      permissions: canonical(materializePermissions(granted)),
+      role_id: roleId,
+      permissions: canonical(await nextPermissions(db, input, old, roleId)),
     };
 
     let saveId = id;
@@ -63,6 +89,8 @@ export async function saveProfile(database: Db, input: Record<string, unknown>, 
 
     const previous = old ? { ...old, permissions: canonical(old.permissions) } : {};
     await logChanges(db, "user", saveId, previous, Object.fromEntries(AUDITED.map((k) => [k, data[k as keyof typeof data]])), actorId, id ? "user_updated" : "user_created");
+    // Só o fato, nunca o valor: redefinir o acesso de outra pessoa precisa ficar rastreável (D-023).
+    if (password) await audit(db, "user", saveId, "password_set", null, { password: "redefinida" }, actorId);
     return saveId;
   });
 }

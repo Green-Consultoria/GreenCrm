@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Calendar, CirclePlus, Eye, FileText, List, MessageCircle, ShoppingCart } from "lucide-react";
 import { formatDate, formatMoney } from "@green/domain";
 import { post } from "../api";
+import { useAbilities } from "../session";
 import { Field, FormModal, IconButton, Loading, TemperatureBadge, useApi, useFields, useModal, useToast } from "../ui";
 import { InteractionModal, LeadModal, LeadTaskModal } from "./lead-modals";
 import { QuoteModal } from "./quotes";
@@ -26,6 +27,7 @@ export function KanbanPage() {
   const [columns, setColumns] = useState<ColumnData[]>([]);
   const [dragged, setDragged] = useState<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
+  const may = useAbilities();
   const modal = useModal();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -80,7 +82,7 @@ export function KanbanPage() {
           <div className="text-off green-crm-page-subtitle">Arraste os leads entre as etapas do funil comercial.</div>
         </div>
         <div className="green-crm-title-actions">
-          <button type="button" className="btn btn-primary" onClick={() => modal((close) => <LeadModal onClose={close} />)}><CirclePlus size={16} /> Novo lead</button>
+          {may.manageLeads && <button type="button" className="btn btn-primary" onClick={() => modal((close) => <LeadModal onClose={close} />)}><CirclePlus size={16} /> Novo lead</button>}
           <Link className="btn btn-default" to="/green_crm/leads" title="Ver lista de leads"><List size={16} /> Lista</Link>
         </div>
       </header>
@@ -102,7 +104,7 @@ export function KanbanPage() {
                     <article
                       key={lead.id}
                       className={`green-kanban-card ${dragged === lead.id ? "green-kanban-dragging" : ""}`}
-                      draggable
+                      draggable={may.manageLeads}
                       onDragStart={(e) => { setDragged(lead.id); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(lead.id)); }}
                       onDragEnd={() => { setDragged(null); setOver(null); }}
                     >
@@ -118,10 +120,10 @@ export function KanbanPage() {
                       </div>
                       <div className="green-kanban-actions">
                         <Link className="btn btn-default btn-sm" title="Abrir lead" aria-label="Abrir lead" to={`/green_crm/lead/${lead.id}`}><Eye size={16} /></Link>
-                        <IconButton title="Registrar interação" onClick={() => modal((close) => <InteractionModal leadId={lead.id} onClose={close} />)}><MessageCircle size={16} /></IconButton>
-                        <IconButton title="Criar tarefa" onClick={() => modal((close) => <LeadTaskModal leadId={lead.id} onClose={close} />)}><Calendar size={16} /></IconButton>
-                        <IconButton title="Criar cotação" onClick={() => modal((close) => <QuoteModal leadId={lead.id} onClose={close} />)}><FileText size={16} /></IconButton>
-                        {!column.isWon && (
+                        {may.manageLeads && <IconButton title="Registrar interação" onClick={() => modal((close) => <InteractionModal leadId={lead.id} onClose={close} />)}><MessageCircle size={16} /></IconButton>}
+                        {may.manageLeads && <IconButton title="Criar tarefa" onClick={() => modal((close) => <LeadTaskModal leadId={lead.id} onClose={close} />)}><Calendar size={16} /></IconButton>}
+                        {may.manageSales && <IconButton title="Criar cotação" onClick={() => modal((close) => <QuoteModal leadId={lead.id} onClose={close} />)}><FileText size={16} /></IconButton>}
+                        {may.manageSales && !column.isWon && (
                           <IconButton title="Converter em venda" onClick={() => modal((close) => <SaleModal leadId={lead.id} onClose={close} />)}><ShoppingCart size={16} /></IconButton>
                         )}
                       </div>

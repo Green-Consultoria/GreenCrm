@@ -46,7 +46,7 @@ test("J11 · formulário configurado, sincronização pela tela e lead aberto no
   expect(errors).toEqual([]);
 });
 
-test("J11 · equipe sem flags consulta os leads, mas não sincroniza nem configura", async ({ page }) => {
+test("J11 · equipe de consulta vê os leads, mas não sincroniza nem configura", async ({ page }) => {
   const errors = watchErrors(page);
   await login(page, "equipe@example.test");
   await goTo(page, "Leads Meta Ads");

@@ -4,6 +4,7 @@
  * O relatório leva somente nomes de tabela e coluna, IDs, contagens e somas: nenhum dado pessoal.
  */
 import Decimal from "decimal.js";
+import { GREEN_PERMISSIONS, META_PERMISSIONS } from "@green/domain";
 import type { Database, Db } from "../db";
 import { createVaultCipher, type VaultCipher } from "../vault-cipher";
 import { decryptCi4, phpUnserialize } from "./legacy-format";
@@ -46,6 +47,7 @@ export interface MigrationReport {
   fusos: { sistema: string; usuario: string };
   tabelas: Record<string, TableReport>;
   usuarios: { lidos: number; importados: number; traducoes: { legado: number; novo: number }[] };
+  cargos: { importados: number };
   cofre: { com_senha: number; convertidos: number; preservados: number };
   fila: { eventos: number; recolocados_de_processamento: number };
   somas: { nome: string; grupos: number; confere: boolean; diferencas: string[] }[];
@@ -221,6 +223,7 @@ export async function migrateLegacy(database: Database, sql: string, options: Le
     fusos: zones,
     tabelas: {},
     usuarios: { lidos: 0, importados: 0, traducoes: [] },
+    cargos: { importados: 0 },
     cofre: { com_senha: 0, convertidos: 0, preservados: 0 },
     fila: { eventos: 0, recolocados_de_processamento: 0 },
     somas: [],
@@ -448,19 +451,72 @@ async function load(
   );
 }
 
+/** Flags que o PHP mostrava na tela de papéis mas não conferia (ver D-005). Agora bloqueiam. */
+const NEWLY_ENFORCED = [
+  "green_crm_view", "green_crm_manage_leads", "green_crm_manage_sales", "green_crm_manage_commissions",
+  "green_crm_manage_settings", "green_meta_leads_view",
+] as const;
+const PERMISSION_LABELS: Record<string, string> = { ...GREEN_PERMISSIONS, ...META_PERMISSIONS };
+
+/** Só as flags do Green. A ausência é preservada: no legado, flag ausente libera o que não é estrito. */
+const greenFlags = (parsed: unknown) =>
+  Object.fromEntries(
+    Object.entries((parsed ?? {}) as Record<string, unknown>)
+      .filter(([key]) => key.startsWith("green_"))
+      .map(([key, value]) => [key, value && value !== "0" ? "1" : ""]),
+  );
+
+/** Papéis do sistema antigo viram cargos. Devolve o id do cargo de cada papel em uso. */
+async function importRoles(db: Db, dump: Map<string, DumpTable>, prefix: string, people: Record_[], report: MigrationReport) {
+  const headcount = new Map<number, number>();
+  for (const user of people) {
+    if (user.user_type === "staff" && user.deleted !== "1" && user.is_admin !== "1") headcount.set(Number(user.role_id), (headcount.get(Number(user.role_id)) ?? 0) + 1);
+  }
+  const used = new Set(people.map((u) => Number(u.role_id)));
+  const map = new Map<number, number>();
+
+  for (const role of records(dump.get(`${prefix}roles`)).sort((a, b) => Number(a.id) - Number(b.id))) {
+    const legacyId = Number(role.id);
+    if (role.deleted === "1") continue;
+    const parsed = role.permissions ? phpUnserialize(role.permissions) : {};
+    if (role.permissions && (parsed === null || typeof parsed !== "object")) {
+      if (used.has(legacyId)) report.bloqueios.push(`permissões ilegíveis no papel ${legacyId}`);
+      continue;
+    }
+    const permissions = greenFlags(parsed);
+    // Papéis que não falam do Green e não têm ninguém da equipe não viram cargo.
+    if (!used.has(legacyId) && !Object.keys(permissions).length) continue;
+
+    const current = await db.one("select id from green.access_roles where legacy_role_id=$1", [legacyId]);
+    let name = String(role.title ?? "").trim() || `Papel ${legacyId}`;
+    if (await db.one("select 1 from green.access_roles where green.fold(name)=green.fold($1) and not deleted and legacy_role_id is distinct from $2", [name, legacyId])) name = `${name} (legado ${legacyId})`;
+    const data = { name, permissions: JSON.stringify(permissions), deleted: false };
+    const id = current ? Number(current.id) : await db.insert("access_roles", { ...data, legacy_role_id: legacyId });
+    if (current) await db.update("access_roles", id, data);
+    map.set(legacyId, id);
+    report.cargos.importados++;
+
+    const denied = NEWLY_ENFORCED.filter((key) => permissions[key] === "");
+    if (denied.length && headcount.get(legacyId)) {
+      report.avisos.push(`cargo "${name}" (${headcount.get(legacyId)} pessoa(s)) passa a bloquear o que o sistema antigo não conferia: ${denied.map((k) => PERMISSION_LABELS[k]).join("; ")}`);
+    }
+  }
+  return map;
+}
+
 /** Perfis a partir dos usuários do sistema antigo. A coluna de senha nunca é lida. */
 async function importUsers(db: Db, dump: Map<string, DumpTable>, prefix: string, prepared: Map<string, Record_[]>, report: MigrationReport) {
   const users = records(dump.get(`${prefix}users`));
   report.usuarios.lidos = users.length;
   if (!users.length) report.bloqueios.push("a exportação não traz a tabela de usuários: não há como preservar responsáveis e permissões");
 
-  const roles = new Map(records(dump.get(`${prefix}roles`)).filter((r) => r.deleted !== "1").map((r) => [Number(r.id), r.permissions]));
   const referenced = new Set<number>();
   for (const rows of prepared.values()) for (const row of rows) for (const column of USER_COLUMNS) if (Number(row[column]) > 0) referenced.add(Number(row[column]));
 
   const wanted = users
     .filter((u) => (u.user_type === "staff" && u.deleted !== "1") || referenced.has(Number(u.id)))
     .sort((a, b) => Number(a.id) - Number(b.id));
+  const roleMap = await importRoles(db, dump, prefix, wanted, report);
 
   const existing = await db.query("select id, legacy_user_id, lower(email) as email, deleted from green.profiles");
   const byLegacy = new Map(existing.filter((p) => p.legacy_user_id).map((p) => [Number(p.legacy_user_id), Number(p.id)]));
@@ -480,15 +536,6 @@ async function importUsers(db: Db, dump: Map<string, DumpTable>, prefix: string,
     }
     if (!deleted) emails.add(email);
 
-    const serialized = roles.get(Number(user.role_id));
-    const parsed = serialized ? phpUnserialize(serialized) : {};
-    if (serialized && (parsed === null || typeof parsed !== "object")) report.bloqueios.push(`permissões ilegíveis no papel ${user.role_id} (usuário legado ${legacyId})`);
-    // Só as flags do Green. A ausência é preservada: no legado, flag ausente libera o que não é estrito.
-    const permissions = Object.fromEntries(
-      Object.entries((parsed ?? {}) as Record<string, unknown>)
-        .filter(([key]) => key.startsWith("green_"))
-        .map(([key, value]) => [key, value && value !== "0" ? "1" : ""]),
-    );
     const data = [
       user.first_name ?? "",
       user.last_name ?? "",
@@ -496,14 +543,16 @@ async function importUsers(db: Db, dump: Map<string, DumpTable>, prefix: string,
       user.user_type === "staff" ? "staff" : "client",
       user.is_admin === "1",
       user.status === "inactive" || deleted ? "inactive" : "active",
-      JSON.stringify(permissions),
+      // As permissões ficam no cargo; a pessoa começa sem exceções.
+      "{}",
+      roleMap.get(Number(user.role_id)) ?? null,
       deleted,
     ];
 
     let id = byLegacy.get(legacyId);
     if (id !== undefined) {
       await db.query(
-        "update green.profiles set first_name=$1, last_name=$2, email=$3, user_type=$4, is_admin=$5, status=$6, permissions=$7, deleted=$8 where id=$9",
+        "update green.profiles set first_name=$1, last_name=$2, email=$3, user_type=$4, is_admin=$5, status=$6, permissions=$7, role_id=$8, deleted=$9 where id=$10",
         [...data, id],
       );
     } else if (!deleted && byEmail.has(email)) {
@@ -513,8 +562,8 @@ async function importUsers(db: Db, dump: Map<string, DumpTable>, prefix: string,
     } else {
       id = taken.has(legacyId) ? ++next : legacyId;
       await db.query(
-        `insert into green.profiles (first_name, last_name, email, user_type, is_admin, status, permissions, deleted, id, legacy_user_id)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+        `insert into green.profiles (first_name, last_name, email, user_type, is_admin, status, permissions, role_id, deleted, id, legacy_user_id)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
         [...data, id, legacyId],
       );
     }

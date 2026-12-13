@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { ArrowLeft, Check, CircleCheck, CirclePlus, Columns2, Pencil, Send, ShoppingCart, Trash2 } from "lucide-react";
 import { formatDate, formatMoney, formatNumber, QUOTE_STATUSES } from "@green/domain";
 import { del, post, qs } from "../api";
+import { useAbilities } from "../session";
 import { DataTable, type Column } from "../table";
 import {
   Badge, Field, FormModal, IconButton, Loading, Modal, moneyInput, Options, Page, useAction, useApi, useFields, useFresh, useLookups, useModal,
@@ -100,6 +101,7 @@ function OptionModal({ quoteId, option, onClose }: { quoteId: number; option?: a
 }
 
 export function QuotesPage() {
+  const may = useAbilities();
   const modal = useModal();
   const action = useAction();
   const navigate = useNavigate();
@@ -118,10 +120,10 @@ export function QuotesPage() {
       cell: (q) => (
         <div className="green-crm-action-group">
           <Link className="btn btn-default btn-sm" title="Abrir comparador" aria-label="Abrir comparador" to={`/green_crm/quote/${q.id}`}><Columns2 size={16} /></Link>
-          <IconButton title="Editar" onClick={() => modal((close) => <QuoteModal id={q.id} onClose={close} />)}><Pencil size={16} /></IconButton>
-          <IconButton title="Enviar" onClick={() => action(() => post(`/quotes/${q.id}/send`))}><Send size={16} /></IconButton>
-          <IconButton title="Aceitar" onClick={() => action(() => post(`/quotes/${q.id}/accept`, {}))}><CircleCheck size={16} /></IconButton>
-          {q.status === "Aceita" && (
+          {may.manageSales && <IconButton title="Editar" onClick={() => modal((close) => <QuoteModal id={q.id} onClose={close} />)}><Pencil size={16} /></IconButton>}
+          {may.manageSales && <IconButton title="Enviar" onClick={() => action(() => post(`/quotes/${q.id}/send`))}><Send size={16} /></IconButton>}
+          {may.manageSales && <IconButton title="Aceitar" onClick={() => action(() => post(`/quotes/${q.id}/accept`, {}))}><CircleCheck size={16} /></IconButton>}
+          {may.manageSales && q.status === "Aceita" && (
             <IconButton
               title="Converter opção selecionada em venda"
               onClick={async () => { if (await action(() => post(`/quotes/${q.id}/convert`))) navigate("/green_crm/sales"); }}
@@ -136,7 +138,7 @@ export function QuotesPage() {
     <Page
       title="Cotações"
       subtitle="Comparador comercial de planos e propostas enviadas aos leads."
-      actions={<button type="button" className="btn btn-primary" onClick={() => modal((close) => <QuoteModal onClose={close} />)}><CirclePlus size={16} /> Nova cotação</button>}
+      actions={may.manageSales && <button type="button" className="btn btn-primary" onClick={() => modal((close) => <QuoteModal onClose={close} />)}><CirclePlus size={16} /> Nova cotação</button>}
     >
       <div className="green-crm-content-panel">
         <DataTable
@@ -158,6 +160,7 @@ export function QuotesPage() {
 export function QuotePage() {
   const id = Number(useParams().id);
   const data = useApi<{ quote: any; lead: any; options: any[] }>(`/quotes/${id}`);
+  const may = useAbilities();
   const modal = useModal();
   const action = useAction();
   const navigate = useNavigate();
@@ -182,6 +185,7 @@ export function QuotePage() {
             actions={
               <>
                 <Link className="btn btn-default" to="/green_crm/quotes" title="Voltar para cotações"><ArrowLeft size={16} /> Cotações</Link>
+                {may.manageSales && <>
                 <button type="button" className="btn btn-primary" onClick={() => modal((close) => <OptionModal quoteId={id} onClose={close} />)}><CirclePlus size={16} /> Adicionar opção</button>
                 <button type="button" className="btn btn-default" title="Marcar cotação como enviada" onClick={() => action(() => post(`/quotes/${id}/send`))}><Send size={16} /> Marcar enviada</button>
                 <button type="button" className="btn btn-default" title="Marcar cotação como aceita" onClick={() => action(() => post(`/quotes/${id}/accept`, {}))}><CircleCheck size={16} /> Marcar aceita</button>
@@ -191,6 +195,7 @@ export function QuotePage() {
                   title="Converter opção selecionada em venda"
                   onClick={async () => { if (await action(() => post(`/quotes/${id}/convert`))) navigate("/green_crm/sales"); }}
                 ><ShoppingCart size={16} /> Converter opção selecionada em venda</button>
+                </>}
               </>
             }
           >
@@ -221,11 +226,11 @@ export function QuotePage() {
                     {[["Rede/hospitais", o.network_notes || "-"], ["Hospital de preferência", o.preferred_hospital_notes], ["Pontos positivos", o.pros || "-"], ["Pontos negativos", o.cons || "-"]]
                       .filter(([, value]) => value)
                       .map(([label, value]) => <div key={label} className="mt-2"><strong>{label}</strong><div className="green-pre">{value}</div></div>)}
-                    <div className="green-crm-action-group mt-3">
+                    {may.manageSales && <div className="green-crm-action-group mt-3">
                       <button type="button" className="btn btn-default btn-sm" title="Marcar opção como selecionada" onClick={() => action(() => post(`/quote-options/${o.id}/select`))}><Check size={14} /> Selecionar</button>
                       <button type="button" className="btn btn-default btn-sm" title="Editar opção" onClick={() => modal((close) => <OptionModal quoteId={id} option={o} onClose={close} />)}><Pencil size={14} /> Editar</button>
                       <button type="button" className="btn btn-default btn-sm" title="Excluir opção" onClick={() => action(() => del(`/quote-options/${o.id}`), { title: "Excluir opção?", label: "Excluir" })}><Trash2 size={14} /> Excluir</button>
-                    </div>
+                    </div>}
                   </article>
                 ))}
                 {!options.length && <div className="text-off">Nenhuma opção cadastrada para comparar.</div>}

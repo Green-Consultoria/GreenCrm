@@ -1,9 +1,8 @@
 /** R120–R129. O webhook é público (assinado); as demais rotas exigem sessão. */
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { meta, metaEnv, notFound, saveSetting, BusinessError, type Database } from "@green/db";
 import { isPageWebhook, toInt, webhookEvents } from "@green/domain";
-import { requireAdmin, requireMeta } from "../auth";
 import type { Config } from "../config";
 import { body, done, param, query } from "./util";
 
@@ -73,29 +72,25 @@ export async function webhookRoutes(app: FastifyInstance, db: Database, config: 
 
 export function metaRoutes(app: FastifyInstance, db: Database, config: Config) {
   const env = metaEnv(config as Record<string, unknown> as Record<string, string | undefined>);
-  const view = async (request: FastifyRequest) => requireMeta(request, "view");
-  const sync = (message: string) => async (request: FastifyRequest) => requireMeta(request, "sync", message);
-  const admin = async (request: FastifyRequest) => requireAdmin(request);
-
-  app.get("/meta/overview", { preHandler: view }, async () => ({ ...(await meta.overview(db)), token_configured: !!env.accessToken }));
-  app.get("/meta/leads", { preHandler: view }, async (r) => ({ data: await meta.listRaw(db, query(r)) }));
-  app.get("/meta/leads/:id", { preHandler: view }, async (r) => {
+  app.get("/meta/overview", async () => ({ ...(await meta.overview(db)), token_configured: !!env.accessToken }));
+  app.get("/meta/leads", async (r) => ({ data: await meta.listRaw(db, query(r)) }));
+  app.get("/meta/leads/:id", async (r) => {
     const lead = await meta.getRaw(db, param(r));
     if (!lead) throw notFound("Lead não encontrado.");
     return { data: lead };
   });
 
-  app.post("/meta/sync", { preHandler: sync("Você não tem permissão para sincronizar.") }, async (r) => {
+  app.post("/meta/sync", async (r) => {
     const result = await meta.runSync(db, env, r.user.id);
     return { success: result.success, message: `${result.success ? "Sincronização concluída. " : "Sincronização falhou. "}${result.message}`, details: result };
   });
-  app.post("/meta/reprocess", { preHandler: sync("Você não tem permissão para reprocessar.") }, async (r) => {
+  app.post("/meta/reprocess", async (r) => {
     const id = toInt(body(r).id);
     if (!id) throw new BusinessError("Lead inválido.");
     return meta.reprocessRaw(db, id, r.user.id);
   });
 
-  app.get("/meta/settings", { preHandler: admin }, async (r) => {
+  app.get("/meta/settings", async (r) => {
     const { formIds, sinceDays } = await meta.syncSettings(db);
     return {
       graph_version: env.graphVersion,
@@ -109,7 +104,7 @@ export function metaRoutes(app: FastifyInstance, db: Database, config: Config) {
       queue: await meta.queueStats(db),
     };
   });
-  app.post("/meta/settings", { preHandler: admin }, async (r) => {
+  app.post("/meta/settings", async (r) => {
     const input = body(r);
     await saveSetting(db, "green_meta_form_ids", String(input.green_meta_form_ids ?? "").trim());
     await saveSetting(db, "green_meta_since_days", String(toInt(input.green_meta_since_days) || 30));

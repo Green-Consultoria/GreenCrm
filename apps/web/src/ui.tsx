@@ -69,7 +69,7 @@ export function Modal({ title, onClose, size = "lg", children }: { title: string
 }
 
 export function FormModal({
-  title, onClose, onSubmit, children, submitLabel = "Salvar", size,
+  title, onClose, onSubmit, children, submitLabel = "Salvar", size, readOnly = false,
 }: {
   title: string;
   onClose: () => void;
@@ -77,6 +77,8 @@ export function FormModal({
   children: ReactNode;
   submitLabel?: string;
   size?: "md" | "lg" | "xl";
+  /** Consulta: campos travados e sem botão de gravar. */
+  readOnly?: boolean;
 }) {
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -104,11 +106,11 @@ export function FormModal({
       <form onSubmit={submit} noValidate={false}>
         <div className="modal-body">
           {error && <div className="alert alert-danger" role="alert">{error}</div>}
-          <div className="row">{children}</div>
+          <fieldset className="row" disabled={readOnly}>{children}</fieldset>
         </div>
         <div className="modal-footer">
           <button type="button" className="btn btn-default" onClick={onClose}>Fechar</button>
-          <button type="submit" className="btn btn-primary" disabled={busy}>{submitLabel}</button>
+          {!readOnly && <button type="submit" className="btn btn-primary" disabled={busy}>{submitLabel}</button>}
         </div>
       </form>
     </Modal>

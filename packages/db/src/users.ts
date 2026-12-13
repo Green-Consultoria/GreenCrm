@@ -1,6 +1,6 @@
 import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
-import { materializePermissions, type Actor } from "@green/domain";
+import { effectivePermissions, materializePermissions, type Actor } from "@green/domain";
 import type { Db } from "./db";
 
 const scrypt = promisify(scryptCallback) as (password: string, salt: Buffer, length: number) => Promise<Buffer>;
@@ -31,15 +31,19 @@ export interface TokenIdentity {
   issuedAt: number;
 }
 
-/** Perfil ativo da equipe correspondente ao token, ou null (sem vínculo, inativo ou sessão revogada). */
+/**
+ * Perfil ativo da equipe correspondente ao token, ou null (sem vínculo, inativo ou sessão revogada).
+ * As permissões saem prontas: cargo (se houver e não removido) com as exceções da pessoa por cima.
+ */
 export async function findSessionUser(db: Db, identity: TokenIdentity): Promise<SessionUser | null> {
   const column = identity.provider === "supabase" ? "auth_user_id" : "id";
   if (identity.provider === "local" && !/^\d{1,9}$/.test(identity.subject)) return null;
   if (identity.provider === "supabase" && !/^[0-9a-f-]{36}$/i.test(identity.subject)) return null;
   const row = await db.one(
-    `select id, first_name, last_name, email, user_type, is_admin, permissions,
-            extract(epoch from sessions_revoked_at)::float8 as revoked
-       from green.profiles where ${column}=$1 and status='active' and user_type='staff' and not deleted`,
+    `select p.id, p.first_name, p.last_name, p.email, p.user_type, p.is_admin, p.permissions, r.permissions as role_permissions,
+            extract(epoch from p.sessions_revoked_at)::float8 as revoked
+       from green.profiles p left join green.access_roles r on r.id=p.role_id and not r.deleted
+      where p.${column}=$1 and p.status='active' and p.user_type='staff' and not p.deleted`,
     [identity.subject],
   );
   if (!row) return null;
@@ -52,7 +56,7 @@ export async function findSessionUser(db: Db, identity: TokenIdentity): Promise<
     email: row.email,
     userType: row.user_type,
     isAdmin: row.is_admin,
-    permissions: row.permissions ?? {},
+    permissions: effectivePermissions(row.role_permissions, row.permissions),
   };
 }
 
@@ -63,13 +67,16 @@ export interface NewUser {
   isAdmin?: boolean;
   authUserId?: string | null;
   password?: string;
+  /** Sem cargo, a lista materializa todas as flags. Com cargo, são só as exceções. */
   permissions?: string[] | Record<string, unknown>;
+  roleId?: number;
   status?: "active" | "inactive";
 }
 
 export async function createUser(db: Db, user: NewUser): Promise<number> {
   return db.tx(async (tx) => {
-    const permissions = Array.isArray(user.permissions) || !user.permissions ? materializePermissions(user.permissions ?? []) : user.permissions;
+    const exceptions = Array.isArray(user.permissions) ? Object.fromEntries(user.permissions.map((k) => [k, "1"])) : (user.permissions ?? {});
+    const permissions = user.roleId ? exceptions : Array.isArray(user.permissions) || !user.permissions ? materializePermissions(user.permissions ?? []) : user.permissions;
     const id = await tx.insert("profiles", {
       email: user.email.trim().toLowerCase(),
       first_name: user.firstName,
@@ -77,6 +84,7 @@ export async function createUser(db: Db, user: NewUser): Promise<number> {
       is_admin: user.isAdmin ?? false,
       auth_user_id: user.authUserId ?? null,
       permissions: JSON.stringify(permissions),
+      role_id: user.roleId ?? null,
       status: user.status ?? "active",
     });
     if (user.password) await tx.query("insert into green.local_credentials (profile_id, password_hash) values ($1,$2)", [id, await hashPassword(user.password)]);

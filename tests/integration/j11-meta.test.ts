@@ -199,7 +199,7 @@ describe("J11 · tela, sincronização e permissões", () => {
     expect((await admin.get(`/api/meta/leads/${list[0].id}`)).body.data.lead_code).toMatch(/^GREEN-/);
     expect((await admin.get("/api/meta/overview")).body.summary.total).toBeGreaterThan(3);
 
-    const staff = await t.login({ email: "equipe-meta@example.test" });
+    const staff = await t.login({ email: "equipe-meta@example.test", permissions: ["green_meta_leads_view"] });
     expect((await staff.get("/api/meta/leads")).status).toBe(200);
     expect((await staff.post("/api/meta/sync")).body.message).toBe("Você não tem permissão para sincronizar.");
     expect((await staff.post("/api/meta/reprocess", { id: list[0].id })).body.message).toBe("Você não tem permissão para reprocessar.");

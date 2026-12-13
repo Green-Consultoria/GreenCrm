@@ -1,10 +1,9 @@
 import type { FastifyInstance } from "fastify";
 import { commissions, queries, quotes, sales, type Database } from "@green/db";
 import { can, toInt } from "@green/domain";
-import { requirePermission } from "../auth";
 import { body, done, param, query, saved } from "./util";
 
-/** R027–R029, R034–R066. Como no PHP, exigem só equipe; o recálculo exige permissão estrita. */
+/** R027–R029, R034–R066. Permissões em ../access.ts. */
 export function commerceRoutes(app: FastifyInstance, db: Database) {
   // Cotações
   app.get("/quotes", async (r) => ({ data: await queries.listQuotes(db, { status: query(r).status }) }));
@@ -37,15 +36,12 @@ export function commerceRoutes(app: FastifyInstance, db: Database) {
   app.route({ method: ["GET", "POST"], url: "/sales/search-leads", handler: async (r) => sales.searchLeads(db, body(r).q || query(r).q) });
   app.route({ method: ["GET", "POST"], url: "/sales/search-clients", handler: async (r) => sales.searchClients(db, body(r).q || query(r).q) });
   app.post("/sales", async (r) => {
-    const result = await sales.saveSale(db, body(r), r.user.id, { canRecalculate: can(r.user, "green_crm_recalculate_commissions", true) });
+    const result = await sales.saveSale(db, body(r), r.user.id, { canRecalculate: can(r.user, "green_crm_recalculate_commissions") });
     return saved(result.id, result.message);
   });
   app.post("/sales/:id/cancel", async (r) => done(await sales.cancelSale(db, param(r), r.user.id)));
   app.post("/sales/preview-commission", async (r) => ({ success: true, ...(await sales.previewCommission(db, body(r))) }));
-  app.post("/sales/:id/recalculate", async (r) => {
-    requirePermission(r, "green_crm_recalculate_commissions", true, "Sem permissão para recalcular comissões.");
-    return done(await sales.recalculateCommission(db, param(r), r.user.id));
-  });
+  app.post("/sales/:id/recalculate", async (r) => done(await sales.recalculateCommission(db, param(r), r.user.id)));
   app.get("/sales/:id/checklist", async (r) => sales.checklist(db, param(r), r.user.id));
   app.post("/checklist/:id", async (r) => {
     const input = body(r);

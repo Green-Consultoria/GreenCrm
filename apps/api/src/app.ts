@@ -5,6 +5,7 @@ import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import fastifyStatic from "@fastify/static";
 import { BusinessError, createVaultCipher, type Database } from "@green/db";
+import { authorize, guardRoutes } from "./access";
 import { authenticate, createVerifier, publicAuthRoutes, sessionRoutes } from "./auth";
 import type { Config } from "./config";
 import { catalogRoutes } from "./routes/catalog";
@@ -85,10 +86,13 @@ export async function buildApp({ db, config, webRoot, logger = false, logStream 
   await app.register(
     async (api) => {
       api.decorateRequest("user", null as never);
+      // Autentica e autoriza antes de ler o corpo do pedido.
       api.addHook("onRequest", async (request, reply) => {
         reply.header("cache-control", "no-store");
         await authenticate(request, db, verify);
+        authorize(request);
       });
+      guardRoutes(api);
       sessionRoutes(api);
       catalogRoutes(api, db);
       leadRoutes(api, db);

@@ -43,6 +43,7 @@ function TaskForm({ task, meta, onClose }: { task?: any; meta: { members: any[];
 }
 
 export function TasksPage() {
+  const { me } = useSession();
   const modal = useModal();
   const action = useAction();
   const meta = useApi<{ members: any[] }>("/tasks/options");
@@ -64,9 +65,9 @@ export function TasksPage() {
       className: "option",
       cell: (t) => (
         <div className="green-crm-action-group">
-          <IconButton title="Editar" onClick={() => modal((close) => <TaskModal id={t.id} onClose={close} />)}><Pencil size={16} /></IconButton>
-          {OPEN.includes(t.status) && <IconButton title="Concluir" onClick={() => action(() => post(`/tasks/${t.id}/status`, { status: "concluida" }))}><Check size={16} /></IconButton>}
-          <IconButton title="Excluir" onClick={() => action(() => del(`/tasks/${t.id}`), { title: "Excluir tarefa?", label: "Excluir" })}><Trash2 size={16} /></IconButton>
+          {me.abilities.manageLeads && <IconButton title="Editar" onClick={() => modal((close) => <TaskModal id={t.id} onClose={close} />)}><Pencil size={16} /></IconButton>}
+          {me.abilities.manageLeads && OPEN.includes(t.status) && <IconButton title="Concluir" onClick={() => action(() => post(`/tasks/${t.id}/status`, { status: "concluida" }))}><Check size={16} /></IconButton>}
+          {me.abilities.manageLeads && <IconButton title="Excluir" onClick={() => action(() => del(`/tasks/${t.id}`), { title: "Excluir tarefa?", label: "Excluir" })}><Trash2 size={16} /></IconButton>}
         </div>
       ),
     },
@@ -77,7 +78,7 @@ export function TasksPage() {
   );
 
   return (
-    <Page title="Tarefas e lembretes" actions={<button type="button" className="btn btn-primary" onClick={() => modal((close) => <TaskModal onClose={close} />)}><CirclePlus size={16} /> Nova tarefa</button>}>
+    <Page title="Tarefas e lembretes" actions={me.abilities.manageLeads && <button type="button" className="btn btn-primary" onClick={() => modal((close) => <TaskModal onClose={close} />)}><CirclePlus size={16} /> Nova tarefa</button>}>
       <div className="green-crm-content-panel">
         <form className="row align-items-end" onSubmit={(e) => { e.preventDefault(); setApplied({ ...filters.values }); }}>
           {select("Responsável", "responsible_id", (meta.data?.members ?? []).map((m) => ({ id: m.id, label: m.name })))}
