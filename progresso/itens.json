@@ -1107,24 +1107,24 @@
   },
   {
     "id": "V40",
-    "status": "pendente",
+    "status": "dispensado",
     "destino": "",
     "teste": "",
-    "evidencia": "Não portado: partials/pending_commissions.php não é incluído por nenhum controller ou view de referencia/plugins (código morto no legado). Decisão do responsável: dispensar ou acrescentar ao painel como bloco novo."
+    "evidencia": "Dispensado por decisão de escopo do responsável em 2026-12-12, sem implementação: referencia/plugins/Green_crm/Views/partials/pending_commissions.php não é incluído por nenhum controller ou view do legado (código morto)."
   },
   {
     "id": "V41",
-    "status": "pendente",
+    "status": "dispensado",
     "destino": "",
     "teste": "",
-    "evidencia": "Não portado: partials/recent_leads.php não é incluído por nenhum controller ou view de referencia/plugins (código morto no legado). Decisão do responsável: dispensar ou acrescentar ao painel como bloco novo."
+    "evidencia": "Dispensado por decisão de escopo do responsável em 2026-12-12, sem implementação: referencia/plugins/Green_crm/Views/partials/recent_leads.php não é incluído por nenhum controller ou view do legado (código morto)."
   },
   {
     "id": "V42",
-    "status": "pendente",
+    "status": "dispensado",
     "destino": "",
     "teste": "",
-    "evidencia": "Não portado: partials/recent_sales.php não é incluído por nenhum controller ou view de referencia/plugins (código morto no legado). Decisão do responsável: dispensar ou acrescentar ao painel como bloco novo."
+    "evidencia": "Dispensado por decisão de escopo do responsável em 2026-12-12, sem implementação: referencia/plugins/Green_crm/Views/partials/recent_sales.php não é incluído por nenhum controller ou view do legado (código morto)."
   },
   {
     "id": "V43",

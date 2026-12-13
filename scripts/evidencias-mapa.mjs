@@ -177,12 +177,15 @@ const views = {
 };
 export const VIEWS = Object.fromEntries(Object.entries(views).flatMap(([page, ids]) => ids.map((id) => [id, [web(page), PAR, id, []]])));
 
-/** Sem prova possível: o legado nunca renderiza estes arquivos. */
-export const PENDENTES = Object.fromEntries(
+/**
+ * Fora do escopo por decisão do responsável (12/12/2026): o legado nunca renderiza estes arquivos.
+ * Ficam com status "dispensado" e não contam como implementados.
+ */
+export const DISPENSADOS = Object.fromEntries(
   [["V40", "pending_commissions"], ["V41", "recent_leads"], ["V42", "recent_sales"]].map(([id, name]) => [
     id,
-    `Não portado: partials/${name}.php não é incluído por nenhum controller ou view de referencia/plugins (código morto no legado). ` +
-      "Decisão do responsável: dispensar ou acrescentar ao painel como bloco novo.",
+    `Dispensado por decisão de escopo do responsável em 2026-12-12, sem implementação: referencia/plugins/Green_crm/Views/partials/${name}.php ` +
+      "não é incluído por nenhum controller ou view do legado (código morto).",
   ]),
 );
 

@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { JORNADAS, PENDENTES, ROTAS, VIEWS } from "./evidencias-mapa.mjs";
+import { DISPENSADOS, JORNADAS, ROTAS, VIEWS } from "./evidencias-mapa.mjs";
 
 process.chdir(resolve(dirname(fileURLToPath(import.meta.url)), ".."));
 const out = ".tmp/evidencias";
@@ -110,7 +110,7 @@ for (const [id, [destino, teste, part]] of Object.entries(VIEWS)) {
   if (falha) pending(id, falha);
   else validated(id, destino, teste, `${summary(found)} · rótulos, colunas e ações de ${legacyViews.get(id)} conferidos no navegador; aparência não comparada com o legado em execução`);
 }
-for (const [id, note] of Object.entries(PENDENTES)) pending(id, note);
+for (const [id, note] of Object.entries(DISPENSADOS)) results.set(id, { status: "dispensado", destino: "", teste: "", evidencia: note });
 
 for (const [id, table] of tables) {
   const name = table.replace("green_", "");
@@ -133,5 +133,6 @@ if (unknown.length) throw new Error(`IDs sem mapeamento: ${unknown.map((i) => i.
 writeFileSync("progresso/itens.json", `${JSON.stringify(items.map((item) => ({ id: item.id, ...results.get(item.id) })), null, 2)}\n`);
 
 const open = items.filter((item) => results.get(item.id).status !== "validado");
-console.log(`${items.length - open.length} validados, ${open.length} pendentes`);
+const dropped = open.filter((item) => results.get(item.id).status === "dispensado").length;
+console.log(`${items.length - open.length} validados, ${dropped} dispensados, ${open.length - dropped} pendentes`);
 for (const item of open) console.log(`  ${item.id}: ${results.get(item.id).evidencia}`);
