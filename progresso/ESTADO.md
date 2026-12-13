@@ -13,8 +13,10 @@ Etapa 2, aprovada pelo responsável em 2026-12-12 (nada de publicar ou tocar em 
 6. D-005/D-021: todas as permissões valendo no backend e na interface; perfis por cargo com exceção por pessoa.
 Depois: auditoria técnica completa, teste de regressão por correção, preparo Supabase/Railway e relatório.
 
-Feito: 2 a 6 (commits 9f74f46, a1fd976 e o de permissões). Último: typecheck, lint, build, vitest 160/160 e
-Playwright 66/66. Próximo: item 1 (V40–V42), auditoria técnica, preparo Supabase/Railway, evidências e relatório.
+Feito: itens 1 a 6 (commits 9f74f46, a1fd976, 55bc521, 2666bf3): typecheck, lint, build, vitest 160/160, Playwright 66/66.
+Em curso: AUDITORIA técnica, na ordem: fila Meta e worker; autenticação/segurança; banco e migrações; regras
+financeiras; criação/edição/exclusão e erros; responsividade; simulado/incompleto; Supabase/Railway. Cada achado
+corrigido ganha teste em tests/integration/reg-*.test.ts; achados em docs/AUDITORIA.md.
 
 Desenho (reversível):
 - Parcela estornada não conta; cancelada conta só o que entrou (previsto = recebido). Uma regra única em
