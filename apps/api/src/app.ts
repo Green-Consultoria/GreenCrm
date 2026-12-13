@@ -4,7 +4,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import fastifyStatic from "@fastify/static";
-import { BusinessError, createVaultCipher, type Database } from "@green/db";
+import { BusinessError, createVaultCipher, listMigrations, pendingMigrations, type Database } from "@green/db";
 import { authorize, guardRoutes } from "./access";
 import { authenticate, createVerifier, publicAuthRoutes, sessionRoutes } from "./auth";
 import type { Config } from "./config";
@@ -30,7 +30,8 @@ export interface AppDeps {
 
 export async function buildApp({ db, config, webRoot, logger = false, logStream }: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
-    trustProxy: true,
+    // Um salto de proxy (a borda do provedor): o cliente não escolhe o próprio IP pelo X-Forwarded-For.
+    trustProxy: (_address, hop) => hop === 0,
     bodyLimit: 1_048_576,
     logger: logger
       ? {
@@ -70,10 +71,13 @@ export async function buildApp({ db, config, webRoot, logger = false, logStream 
     return reply.status(500).send({ success: false, message: "Erro interno." });
   });
 
+  // 503 enquanto o banco não tiver as migrações desta versão: o provedor mantém o deploy anterior no ar.
+  const migrations = await listMigrations();
   app.get("/health", async (_request, reply) => {
     try {
-      await db.query("select 1");
-      return { status: "ok" };
+      const pending = await pendingMigrations(db, migrations);
+      if (!pending.length) return { status: "ok" };
+      return reply.status(503).send({ status: "outdated_database", pending: pending.length });
     } catch {
       return reply.status(503).send({ status: "unavailable" });
     }

@@ -3,7 +3,7 @@
  * como o queue_worker.php. Conecta com o papel restrito green_worker.
  * Logs trazem só contagens e códigos, nunca dados de lead, URL ou token.
  */
-import { createDatabase, meta, metaEnv } from "@green/db";
+import { createDatabase, listMigrations, meta, metaEnv, pendingMigrations } from "@green/db";
 
 const required = (name: string) => {
   const value = process.env[name]?.trim();
@@ -13,6 +13,12 @@ const required = (name: string) => {
   }
   return value;
 };
+
+// O token da página só pode seguir para a Meta; o desvio existe para os testes.
+if (process.env.NODE_ENV === "production" && process.env.META_GRAPH_BASE_URL?.trim()) {
+  console.error("Worker: META_GRAPH_BASE_URL é somente para desenvolvimento e testes.");
+  process.exit(1);
+}
 
 const interval = Math.max(1, Number(process.env.WORKER_INTERVAL_SECONDS) || 60) * 1000;
 const env = metaEnv(process.env);
@@ -35,15 +41,21 @@ process.on("SIGTERM", () => stop("SIGTERM"));
 process.on("SIGINT", () => stop("SIGINT"));
 
 if (!env.accessToken || !env.pageId) console.warn("Worker: META_PAGE_ACCESS_TOKEN/META_PAGE_ID ausentes; os eventos ficam na fila.");
-await meta.heartbeat(db, 0, 0, true);
+const migrations = await listMigrations();
+await meta.heartbeat(db, 0, 0, true).catch(() => console.warn("Worker: ainda sem acesso à tabela de sinal."));
 console.log("Worker: iniciado.");
 
 while (!stopping) {
   const started = Date.now();
   try {
-    const result = await meta.processBatch(db, env, 10, () => stopping);
-    await meta.heartbeat(db, result.processed, result.failed);
-    if (result.processed || result.failed) console.log(`Worker: ${result.processed} processado(s), ${result.failed} com falha.`);
+    const pending = await pendingMigrations(db, migrations);
+    if (pending.length) {
+      console.warn(`Worker: banco desatualizado (${pending.length} migração(ões) pendente(s)); rode pnpm db:migrate. A fila aguarda.`);
+    } else {
+      const result = await meta.processBatch(db, env, 10, () => stopping);
+      await meta.heartbeat(db, result.processed, result.failed);
+      if (result.processed || result.failed) console.log(`Worker: ${result.processed} processado(s), ${result.failed} com falha.`);
+    }
   } catch {
     console.error("Green Meta Leads webhook worker failed (internal_error).");
   }
