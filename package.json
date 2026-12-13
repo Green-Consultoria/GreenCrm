@@ -28,7 +28,6 @@
     "start:worker": "node dist/worker.js"
   },
   "dependencies": {
-    "@green/contracts": "workspace:*",
     "@green/db": "workspace:*",
     "@green/domain": "workspace:*"
   },

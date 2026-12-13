@@ -8,9 +8,6 @@ importers:
 
   .:
     dependencies:
-      '@green/contracts':
-        specifier: workspace:*
-        version: link:packages/contracts
       '@green/db':
         specifier: workspace:*
         version: link:packages/db
@@ -84,9 +81,6 @@ importers:
       '@fastify/static':
         specifier: ^10.1.12
         version: 10.1.12
-      '@green/contracts':
-        specifier: workspace:*
-        version: link:../../packages/contracts
       '@green/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -139,17 +133,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/db
 
-  packages/contracts:
-    dependencies:
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
-
   packages/db:
     dependencies:
-      '@green/contracts':
-        specifier: workspace:*
-        version: link:../contracts
       '@green/domain':
         specifier: workspace:*
         version: link:../domain
