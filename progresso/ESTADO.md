@@ -4,19 +4,16 @@ Fases 2 e 3 entregues localmente (2026-12-12). `node conferir.mjs`: R 129/129, V
 Nada foi publicado e nenhum sistema externo foi acessado.
 
 ## Próxima ação
-Etapa 2, aprovada pelo responsável em 2026-12-12 (nada de publicar ou tocar em produção):
-1. V40–V42: dispensadas por decisão de escopo (não contam como implementadas).
-2. D-017: senha privada só para o dono e pessoas autorizadas.
-3. D-007: recálculo sem duplicar, preservando recebidas e parciais, idempotente.
-4. D-008: cancelar venda cancela parcelas futuras pendentes, sem estorno automático.
-5. D-016: filtros e indicadores do painel e do ROI conciliáveis com os registros.
-6. D-005/D-021: todas as permissões valendo no backend e na interface; perfis por cargo com exceção por pessoa.
-Depois: auditoria técnica completa, teste de regressão por correção, preparo Supabase/Railway e relatório.
+Encerramento da etapa 2: rodada final (lint, typecheck, testes, build, telas, ensaio, evidências, clone limpo) e
+relatório. Depois disso, só o que depende de infraestrutura externa (docs/DEPLOY.md) e das decisões listadas em
+docs/AUDITORIA.md.
 
-Feito: itens 1 a 6 (commits 9f74f46, a1fd976, 55bc521, 2666bf3): typecheck, lint, build, vitest 160/160, Playwright 66/66.
-Em curso: AUDITORIA técnica, na ordem: fila Meta e worker; autenticação/segurança; banco e migrações; regras
-financeiras; criação/edição/exclusão e erros; responsividade; simulado/incompleto; Supabase/Railway. Cada achado
-corrigido ganha teste em tests/integration/reg-*.test.ts; achados em docs/AUDITORIA.md.
+Feito na etapa 2 (nada publicado, nenhum ambiente de produção tocado):
+- Itens 1 a 6 aprovados: V40–V42 dispensadas; D-017, D-007, D-008, D-016, D-005/D-021 corrigidos.
+- Auditoria técnica: achados A1–A17 em docs/AUDITORIA.md, testes em tests/integration/reg-*.test.ts e
+  tests/e2e/reg-responsivo.spec.ts.
+- Publicação: migração 0007 (saúde confere a versão do banco), pnpm deploy:check, pnpm ensaio:producao,
+  docs/DEPLOY.md revisado. Sem railway.json: o Railway descontinuou o formato (fim em 2027-01-01).
 
 Desenho (reversível):
 - Parcela estornada não conta; cancelada conta só o que entrou (previsto = recebido). Uma regra única em
@@ -27,7 +24,8 @@ Desenho (reversível):
 - Senha privada: dono e autorizados; nem administrador. Só o dono muda dono, visibilidade e autorizados.
 - Cargos em green.access_roles; profiles.permissions vira exceção por pessoa. Rotas com mapa único que nega o
   que não estiver listado.
-Cuidado: há um `pnpm dev` do usuário no ar (portas 3000, 5173, 54329). Não encerrar.
+Cuidado: há um `pnpm dev` do usuário no ar (portas 3000, 5173, 54329). Não encerrar. Ele roda o código de antes:
+reiniciar para aplicar as migrações 0006 e 0007.
 
 ## Feito
 - Fundação: workspace pnpm, migrações SQL (schema privado, RLS, papéis), auth local/Supabase, permissões.
@@ -59,9 +57,11 @@ Colunas de users/roles/settings do RISE, cifra do CodeIgniter 4 e fuso das datas
 4. Todas as permissões bloqueiam, na API (apps/api/src/access.ts) e na tela; cargo + exceções por pessoa (D-005, D-021).
 5. Seeds idempotentes, sem o soft delete destrutivo do legado (D-001).
 6. Sem o painel do RISE, "/" abre o Green Dashboard.
+7. Validação nos serviços e no banco, sem contratos Zod compartilhados; pacote vazio removido.
+8. Sem arquivo de configuração do Railway; ajustes pelo painel.
 
 ## Divergências
-`docs/DIFERENCAS.md` (D-001 a D-024). D-001 crítica para a migração. D-005, D-007, D-008, D-016 e D-017 foram decididas e corrigidas.
+`docs/DIFERENCAS.md` (D-001 a D-031). D-001 crítica para a migração. D-005, D-007, D-008, D-016 e D-017 foram decididas e corrigidas.
 
 ## Bloqueios externos
 Sem credenciais Supabase/Railway/Meta. Sem ambiente legado para comparação visual. Sem Docker: a imagem não foi
