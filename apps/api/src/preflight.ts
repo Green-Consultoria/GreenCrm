@@ -2,7 +2,7 @@
  * Conferência antes de publicar: ambiente, login do banco, isolamento e cofre.
  * Só lê. Nenhuma mensagem traz senha, chave, token ou URL de conexão.
  */
-import { createDatabase, createVaultCipher, listMigrations, pendingMigrations, type Database } from "@green/db";
+import { consistency, createDatabase, createVaultCipher, listMigrations, pendingMigrations, type Database } from "@green/db";
 import { loadConfig, type Config } from "./config";
 
 export interface Check {
@@ -54,6 +54,10 @@ async function checkDatabase(db: Database, config: Config, report: Report) {
   const secrets = await db.query("select id, encrypted_password from green.password_vault where not deleted and coalesce(encrypted_password, '') <> ''");
   const unreadable = secrets.filter((s) => !cipher || cipher.decrypt(s.encrypted_password, s.id) === null).length;
   report(!unreadable, `cofre legível (${secrets.length} senha(s))`, `${unreadable} sem chave em VAULT_KEYS`);
+
+  const found = await consistency(db);
+  if (!found.length) report(true, "dados consistentes", "");
+  for (const item of found) report(false, item.name, `${item.count} caso(s), ids ${item.ids.join(", ")}${item.count > item.ids.length ? "…" : ""}`, "aviso");
 }
 
 export async function preflight(env: Env, fetcher: typeof fetch = fetch): Promise<Check[]> {

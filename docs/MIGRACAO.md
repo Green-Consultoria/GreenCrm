@@ -58,6 +58,12 @@ Não há decisão para "destino não está vazio": a primeira carga exige um ban
 
 1. Os usuários entram **sem senha**. Crie cada conta no Supabase Auth e ligue ao perfil: `pnpm admin:link --email pessoa@empresa --auth-user-id <uuid>`.
 2. Confira os avisos do relatório, em especial operadoras e origens excluídas mas em uso (D-001 em `DIFERENCAS.md`).
+3. Rode `pnpm deploy:check`. A carga copia os valores como estavam, inclusive os efeitos de erros do sistema
+   antigo: a conferência lista as vendas com parcela em dobro (recálculo, D-007), as canceladas com parcela a
+   vencer (D-008) e referências perdidas. Nada é alterado sozinho. Parcela em aberto em dobro: em venda com
+   grade, use "Recalcular comissão"; nas demais, cancele a que sobra pela lista de comissões. Venda cancelada:
+   cancele pela lista as parcelas em aberto. Duas parcelas já recebidas no mesmo lugar pedem conferência com o
+   extrato antes de qualquer estorno.
 3. Compare na tela os totais do painel e algumas fichas com o sistema antigo.
 4. Eventos da fila que estavam "em processamento" voltam a pendente.
 

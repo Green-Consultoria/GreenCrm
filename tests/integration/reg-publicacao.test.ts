@@ -126,6 +126,33 @@ describe("conferência pré-deploy", () => {
     expect(failed(await preflight(env(), empty))).toEqual(["chaves públicas do Supabase Auth (JWKS)"]);
   });
 
+  it("aponta o que a carga antiga pode trazer: parcela em dobro, venda cancelada em aberto e referência perdida", async () => {
+    const client = (await t.owner.one("insert into green.clients (name) values ('Consistência') returning id"))!.id;
+    const sale = async (status: string, operator: number | null) =>
+      (await t.owner.one("insert into green.sales (client_id, sale_date, sale_value, status, operator_id) values ($1,current_date,100,$2,$3) returning id", [client, status, operator]))!.id as number;
+    const part = (saleId: number, status: string, received: number) =>
+      t.owner.query(
+        "insert into green.commission_installments (sale_id, installment_no, commission_type, status, expected_amount, received_amount, due_month, due_year, due_date) values ($1,1,'comissao',$2,10,$3,1,2099,'2099-01-10')",
+        [saleId, status, received],
+      );
+    const doubled = await sale("Vendida", null);
+    await part(doubled, "Recebido", 10);
+    await part(doubled, "Previsto", 0);
+    const cancelled = await sale("Cancelada", null);
+    await part(cancelled, "Previsto", 0);
+    const orphan = await sale("Vendida", 999999);
+
+    const warnings = (await preflight(env(), jwks)).filter((c) => c.level === "aviso").map((c) => [c.name, c.detail]);
+    expect(warnings).toEqual([
+      ["vendas com parcela repetida (o previsto conta em dobro)", `1 caso(s), ids ${doubled}`],
+      ["vendas canceladas ou estornadas com parcela ainda a vencer", `1 caso(s), ids ${cancelled}`],
+      ["sales.operator_id aponta para registro que não existe", `1 caso(s), ids ${orphan}`],
+    ]);
+    await t.owner.query("delete from green.commission_installments where sale_id = any($1::int[])", [[doubled, cancelled]]);
+    await t.owner.query("delete from green.sales where client_id=$1", [client]);
+    await t.owner.query("delete from green.clients where id=$1", [client]);
+  });
+
   it("configuração inválida para antes de conectar e não mostra valores", async () => {
     const checks = await preflight(env({ AUTH_MODE: "local", LOCAL_AUTH_SECRET: "valor-que-nao-pode-aparecer" }), jwks);
     expect(failed(checks)).toEqual(["variáveis de ambiente"]);
