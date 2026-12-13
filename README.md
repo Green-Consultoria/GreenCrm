@@ -42,6 +42,8 @@ node conferir.mjs                  # contagem de evidências do plano
 | `pnpm vault:rotate` | Recifra o cofre com a maior versão de `VAULT_KEYS`. |
 | `pnpm legacy:sample` / `pnpm legacy:import` | Massa sintética e carga do banco antigo. |
 | `pnpm start:web` / `pnpm start:worker` | Processos compilados de produção. |
+| `pnpm deploy:check` | Confere ambiente, login do banco, isolamento e cofre antes de publicar (só lê). |
+| `pnpm ensaio:producao` | Ensaia a publicação inteira nesta máquina, sem serviços externos. |
 
 As variáveis de cada processo estão em [.env.example](.env.example).
 
@@ -62,6 +64,7 @@ As variáveis de cada processo estão em [.env.example](.env.example).
 - [docs/DEPLOY.md](docs/DEPLOY.md): Supabase, Railway e Meta.
 - [docs/MIGRACAO.md](docs/MIGRACAO.md): carga do banco antigo, virada e reversão.
 - [docs/DIFERENCAS.md](docs/DIFERENCAS.md): onde o comportamento mudou de propósito e o que pede decisão.
+- [docs/AUDITORIA.md](docs/AUDITORIA.md): achados da auditoria técnica, o que foi corrigido e os riscos que ficam.
 - [progresso/ESTADO.md](progresso/ESTADO.md): situação atual e bloqueios.
 
 A pasta `referencia/` (código PHP antigo, somente leitura), exportações de dados e segredos nunca entram

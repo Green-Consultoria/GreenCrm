@@ -1,4 +1,6 @@
 /** Publicação: versão do banco no /health e conferência pré-deploy (A10 da auditoria). */
+import { readFileSync } from "node:fs";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDatabase, listMigrations, pendingMigrations } from "@green/db";
 import { buildApp } from "../../apps/api/src/app";
@@ -41,6 +43,54 @@ describe("/health", () => {
     await t.owner.query("revoke select on green_migrations.applied from green_worker");
     expect(await pendingMigrations(t.workerDb, files)).toEqual(files);
     await t.owner.query("grant select on green_migrations.applied to green_worker");
+  });
+});
+
+describe("comando de recuperação do guia de publicação", () => {
+  it("o SQL de docs/DEPLOY.md passa a senha privada adiante e registra", async () => {
+    const guide = readFileSync("docs/DEPLOY.md", "utf8").replace(/\r\n/g, "\n");
+    const block = guide.split("### Senha privada de responsável desativado")[1]!.split("```sql\n")[1]!.split("```")[0]!;
+    const [list, move] = block.split(";").map((s) => s.trim()).filter(Boolean);
+    const person = async (email: string, status: string) =>
+      (await t.owner.one("insert into green.profiles (email, first_name, status) values ($1,'X',$2) returning id", [email, status]))!.id as number;
+    const gone = await person("saiu@example.test", "inactive");
+    const next = await person("fica@example.test", "active");
+    const id = (await t.owner.one("insert into green.password_vault (title, owner_user_id, visibility_scope) values ('Privada',$1,'private') returning id", [gone]))!.id as number;
+
+    expect(await t.owner.query(list!)).toEqual([{ id, title: "Privada", responsavel: "saiu@example.test" }]);
+    await t.owner.query(move!.replace("<e-mail>", "fica@example.test").replace("<id>", String(id)));
+    expect((await t.owner.one("select owner_user_id as v from green.password_vault where id=$1", [id]))!.v).toBe(next);
+    expect((await t.owner.one("select action from green.audit_logs where entity_type='password_vault' and entity_id=$1", [id]))!.action).toBe("owner_reassigned_by_operator");
+    await t.owner.query("delete from green.password_vault where id=$1", [id]);
+  });
+});
+
+describe("peso e procedência", () => {
+  it("listas grandes vão comprimidas e chegam iguais", async () => {
+    const admin = await t.login({ email: "peso@example.test", isAdmin: true });
+    for (let i = 0; i < 8; i++) await admin.post("/api/leads", { name: `Lead de Peso ${i}`, notes: "observação ".repeat(30) });
+    const headers = { authorization: `Bearer ${admin.token}` };
+    const plain = await t.app.inject({ url: "/api/leads", headers });
+    const packed = await t.app.inject({ url: "/api/leads", headers: { ...headers, "accept-encoding": "gzip" } });
+    expect(packed.headers["content-encoding"]).toBe("gzip");
+    expect(packed.rawPayload.length).toBeLessThan(plain.rawPayload.length / 3);
+    expect(gunzipSync(packed.rawPayload).toString()).toBe(plain.body);
+  });
+
+  it("pedido comprimido não é descompactado pelo servidor", async () => {
+    const admin = await t.login({ email: "pedido@example.test", isAdmin: true });
+    const response = await t.app.inject({
+      method: "POST", url: "/api/leads", payload: gzipSync(JSON.stringify({ name: "Comprimido" })),
+      headers: { authorization: `Bearer ${admin.token}`, "content-type": "application/json", "content-encoding": "gzip" },
+    });
+    expect(response.statusCode).toBe(400);
+  });
+
+  it("o xlsx baixado do site do fabricante tem o hash conferido na instalação", () => {
+    // pnpm add/update apagam esta linha: se o teste falhar, recoloque o integrity do pacote no lockfile.
+    expect(readFileSync("pnpm-lock.yaml", "utf8")).toContain(
+      "resolution: {integrity: sha512-oLDq3jw7AcLqKWH2AhCpVTZl8mf6X2YReP+Neh0SJUzV/BdZYjth94tG5toiMB1PPrYtxOCfaoUCkvtuH+3AJA==, tarball: https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz}",
+    );
   });
 });
 

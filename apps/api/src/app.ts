@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import Fastify, { type FastifyInstance } from "fastify";
+import compress from "@fastify/compress";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import fastifyStatic from "@fastify/static";
@@ -58,6 +59,10 @@ export async function buildApp({ db, config, webRoot, logger = false, logStream 
     },
   });
   await app.register(rateLimit, { global: false });
+  // As listas vêm inteiras, como no legado: comprimidas pesam uma fração. A sessão vai em cabeçalho, não em
+  // cookie, então outro site não consegue provocar respostas autenticadas para medir o tamanho.
+  // Só as respostas: pedidos comprimidos não são descompactados.
+  await app.register(compress, { threshold: 1024, globalDecompression: false });
 
   app.setErrorHandler((error: any, request, reply) => {
     if (error instanceof BusinessError) return reply.status(error.status).send({ success: false, message: error.message, ...error.extra });

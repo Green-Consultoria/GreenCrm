@@ -1,16 +1,24 @@
 # Publicação (homologação e produção)
 
-Para quem vai criar o ambiente. **Nada disto foi executado**: não havia contas nem credenciais. O que foi
-verificado localmente: migrações, papéis e RLS em PostgreSQL 17, o pacote compilado e os dois processos.
-O Dockerfile ainda não foi construído (não havia Docker), e o login pelo Supabase Auth não foi exercitado.
+Para quem vai criar o ambiente. **Nada disto foi executado em Supabase, Railway ou Meta**: não havia contas
+nem credenciais.
+
+O que foi verificado localmente, e se repete com `pnpm ensaio:producao`: instalação congelada e build só com
+os arquivos do Git, migrações aplicadas por um dono sem superusuário, os logins deste guia, API e worker
+compilados com `NODE_ENV=production`, login por token assinado com chaves publicadas, cofre, webhook,
+conferência pré-deploy e `/health`. O `Dockerfile` em si não foi construído (não havia Docker), e o Supabase
+Auth foi representado por um servidor local de chaves.
 
 Crie homologação e produção como projetos separados.
 
 ## 1. Supabase
 
-1. Crie o projeto. Em Authentication, **desative o cadastro público** (os usuários são criados por você).
-2. Anote a URL do projeto, a chave publicável, a conexão direta (ou o pooler em **modo sessão**; não use o
-   modo transação) e baixe o certificado da CA em Database → SSL.
+1. Crie o projeto. Em Authentication, **desative o cadastro público** (os usuários são criados por você) e
+   preencha a Site URL com o domínio do sistema (usada em "Esqueci minha senha").
+2. Anote a URL do projeto, a chave publicável e a conexão do banco, e baixe o certificado da CA em
+   Database → SSL. Use a conexão direta ou o pooler em **modo sessão**; o modo transação não serve. A conexão
+   direta pode ser somente IPv6: se o serviço não a alcançar, use o pooler (nele o usuário é escrito como
+   `green_web.<ref-do-projeto>`).
 3. Na sua máquina, com `MIGRATION_DATABASE_URL` (dono), `DATABASE_SSL=true` e `DATABASE_CA`:
 
    ```sh
@@ -34,37 +42,57 @@ Crie homologação e produção como projetos separados.
    `pnpm admin:create --email … --first … --admin --auth-user-id <uuid>`.
    Se for carregar o banco antigo, siga [MIGRACAO.md](MIGRACAO.md) e use `pnpm admin:link`.
 
-A cada versão nova, rode `pnpm db:migrate` **antes** de publicar os serviços. Os processos não migram
-sozinhos e não recebem a credencial do dono.
+## 2. Conferência antes de publicar
 
-## 2. Railway
+Com as variáveis do serviço web no ambiente (e `WORKER_DATABASE_URL` com a conexão do worker):
 
-Dois serviços a partir do mesmo repositório, ambos construídos pelo `Dockerfile`, uma réplica cada.
+```sh
+pnpm deploy:check                  # no contêiner: node dist/preflight.js
+```
+
+Só lê. Termina com erro se o login for o dono ou ignorar RLS, se faltar migração, se `anon`/`authenticated`
+alcançarem o schema, se o fuso ou o `search_path` não valerem na conexão, se não houver administrador ligado
+ao Supabase, se o cofre tiver senha que a chave não abre ou se as chaves públicas do Auth não responderem.
+
+## 3. Railway
+
+Dois serviços a partir do mesmo repositório (ele precisa estar no GitHub; o local ainda não tem remoto),
+ambos construídos pelo `Dockerfile` da raiz, uma réplica cada. Configure pelo painel: os arquivos
+`railway.json`/`railway.toml` estão descontinuados pelo Railway e deixam de ser lidos em 2027-01-01, por isso
+o repositório não traz nenhum.
 
 | | Web | Worker |
 |---|---|---|
-| Comando | padrão (`node dist/api.js`) | `node dist/worker.js` |
+| Start command | o da imagem (`node dist/api.js`) | `node dist/worker.js` |
 | Domínio público | sim (HTTPS) | não |
-| Healthcheck | `GET /health` | nenhum (acompanhar pelo heartbeat) |
+| Healthcheck | `/health` | nenhum (acompanhar pelo sinal) |
 | `DATABASE_URL` | login `green_web` | login `green_queue` |
 | `DATABASE_POOL_MAX` | 8 | 2 |
 
 Variáveis: ver [.env.example](../.env.example). Orçamento de conexões: 8 + 2 + 1 (migração) = 11; confira o
 limite do plano do Supabase antes de aumentar.
 
-## 3. Verificação de homologação
+`/health` responde 503 enquanto o banco não tiver as migrações da versão publicada. Assim o Railway mantém o
+deploy anterior no ar se alguém publicar antes de migrar.
+
+## 4. Verificação de homologação
 
 1. `curl https://<domínio>/health` responde `{"status":"ok"}`.
 2. Abrir direto `https://<domínio>/green_crm/leads` carrega a tela e pede login.
 3. Entrar, cadastrar um lead sintético, abrir a ficha e recarregar.
-4. Desafio do webhook (com o token de homologação):
+4. **Encerrar sessões** (não exercitado contra o Supabase real): entre com um usuário de teste, use
+   "Encerrar sessões" como administrador, espere o token dele ser renovado (reduza a validade do token no
+   projeto de homologação para não esperar 1 h) e confirme que continua barrado até entrar de novo.
+5. "Esqueci minha senha" envia o e-mail e a troca funciona.
+6. Desafio do webhook (com o token de homologação):
    `curl "https://<domínio>/green_meta_leads/webhook?hub.mode=subscribe&hub.verify_token=<token>&hub.challenge=123"`
    responde `123`.
-5. Log do worker mostra `Worker: iniciado.` e Leads Meta Ads → Configurações mostra o último sinal.
-6. Reiniciar os dois serviços e conferir que nada se perdeu.
-7. Cofre: gravar e revelar uma senha sintética.
+7. Log do worker mostra `Worker: iniciado.` e Leads Meta Ads → Configurações mostra o último sinal.
+8. Reiniciar os dois serviços e conferir que nada se perdeu.
+9. Cofre: gravar e revelar uma senha sintética.
+10. Celular real: menu, lista de leads, ficha, baixa de comissão.
 
-## 4. Meta (somente em janela autorizada)
+## 5. Meta (somente em janela autorizada)
 
 **Não troque o callback em uso antes da virada.** Use um app e uma página de teste na homologação.
 
@@ -76,16 +104,45 @@ limite do plano do Supabase antes de aumentar.
 4. Em Leads Meta Ads → Configurações, informe os IDs dos formulários.
 5. Envie um lead pela ferramenta de teste de Lead Ads e acompanhe a fila.
 
-## 5. Domínio, backup e logs
+## 6. Operação
 
-- Apontar o domínio no Railway e ajustar a Site URL no Supabase Auth.
-- Ativar os backups do Supabase e **ensaiar uma restauração** em projeto descartável antes da virada.
-- Os logs trazem método, caminho sem query, status, códigos e contagens. Não acrescente corpo de
-  requisição, documentos, telefones ou tokens.
+- **Versão nova:** backup, `pnpm db:migrate`, `pnpm deploy:check`, publicar os dois serviços. Os processos não
+  migram sozinhos e não recebem a credencial do dono.
+- **Monitorar de fora:** o `/health` do Railway só vale no momento do deploy. Aponte um monitor externo para
+  ele e acompanhe, em Leads Meta Ads → Configurações, o último sinal do worker e os eventos com falha.
+- **Fila com falha definitiva:** depois de corrigir a causa (em geral, token da página vencido), use
+  "Tentar de novo" na mesma tela. São 8 tentativas em cerca de 22 horas antes de desistir.
+- **Backup:** ative os do Supabase e **ensaie uma restauração** em projeto descartável antes da virada.
+  Guarde cópia de `VAULT_KEYS` fora do provedor: sem ela as senhas do cofre não voltam.
+- **Domínio e logs:** aponte o domínio no Railway e ajuste a Site URL no Supabase. Os logs trazem método,
+  caminho sem query, status, códigos e contagens; não acrescente corpo de requisição, documentos, telefones
+  ou tokens.
 
-## 6. Reversão
+### Senha privada de responsável desativado
 
-- Aplicação: voltar o deploy anterior dos dois serviços. As migrações só avançam; se uma versão nova
-  alterar dados de forma incompatível, restaurar o backup feito antes dela.
+Ninguém a alcança pela tela se não houver outra pessoa autorizada. No SQL Editor, como dono do banco:
+
+```sql
+-- 1. quais estão sem responsável ativo
+select v.id, v.title, p.email as responsavel
+  from green.password_vault v join green.profiles p on p.id = v.owner_user_id
+ where not v.deleted and v.visibility_scope = 'private' and (p.status <> 'active' or p.deleted);
+
+-- 2. passar uma delas para outra pessoa, deixando registro
+with novo as (select id from green.profiles where email = '<e-mail>' and status = 'active' and not deleted),
+     troca as (
+       update green.password_vault v set owner_user_id = novo.id from novo
+        where v.id = <id> and v.visibility_scope = 'private' returning v.id
+     )
+insert into green.audit_logs (entity_type, entity_id, action, new_data, user_id)
+select 'password_vault', id, 'owner_reassigned_by_operator', '{"motivo":"responsável desativado"}', 0 from troca;
+```
+
+A senha continua cifrada com a mesma chave; só muda quem pode abri-la.
+
+## 7. Reversão
+
+- Aplicação: voltar o deploy anterior dos dois serviços. As migrações só avançam e as atuais só acrescentam;
+  se uma versão nova alterar dados de forma incompatível, restaurar o backup feito antes dela.
 - Virada: seguir a reversão de [MIGRACAO.md](MIGRACAO.md) (suspender gravações, preservar leads recebidos,
   devolver o callback da Meta e o consumidor anterior).
