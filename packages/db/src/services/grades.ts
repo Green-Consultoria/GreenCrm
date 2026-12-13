@@ -105,6 +105,9 @@ export async function saveVersion(database: Db, input: Input, userId: number): P
       updated_by: userId,
       deleted: false,
     };
+    if (data.valid_from && data.valid_until && data.valid_until < data.valid_from) {
+      throw new BusinessError("A data final da vigência não pode ser anterior à inicial.");
+    }
     const saveId = id || (await db.insert("commission_grade_versions", { ...data, created_by: userId }));
     if (id) await db.update("commission_grade_versions", id, data);
     await audit(db, "commission_grade_version", saveId, id ? "version_updated" : "version_created", old, data, userId);
@@ -216,7 +219,7 @@ export async function saveRule(database: Db, input: Input, userId: number): Prom
     if (!version) throw new BusinessError("Versão inválida.");
     const id = toInt(input.id);
     const old = id ? await getRule(db, id) : null;
-    if (id && !old) throw notFound("Regra inválida.");
+    if (id && (!old || old.grade_version_id !== versionId)) throw notFound("Regra inválida.");
 
     const installments = parseInstallments(input.installments);
     let multiplier = parseMoney(input.total_multiplier);

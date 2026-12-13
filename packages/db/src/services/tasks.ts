@@ -16,6 +16,13 @@ export const listLeadTasks = (db: Db, leadId: number) =>
     [leadId],
   );
 
+/** Todos os leads: com o corte em 500 do legado, salvar a tarefa de um lead antigo desfazia o vínculo. */
+export const leadOptions = (db: Db) =>
+  db.query(
+    `select l.id, coalesce(nullif(l.lead_code, ''), 'GREEN-' || l.id) || ' - ' || c.name as label
+       from green.leads l join green.clients c on c.id=l.client_id where not l.deleted order by l.id desc`,
+  );
+
 export const getTask = (db: Db, id: number) => db.one("select * from green.tasks where id=$1 and not deleted", [id]);
 
 export async function listTasks(db: Db, filters: Input = {}) {

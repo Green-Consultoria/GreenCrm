@@ -82,9 +82,38 @@ export function readSheet(buffer: Buffer, fileName: string): string[][] {
   return rows.map((row) => row.slice(0, MAX_COLUMNS));
 }
 
+/** Reenviar o mesmo arquivo duplicaria vendas e comissões: o aviso aparece na prévia, sem bloquear. */
+async function warnRepeated(db: Db, rows: PreviewRow[]) {
+  const valid = rows.filter((row) => !row.errors.length);
+  const seen = new Map<string, number>();
+  for (const row of valid) {
+    const key = JSON.stringify([row.document.documentNumber || row.client.toLowerCase(), row.sale_date, row.sale_value, row.operator_normalized, row.plan_normalized]);
+    const first = seen.get(key);
+    if (first === undefined) seen.set(key, row.line);
+    else row.warnings.push(`Linha igual à ${first} deste arquivo`);
+  }
+  const found = await db.query(
+    `select r.line, min(s.sale_code) as code
+       from jsonb_to_recordset($1::jsonb) as r(line int, name text, document_type text, document_number text, sale_date date, sale_value numeric)
+       join green.clients c on not c.deleted
+        and ((r.document_number <> '' and c.document_type = r.document_type and c.document_number = r.document_number) or green.fold(c.name) = green.fold(r.name))
+       join green.sales s on s.client_id = c.id and not s.deleted and s.sale_date = r.sale_date and s.sale_value = r.sale_value
+        and s.status not in ('Cancelada','Estornada')
+      group by r.line`,
+    [JSON.stringify(valid.map((row) => ({
+      line: row.line, name: row.client, document_type: row.document.documentType, document_number: row.document.documentNumber, sale_date: row.sale_date, sale_value: row.sale_value,
+    })))],
+  );
+  const codes = new Map(found.map((f) => [f.line, f.code]));
+  for (const row of valid) {
+    if (codes.has(row.line)) row.warnings.push(`Já existe a venda ${codes.get(row.line)} deste cliente com a mesma data e valor: confirmar cria outra`);
+  }
+}
+
 export async function createPreview(database: Database, buffer: Buffer, fileName: string, userId: number) {
   const rows = buildPreview(readSheet(buffer, fileName), await today(database));
   if (!rows.length) throw new BusinessError("A planilha não tem linhas para importar.");
+  await warnRepeated(database, rows);
   const hasErrors = rows.some((row) => row.errors.length);
   const id = await database.tx(async (db) => {
     // Uma prévia pendente por usuário, como na sessão do legado.

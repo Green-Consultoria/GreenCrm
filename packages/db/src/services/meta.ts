@@ -28,12 +28,27 @@ export async function enqueue(database: Database, events: WebhookEvent[]): Promi
   });
 }
 
+// Um evento que derruba o processo nunca chega a failEvent: o limite de tentativas vale também aqui.
 export const releaseStaleLocks = (db: Db) =>
   db.exec(
-    `update green.meta_webhook_events set status='pending', locked_at=null, lock_token=null, available_at=now()
+    `update green.meta_webhook_events set status=case when attempts >= $2 then 'failed' else 'pending' end,
+            last_error_code=case when attempts >= $2 then 'processing_timeout' else last_error_code end,
+            locked_at=null, lock_token=null, available_at=now()
       where status='processing' and locked_at < now() - make_interval(mins => $1::int)`,
-    [STALE_LOCK_MINUTES],
+    [STALE_LOCK_MINUTES, MAX_ATTEMPTS],
   );
+
+/** Devolve à fila o que esgotou as tentativas: a Meta não reenvia o que já confirmamos ter recebido. */
+export async function requeueFailed(database: Database, userId: number): Promise<number> {
+  return database.tx(async (db) => {
+    const count = await db.exec(
+      `update green.meta_webhook_events set status='pending', attempts=0, available_at=now(), last_http_status=null, last_error_code=null
+        where status='failed'`,
+    );
+    if (count) await audit(db, "meta_queue", 0, "queue_requeued", null, { events: count }, userId);
+    return count;
+  });
+}
 
 /** Reserva atômica em uma única instrução: a conexão volta ao pool antes da chamada à Graph. */
 export const claimNext = (db: Db): Promise<Row | null> =>

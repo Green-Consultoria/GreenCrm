@@ -188,7 +188,7 @@ export async function convertToSale(database: Db, id: number, userId: number): P
     if (!option || !lead || !lead.client_id || !Number(option.monthly_value)) throw new BusinessError("Opcao selecionada incompleta para venda.");
 
     // D-006: o PHP criava uma venda nova a cada clique. A trava acima + esta checagem impedem a duplicação.
-    const existing = await db.one("select sale_code from green.sales where quote_id=$1 and not deleted and status<>'Cancelada' limit 1", [id]);
+    const existing = await db.one("select sale_code from green.sales where quote_id=$1 and not deleted and status not in ('Cancelada','Estornada') limit 1", [id]);
     if (existing) throw new BusinessError(`Esta cotação já foi convertida na venda ${existing.sale_code}.`, 409);
 
     const date = await today(db);

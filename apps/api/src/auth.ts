@@ -12,9 +12,20 @@ declare module "fastify" {
 
 const LOCAL_ISSUER = "green-local";
 
+/**
+ * Momento em que a pessoa se autenticou. No Supabase o token renovado ganha um "iat" novo, e só o "amr"
+ * guarda a hora do login: sem isso, um token de renovação copiado voltaria a valer depois de "Encerrar sessões".
+ */
+const authenticatedAt = (payload: JWTPayload): number | undefined => {
+  const times = (Array.isArray(payload.amr) ? (payload.amr as { method?: unknown; timestamp?: unknown }[]) : [])
+    .filter((entry) => entry?.method !== "token_refresh" && Number.isFinite(entry?.timestamp))
+    .map((entry) => entry.timestamp as number);
+  return times.length ? Math.max(...times) : payload.iat;
+};
+
 export function createVerifier(config: Config): (token: string) => Promise<TokenIdentity | null> {
   const identity = (provider: TokenIdentity["provider"], payload: JWTPayload): TokenIdentity | null =>
-    payload.sub && payload.iat ? { provider, subject: payload.sub, issuedAt: payload.iat } : null;
+    payload.sub && payload.iat ? { provider, subject: payload.sub, issuedAt: authenticatedAt(payload)! } : null;
 
   if (config.AUTH_MODE === "local") {
     const secret = new TextEncoder().encode(config.LOCAL_AUTH_SECRET);

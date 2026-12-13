@@ -1,6 +1,7 @@
 /** lista_commissions e modal_commission_payment. */
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { Activity, Clock, CircleCheck, CircleX, DollarSign, Eye, Gift, RotateCcw, SquareCheck, TriangleAlert, type LucideIcon } from "lucide-react";
 import { COMMISSION_STATUSES, formatDate, formatMoney, formatNumber, MONTH_NAMES } from "@green/domain";
 import { post, qs } from "../api";
@@ -40,8 +41,14 @@ function PaymentModal({ installment, onClose }: { installment: any; onClose: () 
   const now = new Date();
   now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
   const f = useFields({ received_amount: moneyInput(open || expected), paid_at: now.toISOString().slice(0, 16) });
+  const queryClient = useQueryClient();
+  const save = () =>
+    post(`/commissions/${installment.id}/payment`, { ...f.values, previous_received: installment.received_amount }).catch(async (error) => {
+      await queryClient.invalidateQueries();
+      throw error;
+    });
   return (
-    <FormModal title="Dar baixa" submitLabel="Salvar baixa" size="md" onClose={onClose} onSubmit={() => post(`/commissions/${installment.id}/payment`, f.values)}>
+    <FormModal title="Dar baixa" submitLabel="Salvar baixa" size="md" onClose={onClose} onSubmit={save}>
       <div className="col-12 mb-3">
         <div>Esperado: {formatMoney(expected)}</div>
         <div>Recebido: {formatMoney(received)}</div>

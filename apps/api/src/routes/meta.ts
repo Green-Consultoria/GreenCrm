@@ -90,6 +90,8 @@ export function metaRoutes(app: FastifyInstance, db: Database, config: Config) {
     return meta.reprocessRaw(db, id, r.user.id);
   });
 
+  app.post("/meta/requeue", async (r) => done(`${await meta.requeueFailed(db, r.user.id)} evento(s) devolvido(s) à fila.`));
+
   app.get("/meta/settings", async (r) => {
     const { formIds, sinceDays } = await meta.syncSettings(db);
     return {

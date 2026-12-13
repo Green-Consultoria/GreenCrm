@@ -161,6 +161,7 @@ export const ACCESS: Record<string, Rule> = {
   "POST /api/meta/reprocess": say(META_SYNC, "Você não tem permissão para reprocessar."),
   "GET /api/meta/settings": ADMIN,
   "POST /api/meta/settings": ADMIN,
+  "POST /api/meta/requeue": ADMIN,
 };
 
 const ruleKey = (method: string, url: string) => `${method === "HEAD" ? "GET" : method} ${url}`;

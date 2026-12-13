@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { leads, listMembers, tasks, notFound, type Database } from "@green/db";
+import { listMembers, tasks, notFound, type Database } from "@green/db";
 import { body, done, param, query, saved } from "./util";
 
 /** R084–R089 e funil R009–R010. Permissões em ../access.ts. */
@@ -8,7 +8,7 @@ export function taskRoutes(app: FastifyInstance, db: Database) {
   app.get("/tasks", async (r) => ({ data: await tasks.listTasks(db, query(r)) }));
   app.get("/tasks/options", async () => ({
     members: await listMembers(db),
-    leads: (await leads.listLeads(db)).slice(0, 500).map((l) => ({ id: l.id, label: `${l.lead_code || `GREEN-${l.id}`} - ${l.client_name}` })),
+    leads: await tasks.leadOptions(db),
   }));
   app.get("/tasks/:id", async (r) => {
     const task = await tasks.getTask(db, param(r));

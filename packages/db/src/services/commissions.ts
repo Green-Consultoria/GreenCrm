@@ -390,6 +390,11 @@ export async function registerPayment(database: Db, input: Input, userId: number
     // A trava evita que duas baixas simultâneas percam um dos valores.
     const row = await lockInstallment(db, id);
     if (!row || ["Cancelado", "Estornado"].includes(row.status)) throw new BusinessError("Nao foi possivel registrar a baixa.");
+    // Outra pessoa (ou um envio repetido) já lançou uma baixa: somar de novo duplicaria o recebimento.
+    const seen = parseMoney(input.previous_received);
+    if (seen !== null && !new Decimal(row.received_amount).eq(seen)) {
+      throw new BusinessError(`Esta parcela mudou: já constam R$ ${formatNumber(row.received_amount)} recebidos. Feche a janela e confira antes de lançar.`, 409);
+    }
     const before = await getInstallment(db, id);
     const total = new Decimal(row.received_amount).plus(round(amount));
     await db.update("commission_installments", id, {

@@ -210,6 +210,25 @@ function SettingsForm({ data }: { data: any }) {
   );
 }
 
+function Requeue({ count, onDone }: { count: number; onDone: () => Promise<unknown> }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  return (
+    <button type="button" className="btn btn-default mt-2" disabled={busy} onClick={async () => {
+      setBusy(true);
+      try {
+        toast((await post("/meta/requeue")).message);
+        await onDone();
+      } catch (error) {
+        toast((error as Error).message, "danger");
+      }
+      setBusy(false);
+    }}>
+      <RefreshCw size={16} /> Tentar de novo {count} evento(s) com falha
+    </button>
+  );
+}
+
 export function MetaSettingsPage() {
   const settings = useFresh<any>("/meta/settings");
   return (
@@ -231,6 +250,7 @@ export function MetaSettingsPage() {
                 <div>Pendentes: {data.queue.pending} · Em processamento: {data.queue.processing} · Com falha definitiva: {data.queue.failed}</div>
                 <div>Evento mais antigo na fila: {Math.round(data.queue.oldest_seconds / 60)} min</div>
                 <div>Último sinal do worker: {data.queue.worker ? formatDate(data.queue.worker.beat_at, true) : "nunca"}</div>
+                {data.queue.failed > 0 && <Requeue count={data.queue.failed} onDone={() => settings.refetch()} />}
               </div>
               <SettingsForm data={data} />
             </>

@@ -219,7 +219,8 @@ export async function saveContact(database: Db, input: Input, userId: number): P
   const clientId = toInt(input.client_id);
   if (!clientId) throw new BusinessError("Cliente invalido.");
   return database.tx(async (db) => {
-    if (!(await db.one("select 1 from green.clients where id=$1 and not deleted", [clientId]))) throw new BusinessError("Cliente invalido.");
+    // A trava no cliente serializa duas trocas simultâneas do contato principal.
+    if (!(await db.one("select 1 from green.clients where id=$1 and not deleted for update", [clientId]))) throw new BusinessError("Cliente invalido.");
     const id = toInt(input.id);
     const data: Row = {
       client_id: clientId,
@@ -232,11 +233,16 @@ export async function saveContact(database: Db, input: Input, userId: number): P
       updated_by: userId,
       deleted: false,
     };
-    if (!id) return db.insert("client_contacts", { ...data, created_by: userId });
-    const current = await getContact(db, id);
-    if (!current || current.client_id !== clientId) throw notFound("Contato invalido.");
-    await db.update("client_contacts", id, data);
-    return id;
+    if (id) {
+      const current = await getContact(db, id);
+      if (!current || current.client_id !== clientId) throw notFound("Contato invalido.");
+      await db.update("client_contacts", id, data);
+    }
+    const saveId = id || (await db.insert("client_contacts", { ...data, created_by: userId }));
+    if (data.is_primary) {
+      await db.exec("update green.client_contacts set is_primary=false, updated_by=$3 where client_id=$1 and id<>$2 and is_primary and not deleted", [clientId, saveId, userId]);
+    }
+    return saveId;
   });
 }
 
