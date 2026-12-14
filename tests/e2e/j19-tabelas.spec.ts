@@ -16,6 +16,8 @@ test("G17 · colunas ficam salvas por usuário e a seleção atravessa as págin
   await goTo(page, "Leads");
   await page.getByRole("searchbox", { name: "Buscar clientes" }).fill(mark);
   await expect(page.getByTestId("lead-total")).toHaveText("27 cliente(s)");
+  // O que foi digitado é nome de cliente: não vai para o endereço.
+  expect(decodeURIComponent(page.url())).not.toContain("Selecao");
 
   await page.getByText("Colunas", { exact: true }).click();
   await page.getByRole("group", { name: "Colunas visíveis" }).getByLabel("Telefone").uncheck();

@@ -16,10 +16,21 @@ como regressão.
 - Validados: G01, G03, G06, G07, G08, G11. Em revisão: G04, G05. Em curso: G02, G09, G10, G13, G15, G17.
 - Falha atual: nenhuma conhecida.
 
+### Passo 4 da execução (G13–G19 e G39): feito localmente, com o que falta abaixo
+- Commits: 83d6beb (G14, G15), 98cf22e (G16), 5e4effc (G18), 564d822 (G13, G19), cd0f4ac e 4103031 (G39),
+  d5f268e (G17). Migração nova: 0009 (só índices; exige a extensão pg_trgm).
+- Último comando (d5f268e): vitest 337 aprovados; navegador 105 aprovados e 1 pulado (zoom no celular); lint e
+  typecheck certos.
+- Volume (scripts/medir-volume.ts): em 20 mil leads tudo dentro da meta; em 100 mil, reajustes e dados
+  pendentes do administrador ficam acima (docs/evolucao/G39.md).
+- Falta: G02 (inventário de telas em 4 larguras), que também dá a prova do G19; validar Safari e aparelho real
+  (fora daqui). O `pnpm dev` aberto antes destas mudanças precisa ser reiniciado para aplicar 0006–0009.
+
 ## Próxima ação
 
-EXECUCAO.md, passo 4 (G13–G19, com a paginação do G39): conferir o que falta em cada item de ENTREGAS.md, começando
-pelo login e sessão (G14) e pela navegação por função (G15).
+G02: capturar cada rota nas quatro larguras (1440, 1280, 768, 390), conferir corte e rolagem lateral, relacionar
+com V01–V54. Depois, EXECUCAO.md passo 5 (G20–G31), começando pelo recebimento e atribuição (G20–G23, sem
+ligar G22/G23 automáticos antes de validar parâmetros).
 
 ## Decisões reversíveis da fase 3
 1. Alcance por domínio (carteira, vendas, financeiro): nenhum, próprios, equipes gerenciadas, todos. Cargo,
@@ -28,10 +39,15 @@ pelo login e sessão (G14) e pela navegação por função (G15).
 3. Deduplicação de cliente só dentro do que a pessoa enxerga.
 4. Sem alcance de carteira, a venda sai sem observações comerciais.
 5. Usuário novo sem cargo, pela tela, começa com "próprios" em carteira e vendas (visível no formulário).
-6. "Excel" da lista de leads passa pelo servidor e fica registrado; nas outras listas continua no navegador.
+6. "Excel" de todas as listas paginadas passa pelo servidor, exige permissão de exportar, vai até 10 mil linhas e
+   fica registrado (só os nomes dos filtros). Cadastros pequenos continuam no navegador.
 7. Excluída continua respondendo "não encontrada"; o histórico é pedido explícito de quem vê a auditoria.
 8. Tarefa desvinculada de oportunidade excluída vira tarefa geral do mesmo responsável.
 9. Copiar e revelar senha continuam numa permissão só.
+10. A tela inicial é "Meu dia" (como na prévia); o painel continua no menu.
+11. Listas sem `pagina` devolvem 25 (máximo 100). O funil mostra 15 por coluna, até 300 sob demanda.
+12. Só o nome ignora acento na busca; código e e-mail ignoram caixa; telefone e documento, só dígitos.
+13. Colunas e itens por página ficam salvos por usuário no navegador; filtro e busca não são salvos.
 
 ## Bloqueios
 G44–G49 precisam de ambientes e decisões; G50–G53 não foram iniciados. Nada foi publicado.
