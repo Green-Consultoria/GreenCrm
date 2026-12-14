@@ -12,6 +12,7 @@ test("triagem: compara com o mínimo, une o cadastro e depois mantém as duas op
 
   await login(page);
   await goTo(page, "Triagem");
+  await page.getByRole("tab", { name: "Possíveis repetidos" }).click();
   const search = page.getByRole("searchbox", { name: "Buscar na tabela" });
   await search.fill(second);
   const row = page.getByRole("row").filter({ hasText: second });

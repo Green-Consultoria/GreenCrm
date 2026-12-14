@@ -2,9 +2,10 @@
  * Meu dia (G16): o que a pessoa precisa fazer agora. Cada item aparece em uma única seção (F18), e um retorno
  * marcado só conta enquanto a oportunidade não tem tarefa aberta, que passa a ser a agenda dela (F13).
  */
-import { toInt } from "@green/domain";
+import { firstContactDue, toInt } from "@green/domain";
 import { Where, type Db, type Row } from "../db";
 import type { Viewer } from "../viewer";
+import { getCalendar, localNow } from "./calendar";
 import { DONE, PENDING_IMPLANTATION, SALES_LIVE } from "./dashboard";
 import { leadWhere, saleWhere, taskWhere } from "./scope";
 
@@ -16,7 +17,7 @@ const PREVIEW = 5;
 const NEXT: DaySection[] = ["atrasadas", "novos", "hoje"];
 
 const OPEN = "('aberta','em_andamento')";
-const CLOSED_LEAD = "coalesce(st.is_final or st.is_won or st.is_lost or green.fold(st.title) in ('vendido','perdido'), false)";
+export const CLOSED_LEAD = "coalesce(st.is_final or st.is_won or st.is_lost or green.fold(st.title) in ('vendido','perdido'), false)";
 const HAS_TASK = `exists (select 1 from green.tasks o where o.lead_id = l.id and not o.deleted and o.status in ${OPEN})`;
 const LEADS = "from green.leads l join green.clients c on c.id=l.client_id left join green.lead_statuses st on st.id=l.status_id and not st.deleted";
 
@@ -38,31 +39,31 @@ export async function myDay(db: Db, viewer: Viewer, input: Record<string, unknow
   const sources = [
     `select 'tarefa' as kind, t.id as ref_id, t.lead_id, t.sale_id, l.lead_code as code, c.name as client_name, t.title,
             t.due_date as due, coalesce(t.due_date, t.created_at) as ord, t.priority, t.responsible_id as who,
-            case when t.due_date is null then 'sem_data' else ${bySchedule("t.due_date")} end as secao
+            case when t.due_date is null then 'sem_data' else ${bySchedule("t.due_date")} end as secao, null::timestamptz as received
        from green.tasks t
        left join green.leads l on l.id=t.lead_id and not l.deleted
        left join green.clients c on c.id=coalesce(t.client_id, l.client_id) and not c.deleted
       where not t.deleted and t.status in ${OPEN} and (t.lead_id is null or l.id is not null)
         and (${taskWhere(w, viewer)}) and (${mine("t.responsible_id")})`,
     `select 'retorno', l.id, l.id, null, l.lead_code, c.name, 'Retorno marcado',
-            l.next_followup_at, l.next_followup_at, null, l.owner_id, ${bySchedule("l.next_followup_at")}
+            l.next_followup_at, l.next_followup_at, null, l.owner_id, ${bySchedule("l.next_followup_at")}, null::timestamptz
        ${LEADS}
       where not l.deleted and l.owner_id is not null and l.next_followup_at is not null and not ${CLOSED_LEAD} and not ${HAS_TASK}
         and (${leadWhere(w, viewer)}) and (${mine("l.owner_id")})`,
     `select 'novo', l.id, l.id, null, l.lead_code, c.name, 'Aguardando primeiro contato',
-            null, l.created_at, null, l.owner_id, 'novos'
+            null, l.created_at, null, l.owner_id, 'novos', case when l.first_contact_at is null then l.created_at end
        ${LEADS}
       where not l.deleted and l.owner_id is not null and l.last_interaction_at is null and l.next_followup_at is null
         and not ${CLOSED_LEAD} and not ${HAS_TASK} and (${leadWhere(w, viewer)}) and (${mine("l.owner_id")})`,
     `select 'implantacao', s.id, s.lead_id, s.id, s.sale_code, c.name, 'Implantação pendente',
-            null, coalesce(s.sale_date::timestamptz, s.created_at), null, coalesce(s.implantation_owner_id, s.consultant_id), 'bloqueios'
+            null, coalesce(s.sale_date::timestamptz, s.created_at), null, coalesce(s.implantation_owner_id, s.consultant_id), 'bloqueios', null::timestamptz
        from green.sales s join green.clients c on c.id=s.client_id ${DONE}
       where ${SALES_LIVE} and ${PENDING_IMPLANTATION} and (${saleWhere(w, viewer)}) and (${mine("coalesce(s.implantation_owner_id, s.consultant_id)")})`,
   ];
   // Sem responsável ninguém atende: aparece para quem vê a equipe.
   if (team) {
     sources.push(`select 'sem_responsavel', l.id, l.id, null, l.lead_code, c.name, 'Sem responsável',
-            null, l.created_at, null, null, 'bloqueios'
+            null, l.created_at, null, null, 'bloqueios', case when l.first_contact_at is null then l.created_at end
        ${LEADS}
       where not l.deleted and l.owner_id is null and not ${CLOSED_LEAD} and not ${HAS_TASK} and (${leadWhere(w, viewer)})`);
   }
@@ -82,11 +83,15 @@ export async function myDay(db: Db, viewer: Viewer, input: Record<string, unknow
     w.params,
   );
 
+  // O lembrete é calculado na leitura: não há registro para repetir a cada atualização.
+  const [calendar, now] = await Promise.all([getCalendar(db), localNow(db, at)]);
+  const deadline = (r: Row) => (r.received ? firstContactDue(r.received, calendar) || null : null);
   const item = (r: Row) => ({
     kind: r.kind as "tarefa" | "retorno" | "novo" | "implantacao" | "sem_responsavel",
     id: r.ref_id as number, lead_id: r.lead_id as number | null, sale_id: r.sale_id as number | null,
     code: r.code as string | null, client_name: r.client_name as string | null, title: r.title as string,
     due: r.due, priority: r.priority as string | null, responsible_name: r.responsible_name as string | null,
+    contact_due: deadline(r), contact_overdue: !!deadline(r) && deadline(r)! < now,
   });
   const first = (key: DaySection) => rows.find((r) => r.secao === key && r.pos === 1);
   const next = NEXT.map(first).find(Boolean);

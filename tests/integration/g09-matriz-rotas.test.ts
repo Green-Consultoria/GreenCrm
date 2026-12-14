@@ -76,6 +76,7 @@ async function montar() {
     [id.lead, id.client, id.descarte],
   ))!.id as number;
   id.minhaCotacao = (await ok(outra, "/api/quotes", { lead_id: id.meuLead, operator_id: id.operator, monthly_value: "100,00" })).id;
+  id.member = (await t.owner.one("select id from green.team_members where profile_id=$1", [dona.id]))!.id as number;
 }
 
 const MARCAS = ["Sentinela", "97777", "7331.13", "913.57", "913,57"];
@@ -131,6 +132,9 @@ const CASOS: Caso[] = [
   caso("POST /api/kanban/move", () => "/api/kanban/move", () => ({ lead_id: id.descarte, status_id: id.status })),
   caso("POST /api/renewals/followup", () => "/api/renewals/followup", () => ({ lead_id: id.lead, due_at: "2030-01-10" })),
   caso("POST /api/duplicates/:id", () => `/api/duplicates/${id.review}`, () => ({ decision: "outra_oportunidade" })),
+  // A dona não gerencia equipe: o rodízio e a disponibilidade são de quem gerencia.
+  caso("POST /api/distribution/rotate", () => "/api/distribution/rotate", undefined, { dona: 400 }),
+  caso("POST /api/distribution/members/:id", () => `/api/distribution/members/${id.member}`, () => ({ available: 0 }), { dona: 404 }),
 
   caso("POST /api/quotes", () => "/api/quotes", () => ({ id: id.quote, lead_id: id.lead, notes: "Nota Sentinela" })),
   caso("POST /api/quote-options", () => "/api/quote-options", () => ({ quote_id: id.quote, option_id: id.option, operator_id: id.operator, plan_name: "Plano Sentinela", monthly_value: "7331,13" })),
@@ -175,7 +179,7 @@ const CRUZADOS: Caso[] = [
 /** Rotas sem registro de carteira: a permissão é o limite, coberta em reg-permissoes. */
 const CATALOGO = [
   "GET /api/lookups",
-  "GET /api/settings/statuses", "GET /api/settings/operators", "GET /api/settings/plans",
+  "GET /api/settings/statuses", "GET /api/settings/operators", "GET /api/settings/plans", "GET /api/settings/deadlines", "POST /api/settings/deadlines",
   "POST /api/settings/statuses", "POST /api/settings/operators", "POST /api/settings/plans",
   "GET /api/grades", "GET /api/grades/:id", "GET /api/grade-versions/:id", "GET /api/grade-rules/:id",
   "POST /api/grades", "POST /api/grades/:id/inactivate", "POST /api/grade-versions", "POST /api/grade-versions/:id/duplicate",
@@ -215,6 +219,8 @@ const LISTAS: [rota: string, url: () => string, body?: () => unknown][] = [
   ["GET /api/data-quality", () => "/api/data-quality"],
   ["GET /api/duplicates", () => "/api/duplicates"],
   ["GET /api/duplicates", () => "/api/duplicates?busca=Sentinela"],
+  ["GET /api/distribution", () => "/api/distribution"],
+  ["GET /api/distribution/queue", () => "/api/distribution/queue?busca=Sentinela"],
   ["GET /api/ads/roi", () => "/api/ads/roi"],
   ["GET /api/passwords", () => "/api/passwords"],
   ["GET /api/passwords/options", () => "/api/passwords/options"],
@@ -238,7 +244,7 @@ const LISTAS: [rota: string, url: () => string, body?: () => unknown][] = [
 const run = (session: Session, c: Caso) =>
   c.method === "GET" ? session.get(c.url()) : c.method === "DELETE" ? session.del(c.url()) : session.post(c.url(), c.body?.() ?? {});
 
-const TABELAS = ["leads", "clients", "client_contacts", "lead_lives", "interactions", "tasks", "quotes", "quote_options", "sales", "sale_implantation_checklist", "commission_installments", "password_vault", "lead_transfers", "duplicate_reviews"];
+const TABELAS = ["leads", "clients", "client_contacts", "lead_lives", "interactions", "tasks", "quotes", "quote_options", "sales", "sale_implantation_checklist", "commission_installments", "password_vault", "lead_transfers", "duplicate_reviews", "team_members"];
 const fotografia = async () => {
   const state: Record<string, string> = {};
   for (const table of TABELAS) state[table] = (await t.owner.one(`select md5(coalesce(string_agg(x::text, '|' order by x::text), '')) as h from green.${table} x`))!.h as string;

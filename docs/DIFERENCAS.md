@@ -67,5 +67,7 @@ Referência: revisão em `referencia/REVISAO`. "Corrigido" = o novo se comporta 
 | D-060 | Mudança necessária (G20) | "Sincronizar" busca na Meta enquanto a tela espera. | O pedido entra na fila e o worker executa, com andamento na tela e retomada se cair. Sem o worker, o pedido fica parado e a tela avisa. |
 | D-061 | Mudança de regra (G21) | Entrada com telefone ou e-mail já cadastrado é ligada ao cliente, qualquer que seja o nome; o cadastro manual ainda troca o nome do cliente. | Nome que não combina vira cadastro separado com suspeita na triagem. Cadastro achado pela deduplicação mantém o nome gravado. |
 | D-062 | Acréscimo (G21) | Não há revisão de repetidos. | "Triagem": quem distribui decide entre pessoas diferentes e mesma pessoa (une oportunidades, contatos e vendas), ou entre outra oportunidade e repetida (arquiva a nova). |
+| D-063 | Acréscimo (G22) | Não há fila nem rodízio: o responsável é quem criou ou quem foi escolhido no formulário. | Fila sem responsável na Triagem e rodízio opcional por equipe, desligado por padrão e acionado por quem distribui. |
+| D-064 | Acréscimo (G23) | Não há expediente nem prazo de atendimento. | Expediente, feriados e prazo do primeiro contato configuráveis; aviso calculado nas telas, sem criar registro. |
 
 Outros comportamentos herdados que pedem decisão estão em [AUDITORIA.md](AUDITORIA.md).

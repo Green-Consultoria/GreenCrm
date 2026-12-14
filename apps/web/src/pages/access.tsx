@@ -120,14 +120,17 @@ export function AccessModal({ userId, onClose }: { userId: number; onClose: () =
 // ---- Equipes ----
 
 interface Member { id: number; profile_id: number; name: string; is_manager: boolean; active: boolean }
-interface Team { id: number; name: string; active: boolean; members: Member[]; without_manager: boolean }
+interface Team { id: number; name: string; active: boolean; rotation: boolean; load_limit: number; members: Member[]; without_manager: boolean }
 
 function TeamModal({ team, onClose }: { team?: Team; onClose: () => void }) {
-  const f = useFields({ name: team?.name ?? "", active: team?.active === false ? "0" : "1" });
+  const f = useFields({ name: team?.name ?? "", active: team?.active === false ? "0" : "1", rotation: team?.rotation ? 1 : 0, load_limit: team?.load_limit ?? 20 });
+  const { name, active, rotation, load_limit } = f.values;
   return (
-    <FormModal title={team ? "Editar equipe" : "Nova equipe"} size="md" onClose={onClose} onSubmit={() => post("/teams", { id: team?.id, name: f.values.name, active: f.values.active })}>
+    <FormModal title={team ? "Editar equipe" : "Nova equipe"} size="md" onClose={onClose} onSubmit={() => post("/teams", { id: team?.id, name, active, rotation, load_limit })}>
       <Field label="Nome da equipe"><input className="form-control" required maxLength={120} {...f.bind("name")} /></Field>
       <Field label="Situação"><select className="form-select" {...f.bind("active")}><Options blank={false} items={[{ id: "1", label: "Ativa" }, { id: "0", label: "Inativa" }]} /></select></Field>
+      <div className="col-12 mb-3"><label><input {...f.check("rotation")} /> Usar rodízio para distribuir a fila</label></div>
+      {!!Number(rotation) && <Field label="Limite de oportunidades abertas por pessoa"><input className="form-control" type="number" min={1} max={500} required {...f.bind("load_limit")} /></Field>}
     </FormModal>
   );
 }

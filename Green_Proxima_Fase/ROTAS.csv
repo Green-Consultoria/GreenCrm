@@ -20,9 +20,11 @@ DELETE;/api/roles/:id;ADMIN;users.excluir;Admin de identidade com auditoria;g09-
 GET;/api/settings/statuses;VIEW;settings.ler;Catálogo permitido. Escrita administrativa;g09-matriz-rotas
 GET;/api/settings/operators;VIEW;settings.ler;Catálogo permitido. Escrita administrativa;g09-matriz-rotas
 GET;/api/settings/plans;VIEW;settings.ler;Catálogo permitido. Escrita administrativa;g09-matriz-rotas
+GET;/api/settings/deadlines;VIEW;configuracoes.ler;Parâmetros sem dado de cliente;g09-matriz-rotas
 POST;/api/settings/statuses;SETTINGS;settings.gravar;Catálogo permitido. Escrita administrativa;g09-matriz-rotas
 POST;/api/settings/operators;SETTINGS;settings.gravar;Catálogo permitido. Escrita administrativa;g09-matriz-rotas
 POST;/api/settings/plans;SETTINGS;settings.gravar;Catálogo permitido. Escrita administrativa;g09-matriz-rotas
+POST;/api/settings/deadlines;SETTINGS;configuracoes.gravar;Validação do expediente e auditoria;g09-matriz-rotas
 GET;/api/leads;VIEW;leads.ler;Dono ou equipe da oportunidade. Dados de cliente compartilhado mínimos;g09-matriz-rotas
 GET;/api/leads/export;EXPORT;leads.exportar;Mesmo recorte da lista. Registra quem exportou e quantas linhas;g09-matriz-rotas
 GET;/api/leads/:id;VIEW;leads.ler;Dono ou equipe da oportunidade. Dados de cliente compartilhado mínimos. Excluída só com historico=1 e permissão de auditoria;g09-matriz-rotas
@@ -98,6 +100,10 @@ POST;/api/renewals/followup;LEADS;renewals.agendar;Venda autorizada e atribuiç�
 GET;/api/data-quality;VIEW;data-quality.ler;Somente problemas dos domínios autorizados;g09-matriz-rotas
 GET;/api/duplicates;TRANSFER;triagem.ler;Entrada nova no alcance e o outro cadastro com nome e contato mascarado;g09-matriz-rotas
 POST;/api/duplicates/:id;"crm(""green_crm_transfer_leads"", ""green_crm_manage_leads"")";triagem.decidir;Alcance da entrada nova e, para unir ou arquivar, também do outro registro;g09-matriz-rotas
+GET;/api/distribution;TRANSFER;fila.ler;Equipes com rodízio que a pessoa gerencia;g09-matriz-rotas
+GET;/api/distribution/queue;TRANSFER;fila.ler;Oportunidades sem responsável no alcance;g09-matriz-rotas
+POST;/api/distribution/rotate;TRANSFER;fila.distribuir;Só fila no alcance e equipes gerenciadas com rodízio ligado;g09-matriz-rotas
+POST;/api/distribution/members/:id;TRANSFER;fila.disponibilidade;Pessoa de equipe gerenciada;g09-matriz-rotas
 GET;/api/ads/roi;MARKETING;ads.ler;Campanha permitida. ROI agregado sem carteira nominal;g09-matriz-rotas
 GET;/api/ads/options;MARKETING;ads.ler;Campanha permitida. ROI agregado sem carteira nominal;g09-matriz-rotas
 GET;/api/ads/:kind;MARKETING;ads.ler;Campanha permitida. ROI agregado sem carteira nominal;g09-matriz-rotas

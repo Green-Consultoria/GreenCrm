@@ -13,6 +13,11 @@ export const E2E = {
     desktop: { form: "910000000000021", lead: "920000000000021", phone: "62981110021" },
     mobile: { form: "910000000000022", lead: "920000000000022", phone: "62981110022" },
   },
+  // Duas entradas sem responsável por tamanho de tela: uma distribuída à mão, outra pelo rodízio.
+  fila: {
+    desktop: { form: "910000000000031", leads: ["920000000000031", "920000000000032"], phones: ["62981110031", "62981110032"] },
+    mobile: { form: "910000000000032", leads: ["920000000000033", "920000000000034"], phones: ["62981110033", "62981110034"] },
+  },
   // Lead de teste que entra pela triagem na jornada da equipe.
   jornada: {
     desktop: { form: "910000000000011", lead: "920000000000011", phone: "62981110011" },

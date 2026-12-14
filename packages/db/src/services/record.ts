@@ -1,8 +1,9 @@
 /** Ficha do lead (Green_leads::view, R016 / V02). Cada conjunto é autorizado por si. */
-import { can } from "@green/domain";
+import { can, firstContactDue } from "@green/domain";
 import type { Db, Row } from "../db";
 import { notFound } from "../errors";
 import type { Viewer } from "../viewer";
+import { getCalendar, localNow } from "./calendar";
 import { getLead } from "./leads";
 import { commissionsByLead, listQuotes, listSales } from "./queries";
 import { listLeadTasks } from "./tasks";
@@ -67,5 +68,10 @@ async function leadSummary(db: Db, lead: Row, commissions: boolean) {
     [lead.id],
   );
   const followup = task || !lead.next_followup_at ? null : await db.one("select $1::timestamptz as due, $1::timestamptz < now() as overdue", [lead.next_followup_at]);
-  return { last_interaction: last, next_action: task ?? (followup ? { title: "Retorno marcado", ...followup } : null) };
+  const due = lead.first_contact_at || !lead.created_at ? null : firstContactDue(lead.created_at, await getCalendar(db)) || null;
+  return {
+    last_interaction: last,
+    next_action: task ?? (followup ? { title: "Retorno marcado", ...followup } : null),
+    first_contact: { at: lead.first_contact_at, due, overdue: !!due && due < (await localNow(db)) },
+  };
 }

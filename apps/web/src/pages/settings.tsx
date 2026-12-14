@@ -2,9 +2,10 @@
 import { NavLink, useParams } from "react-router";
 import { CirclePlus, Pencil } from "lucide-react";
 import { post } from "../api";
+import { formatDate } from "@green/domain";
 import { useAbilities } from "../session";
 import { DataTable, type Column } from "../table";
-import { Field, FormModal, IconButton, Options, Page, useApi, useFields, useLookups, useModal } from "../ui";
+import { Field, FormModal, IconButton, Options, Page, useAction, useApi, useFields, useLookups, useModal } from "../ui";
 
 const ACTIVE = [{ id: "Ativo", label: "Ativo" }, { id: "Inativo", label: "Inativo" }];
 const yesNo = (value: unknown) => (value ? "Sim" : "Não");
@@ -55,11 +56,57 @@ function PlanModal({ row, onClose }: { row?: any; onClose: () => void }) {
   );
 }
 
+const WEEKDAYS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
+const TABS = [["statuses", "Status do funil"], ["operators", "Operadoras"], ["plans", "Planos"], ["deadlines", "Prazos"]] as const;
+
+function DeadlinesForm({ calendar }: { calendar: any }) {
+  const may = useAbilities();
+  const run = useAction();
+  const f = useFields({
+    start: calendar.start,
+    end: calendar.end,
+    firstContactHours: calendar.firstContactHours,
+    holidays: (calendar.holidays as string[]).map((day) => formatDate(day)).join("\n"),
+    ...Object.fromEntries(WEEKDAYS.map((_, i) => [`day${i + 1}`, calendar.weekdays.includes(i + 1) ? 1 : 0])),
+  });
+  const save = () =>
+    post("/settings/deadlines", {
+      start: f.values.start, end: f.values.end, firstContactHours: f.values.firstContactHours, holidays: f.values.holidays,
+      weekdays: WEEKDAYS.map((_, i) => i + 1).filter((day) => Number(f.values[`day${day}`])),
+    });
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); void run(save); }}>
+      <fieldset className="row" disabled={!may.manageSettings}>
+        <div className="col-12 mb-3">
+          <span className="d-block mb-1">Dias com expediente</span>
+          {WEEKDAYS.map((day, i) => <label key={day} className="me-3"><input {...f.check(`day${i + 1}`)} /> {day}</label>)}
+        </div>
+        <Field label="Começa às" col={3}><input className="form-control" type="time" required {...f.bind("start")} /></Field>
+        <Field label="Termina às" col={3}><input className="form-control" type="time" required {...f.bind("end")} /></Field>
+        <Field label="Horas até o primeiro contato" col={3}><input className="form-control" type="number" min={1} max={80} required {...f.bind("firstContactHours")} /></Field>
+        <Field label="Feriados" hint="Uma data por linha, como 25/12/2026."><textarea className="form-control" rows={5} {...f.bind("holidays")} /></Field>
+      </fieldset>
+      {may.manageSettings && <button type="submit" className="btn btn-primary">Salvar prazos</button>}
+    </form>
+  );
+}
+
+function Deadlines() {
+  const saved = useApi<{ data: any }>("/settings/deadlines");
+  return (
+    <>
+      <div className="text-off mb-3">Contam para o aviso de primeiro contato e para o rodízio. O relógio para fora do expediente e nos feriados.</div>
+      {saved.error && <div className="alert alert-danger" role="alert">{(saved.error as Error).message}</div>}
+      {saved.data ? <DeadlinesForm calendar={saved.data.data} /> : !saved.error && <p className="text-off" role="status">Carregando…</p>}
+    </>
+  );
+}
+
 export function SettingsPage() {
   const requested = useParams().tab;
-  const tab = requested === "operators" || requested === "plans" ? requested : "statuses";
+  const tab = TABS.find(([key]) => key === requested)?.[0] ?? "statuses";
   const modal = useModal();
-  const list = useApi<{ data: any[] }>(`/settings/${tab}`);
+  const list = useApi<{ data: any[] }>(tab === "deadlines" ? "/settings/statuses" : `/settings/${tab}`);
   const may = useAbilities();
   const edit = (row?: any) =>
     modal((close) =>
@@ -90,15 +137,15 @@ export function SettingsPage() {
   const label = tab === "statuses" ? "Novo status" : tab === "operators" ? "Nova operadora" : "Novo plano";
 
   return (
-    <Page title="Configuracoes Green" actions={may.manageSettings && <button type="button" className="btn btn-primary" onClick={() => edit()}><CirclePlus size={16} /> {label}</button>}>
+    <Page title="Configuracoes Green" actions={may.manageSettings && tab !== "deadlines" && <button type="button" className="btn btn-primary" onClick={() => edit()}><CirclePlus size={16} /> {label}</button>}>
       <ul className="nav nav-tabs green-lead-tabs">
-        {[["statuses", "Status do funil"], ["operators", "Operadoras"], ["plans", "Planos"]].map(([key, text]) => (
+        {TABS.map(([key, text]) => (
           <li key={key} className="nav-item"><NavLink className="nav-link" to={`/green_crm/settings/${key}`}>{text}</NavLink></li>
         ))}
       </ul>
       <div className="green-crm-content-panel">
         {tab === "statuses" && <div className="text-off mb-2">Status do funil de vendas. Configure a ordem e marque quais sao finais, ganhos ou perdidos.</div>}
-        <DataTable key={tab} columns={columns} rows={list.data?.data} error={list.error} onRefresh={() => list.refetch()} tableClass="green-table-settings" />
+        {tab === "deadlines" ? <Deadlines /> : <DataTable key={tab} columns={columns} rows={list.data?.data} error={list.error} onRefresh={() => list.refetch()} tableClass="green-table-settings" />}
       </div>
     </Page>
   );

@@ -66,6 +66,11 @@ test.beforeAll(async ({ playwright }, info) => {
   const [first] = (await session.get(`/sales/${ids.sale}/commissions`)).installments;
   await ok(`/commissions/${first.id}/payment`, { received_amount: "100,00", paid_at: inDays(0), payment_method: "pix", previous_received: "0" });
 
+  // Uma equipe com rodízio, para o painel aparecer na fila.
+  const people = (await session.get("/users")).data;
+  const rotating = (await ok("/teams", { name: `${LONG} rodízio ${info.project.name}`, rotation: 1 })).id;
+  await ok(`/teams/${rotating}/members`, { profile_id: people.find((p: any) => p.email === "equipe@example.test").id });
+
   // Outro nome no mesmo telefone: uma suspeita para a triagem.
   await createLead(request, `Parente ${LONG} ${info.project.name}`, { phone: desktop ? "62999980000" : "62999980001" });
 
@@ -211,7 +216,7 @@ test("todas as telas cabem nas larguras", async ({ page }, info) => {
   await login(page);
   const lead = `/green_crm/lead/${ids.lead}`;
   const screens: [name: string, url: string][] = [
-    ["V00-meu-dia", "/green_crm/my_day"], ["V00-triagem", "/green_crm/triage"], ["V07-painel", "/green_crm"], ["V15-clientes", "/green_crm/leads"], ["V02-ficha", lead],
+    ["V00-meu-dia", "/green_crm/my_day"], ["V00-fila", "/green_crm/triage"], ["V00-triagem", "/green_crm/triage?aba=repetidos"], ["V07-painel", "/green_crm"], ["V15-clientes", "/green_crm/leads"], ["V02-ficha", lead],
     ["V27-ficha-cliente", `${lead}?aba=client`], ["V27-ficha-contatos", `${lead}?aba=contacts`], ["V30-ficha-vidas", `${lead}?aba=lives`],
     ["V02-ficha-necessidade", `${lead}?aba=needs`], ["V02-ficha-cotacoes", `${lead}?aba=quotes`], ["V02-ficha-vendas", `${lead}?aba=sales`],
     ["V02-ficha-comissoes", `${lead}?aba=commissions`], ["V02-ficha-historico", `${lead}?aba=history`], ["V02-ficha-tarefas", `${lead}?aba=tasks`],
@@ -223,7 +228,7 @@ test("todas as telas cabem nas larguras", async ({ page }, info) => {
     ["V10-conjuntos", "/green_crm/ad_sets"], ["V11-criativos", "/green_crm/ads"], ["V45-roi", "/green_crm/roi"],
     ["V18-reajustes", "/green_crm/renewals"], ["V14-dados-pendentes", "/green_crm/data_quality"], ["V16-senhas", "/green_crm/passwords"],
     ["V48-config-status", "/green_crm/settings/statuses"], ["V46-config-operadoras", "/green_crm/settings/operators"],
-    ["V47-config-planos", "/green_crm/settings/plans"], ["V51-leads-meta", "/green_meta_leads"], ["V54-config-meta", "/green_meta_leads/settings"],
+    ["V47-config-planos", "/green_crm/settings/plans"], ["V00-config-prazos", "/green_crm/settings/deadlines"], ["V51-leads-meta", "/green_meta_leads"], ["V54-config-meta", "/green_meta_leads/settings"],
     ["V43-usuarios", "/usuarios"], ["V53-cargos", "/usuarios?aba=cargos"], ["V43-equipes", "/usuarios?aba=equipes"], ["V43-historico", "/usuarios?aba=historico"],
   ];
   const problems: unknown[] = [];

@@ -171,17 +171,17 @@
     "id": "G22",
     "fase": "03",
     "nome": "Distribuição assistida",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_revisao",
+    "evidencia": "docs/evolucao/G22.md",
+    "proxima_acao": "Validar limite, critério de rodízio e se a entrada deve ser distribuída sozinha."
   },
   {
     "id": "G23",
     "fase": "03",
     "nome": "Prazos de contato",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_revisao",
+    "evidencia": "docs/evolucao/G23.md",
+    "proxima_acao": "Confirmar expediente, feriados e meta com a operação."
   },
   {
     "id": "G24",

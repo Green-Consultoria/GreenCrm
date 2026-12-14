@@ -31,6 +31,14 @@ for (const [project, meta] of Object.entries(E2E.meta)) {
   )));
 }
 
+for (const [project, meta] of Object.entries(E2E.fila)) {
+  graph.forms.set(meta.form, meta.leads.map((id, i) => fakeLead(
+    id,
+    { full_name: `Fila ${["Manual", "Rodizio"][i]} ${project}`, phone_number: meta.phones[i]!, cidade: "Goiânia", vidas: "2" },
+    { form_id: meta.form, form_name: `Fila ${project}`, campaign_name: `Campanha Fila ${project}` },
+  )));
+}
+
 for (const [project, meta] of Object.entries(E2E.jornada)) {
   graph.forms.set(meta.form, [fakeLead(
     meta.lead,

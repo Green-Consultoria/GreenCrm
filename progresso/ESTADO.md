@@ -30,13 +30,12 @@ como regressão.
 
 ## Próxima ação
 
-G22 (fila e rodízio acionado por quem distribui) e G23 (expediente, feriados, prazo do primeiro contato), na
-mesma fatia: migração 0012. Arquivos novos: domain/business-time.ts, services/distribution.ts. Sem atribuição
-automática na entrada: depende de validar parâmetros.
+G22 e G23 em revisão (migração 0012; docs/evolucao/G22.md e G23.md). Unidade e integração: 367 aprovados.
+Navegador: 113 aprovados e 1 pulado.
 
-G20 e G21 feitos e em revisão (docs/evolucao/G20.md, G21.md). G21: vitest 353; navegador 111 aprovados e
-1 pulado (o teste do menu foi ajustado e refeito à parte). `node conferir.mjs`: R 129/129, V 51/54, D 29/29,
-J 12/12.
+Depois, na ordem de EXECUCAO.md: G24 (funil), G25 (agenda), G26 (qualidade cadastral), G27 (cadastros),
+G28 (comparador), G29 (conversão; fecha F07), G30 (implantação; F09) e G31 (reajustes; F11, F12). F07, F09 e
+F11 são P0 em aberto: nada deve ser publicado antes deles.
 
 ## Decisões reversíveis da fase 3
 1. Alcance por domínio (carteira, vendas, financeiro): nenhum, próprios, equipes gerenciadas, todos. Cargo,

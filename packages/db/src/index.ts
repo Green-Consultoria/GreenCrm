@@ -30,6 +30,8 @@ export * as transfers from "./services/transfers";
 export * as grants from "./services/grants";
 export * from "./services/identity";
 export * from "./services/triage";
+export * from "./services/calendar";
+export * as distribution from "./services/distribution";
 export * as roles from "./services/roles";
 export * from "./vault-cipher";
 export * as meta from "./services/meta";

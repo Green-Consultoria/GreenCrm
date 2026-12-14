@@ -258,7 +258,16 @@ export function LeadRecordPage() {
             </header>
             {data.archived && <div className="alert alert-warning m-3" role="status">Oportunidade excluída: aberta somente para consulta do histórico.</div>}
             <dl className="green-lead-summary" aria-label="Resumo da oportunidade">
-              <div><dt>Responsável</dt><dd><User size={14} aria-hidden /> {lead.owner_name || "Sem responsável (na triagem)"}</dd></div>
+              <div>
+                <dt>Responsável</dt>
+                <dd><User size={14} aria-hidden /> {lead.owner_name || "Sem responsável (na triagem)"}</dd>
+                {lead.owner_id && lead.assigned_at && <dd className="green-summary-note">{`desde ${formatDate(lead.assigned_at, true)}`}</dd>}
+              </div>
+              <div className={summary.first_contact.overdue ? "is-overdue" : ""}>
+                <dt>Primeiro contato</dt>
+                <dd>{summary.first_contact.at ? formatDate(summary.first_contact.at, true) : summary.first_contact.due ? `Até ${formatDate(summary.first_contact.due, true)}${summary.first_contact.overdue ? " · atrasado" : ""}` : "Não registrado"}</dd>
+                <dd className="green-summary-note">{`recebida em ${formatDate(lead.created_at, true)}`}</dd>
+              </div>
               <div><dt>Etapa</dt><dd><StatusBadge status={lead.status_title} /></dd></div>
               <div><dt>Temperatura</dt><dd><TemperatureBadge value={lead.temperature} /></dd></div>
               <div><dt>Última interação</dt><dd>{summary.last_interaction ? `${formatDate(summary.last_interaction.created_at, true)} · ${summary.last_interaction.subject}` : "Nenhuma conversa registrada"}</dd></div>

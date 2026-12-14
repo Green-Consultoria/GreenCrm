@@ -7,7 +7,7 @@ import { audit, logChanges } from "./audit";
 const CURRENT = "m.valid_from <= now() and (m.valid_until is null or m.valid_until > now())";
 
 export async function listTeams(db: Db) {
-  const teams = await db.query("select id, name, active from green.teams where not deleted order by green.fold(name), id");
+  const teams = await db.query("select id, name, active, rotation, load_limit from green.teams where not deleted order by green.fold(name), id");
   const members = await db.query(
     `select m.id, m.team_id, m.profile_id, m.is_manager, m.valid_from, m.valid_until, (${CURRENT}) as current,
             trim(p.first_name || ' ' || p.last_name) as name, (p.status = 'active' and not p.deleted) as active
@@ -32,15 +32,20 @@ export async function listTeams(db: Db) {
 export async function saveTeam(database: Db, input: Record<string, unknown>, actorId: number): Promise<number> {
   return database.tx(async (db) => {
     const id = toInt(input.id);
-    const old = id ? await db.one("select name, active from green.teams where id=$1 and not deleted for update", [id]) : null;
+    const old = id ? await db.one("select name, active, rotation, load_limit from green.teams where id=$1 and not deleted for update", [id]) : null;
     if (id && !old) throw notFound("Equipe inválida.");
     const name = String(input.name ?? "").trim();
     if (!name) throw new BusinessError("Informe o nome da equipe.");
     if (await db.one("select 1 from green.teams where green.fold(name)=green.fold($1) and id<>$2 and not deleted", [name, id])) throw new BusinessError("Já existe uma equipe com este nome.");
-    const active = input.active === undefined ? (old?.active ?? true) : !["0", 0, false, ""].includes(input.active as string);
-    const saveId = id || (await db.insert("teams", { name, active, created_by: actorId, updated_by: actorId }));
-    if (id) await db.update("teams", id, { name, active, updated_by: actorId });
-    await logChanges(db, "team", saveId, old ?? {}, { name, active }, actorId, id ? "team_updated" : "team_created");
+    const flag = (value: unknown, current: boolean) => (value === undefined ? current : !["0", 0, false, ""].includes(value as string));
+    const active = flag(input.active, old?.active ?? true);
+    const rotation = flag(input.rotation, old?.rotation ?? false);
+    const load_limit = input.load_limit === undefined || input.load_limit === "" ? (old?.load_limit ?? 20) : toInt(input.load_limit);
+    if (load_limit < 1 || load_limit > 500) throw new BusinessError("O limite de oportunidades abertas vai de 1 a 500.");
+    const data = { name, active, rotation, load_limit };
+    const saveId = id || (await db.insert("teams", { ...data, created_by: actorId, updated_by: actorId }));
+    if (id) await db.update("teams", id, { ...data, updated_by: actorId });
+    await logChanges(db, "team", saveId, old ?? {}, data, actorId, id ? "team_updated" : "team_created");
     return saveId;
   });
 }
