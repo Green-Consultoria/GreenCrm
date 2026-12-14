@@ -1,7 +1,7 @@
 /** Porte do motor de comissões (green_helper + Green_commission_installments_model, R057–R066). */
 import { Decimal } from "decimal.js";
 import {
-  addMonths, competence, formatMoney, formatNumber, parseDateTimeInput, parseMoney, paymentStatus, round, sanitizeSchedule, text, toInt, validCommissionType,
+  addMonths, can, competence, formatMoney, formatNumber, multiplierPercent, parseDateTimeInput, parseMoney, paymentStatus, round, sanitizeSchedule, text, toInt, validCommissionType,
   type ScheduleItem,
 } from "@green/domain";
 import { Where, type Db, type Row } from "../db";
@@ -398,7 +398,7 @@ function commissionFilters(viewer: Viewer, filters: Input) {
 export function installmentList(viewer: Viewer, filters: Input = {}): ListSql {
   const w = commissionFilters(viewer, filters);
   return {
-    sql: `select i.*, (${RECEIVED_VALUE} - ${EXPECTED_VALUE})::numeric(14,2) as difference_amount, s.sale_code, s.sale_value, s.plan_name, s.lead_id, s.consultant_id,
+    sql: `select i.*, (${RECEIVED_VALUE} - ${EXPECTED_VALUE})::numeric(14,2) as difference_amount, (${OPEN_VALUE})::numeric(14,2) as open_amount, s.sale_code, s.sale_value, s.plan_name, s.lead_id, s.consultant_id,
             c.name as client_name, o.name as operator_name, nullif(trim(u.first_name || ' ' || u.last_name), '') as consultant_name
        from green.commission_installments i
        join green.sales s on s.id=i.sale_id and not s.deleted
@@ -417,7 +417,7 @@ export function installmentList(viewer: Viewer, filters: Input = {}): ListSql {
       competence: "x.due_year * 100 + x.due_month", client_name: "green.fold(x.client_name)", sale_code: "x.sale_code",
       operator_name: "green.fold(x.operator_name)", consultant_name: "green.fold(x.consultant_name)", plan_name: "green.fold(x.plan_name)",
       sale_value: "x.sale_value", commission_type: "x.commission_type", installment_no: "x.installment_no", commission_rate: "x.commission_rate",
-      expected_amount: "x.expected_amount", received_amount: "x.received_amount", difference_amount: "x.difference_amount",
+      expected_amount: "x.expected_amount", received_amount: "x.received_amount", difference_amount: "x.difference_amount", open_amount: "x.open_amount",
       status: "x.status", paid_at: "x.paid_at",
     },
   };
@@ -459,10 +459,71 @@ export async function totals(db: Db, viewer: Viewer, filters: Input = {}) {
             ${money(OPEN_VALUE, "i.due_date < current_date")} as overdue_amount_total,
             ${money(`${RECEIVED_VALUE} - ${EXPECTED_VALUE}`)} as difference_amount_total,
             ${money(EXPECTED_VALUE, "i.commission_type='bonus'")} as bonus_expected_total,
-            ${money("i.expected_amount", "i.commission_type='estorno' and i.status <> 'Cancelado'")} as reversal_amount_total
+            ${money("i.expected_amount", "i.commission_type='estorno' and i.status <> 'Cancelado'")} as reversal_amount_total,
+            ${money(RECEIVED_VALUE, "i.status='Parcial'")} as partial_received_total,
+            ${money("i.received_amount - i.expected_amount", "i.status='Divergente'")} as divergence_amount_total
        ${COMMISSION_FROM} where not i.deleted${w.and()}`,
     w.params,
   ))!;
+}
+
+// ---- Memória de cálculo (G33) ----
+
+const money2 = (value: Decimal.Value) => `R$ ${formatNumber(new Decimal(value).toFixed(2))}`;
+
+/** De onde veio o esperado da parcela, com a conta quando houve uma. Só explica o que está gravado. */
+async function calculationOf(db: Db, row: Row): Promise<{ origin: string; computed: string | null; lines: string[] }> {
+  const rate = row.commission_rate as string | null;
+  const computed = rate === null ? null : round(new Decimal(row.base_amount).times(rate)).toFixed(2);
+  const account = computed === null ? null : `${money2(row.base_amount)} × ${multiplierPercent(rate)} = ${money2(computed)}`;
+  const differs = computed !== null && !new Decimal(computed).equals(row.expected_amount);
+  const result = (origin: string, lines: (string | null | false)[]) => ({ origin, computed, lines: lines.filter(Boolean) as string[] });
+  const informed = `Valor esperado informado: ${money2(row.expected_amount)}.`;
+
+  if (row.commission_type === "ajuste" || row.installment_label === ADJUSTMENT_LABEL) return result("ajuste", ["Ajuste manual, sem cálculo por percentual.", informed]);
+  if (row.legacy_amount !== null || row.legacy_month_name) {
+    return result("planilha", ["Importada da planilha.", row.legacy_amount !== null && `Valor na planilha: ${money2(row.legacy_amount)}.`, account, differs && informed]);
+  }
+  if (row.commission_rule_id) {
+    const rule = await db.one(
+      `select g.name as grade_name, v.version_name from green.commission_rules r
+         join green.commission_grade_versions v on v.id=r.grade_version_id join green.commission_grades g on g.id=v.grade_id where r.id=$1`,
+      [row.commission_rule_id],
+    );
+    return result("grade", [rule && `Grade ${rule.grade_name}, versão ${rule.version_name}.`, account, differs && `O esperado gravado é ${money2(row.expected_amount)}.`]);
+  }
+  return result("manual", ["Agenda lançada à mão.", account && !differs ? account : informed]);
+}
+
+const EVENTS: Record<string, string> = {
+  commission_paid: "Baixa", commission_cancelled: "Cancelamento", commission_reversed: "Estorno", commission_adjustment_created: "Ajuste criado",
+};
+
+export async function installmentDetail(db: Db, viewer: Viewer, id: number) {
+  const installment = await getInstallment(db, viewer, id);
+  if (!installment) return null;
+  const read = (value: unknown): Row => (value ? JSON.parse(String(value)) : {});
+  const history = !can(viewer, "green_crm_view_audit")
+    ? null
+    : (await db.query(
+        `select a.action, a.created_at, a.old_data, a.new_data, nullif(trim(u.first_name || ' ' || u.last_name), '') as user_name
+           from green.audit_logs a left join green.profiles u on u.id=a.user_id
+          where not a.deleted and a.entity_type='commission' and a.entity_id=$1 order by a.id`,
+        [id],
+      )).map((event) => {
+        const before = read(event.old_data);
+        const after = read(event.new_data);
+        const paid = event.action === "commission_paid";
+        return {
+          label: EVENTS[event.action as string] ?? (event.action as string),
+          at: event.created_at as string,
+          user_name: (event.user_name ?? null) as string | null,
+          amount: paid ? new Decimal(after.received_amount ?? 0).minus(before.received_amount ?? 0).toFixed(2) : ((after.amount ?? null) as string | null),
+          paid_at: paid ? ((after.paid_at ?? null) as string | null) : null,
+          notes: ((paid ? after.payment_method : after.notes) ?? null) as string | null,
+        };
+      });
+  return { data: installment, calculation: await calculationOf(db, installment), history };
 }
 
 // ---- Baixa, cancelamento, estorno e ajuste ----

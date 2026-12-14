@@ -65,9 +65,9 @@ export function commerceRoutes(app: FastifyInstance, db: Database) {
   });
   app.post("/commissions/generate", async (r) => done(await commissions.generateManual(db, r.user, body(r))));
   app.get("/commissions/:id", async (r) => {
-    const installment = await commissions.getInstallment(db, r.user, param(r));
-    if (!installment) throw notFound("Parcela inválida.");
-    return { data: installment };
+    const detail = await commissions.installmentDetail(db, r.user, param(r));
+    if (!detail) throw notFound("Parcela inválida.");
+    return detail;
   });
   app.post("/commissions/:id/payment", async (r) => {
     await commissions.registerPayment(db, r.user, { ...body(r), id: param(r) });

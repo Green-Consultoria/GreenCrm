@@ -2,12 +2,12 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Activity, Clock, CircleCheck, CircleX, DollarSign, Eye, Gift, RotateCcw, SquareCheck, TriangleAlert, Wrench, type LucideIcon } from "lucide-react";
+import { Activity, Calculator, Clock, CircleCheck, CircleX, DollarSign, Eye, Gift, RotateCcw, SquareCheck, TriangleAlert, Wrench, type LucideIcon } from "lucide-react";
 import { COMMISSION_STATUSES, formatDate, formatMoney, formatNumber, MONTH_NAMES } from "@green/domain";
 import { post, qs } from "../api";
 import { useAbilities } from "../session";
 import { DataTable, useServerList, type Column } from "../table";
-import { Badge, Field, FormModal, IconButton, moneyInput, Options, Page, useAction, useApi, useFields, useLookups, useModal } from "../ui";
+import { Badge, Field, FormModal, Grid, IconButton, Modal, moneyInput, Options, Page, SimpleTable, useAction, useApi, useFields, useFresh, useLookups, useModal } from "../ui";
 import { SaleModal } from "./sales";
 
 const CARDS: [string, string, string, LucideIcon][] = [
@@ -21,10 +21,20 @@ const CARDS: [string, string, string, LucideIcon][] = [
 ];
 const TYPE_LABELS = [{ id: "comissao", label: "Comissão" }, { id: "bonus", label: "Bônus" }, { id: "ajuste", label: "Ajuste" }, { id: "estorno", label: "Estorno" }];
 const competence = (c: any) => `${String(c.due_month).padStart(2, "0")}/${c.due_year}`;
+/** Aberta sem nenhum recebimento: o que falta é saldo, não diferença. */
+const untouched = (c: any) => ["Previsto", "A receber"].includes(c.status) && !Number(c.received_amount);
+/** Segunda leitura de um cartão, tirada dos mesmos totais. */
+const DETAILS: Record<string, [string, string]> = {
+  received_amount_total: ["partial_received_total", "em parcelas parciais"],
+  difference_amount_total: ["divergence_amount_total", "recebido a mais; o resto é saldo"],
+};
+const statusBadge = (status: string) => <Badge className={COMMISSION_STATUSES[status as keyof typeof COMMISSION_STATUSES] ?? "bg-secondary"}>{status}</Badge>;
 
-function Difference({ value }: { value: string }) {
+function Difference({ value, status }: { value: string; status: string }) {
   const difference = Number(value);
-  const [badge, label] = Math.abs(difference) < 0.01 ? ["bg-success", "ok"] : difference < 0 ? ["bg-danger", "recebeu menos"] : ["bg-info", "recebeu mais"];
+  const [badge, label] = Math.abs(difference) < 0.01 ? ["bg-success", "ok"]
+    : status === "Parcial" ? ["bg-warning", "parcial"]
+    : difference < 0 ? ["bg-danger", "recebeu menos"] : ["bg-info", "recebeu mais"];
   return (
     <>
       <Badge className={badge}>{label}</Badge>
@@ -69,6 +79,48 @@ function ReverseModal({ id, onClose }: { id: number; onClose: () => void }) {
     <FormModal title="Estornar" submitLabel="Estornar" size="md" onClose={onClose} onSubmit={() => post(`/commissions/${id}/reverse`, f.values)}>
       <Field label="Justificativa do estorno (obrigatória)"><textarea className="form-control" rows={3} required autoFocus {...f.bind("notes")} /></Field>
     </FormModal>
+  );
+}
+
+/** G33: a parcela aberta, com a conta do esperado, o saldo e o que já aconteceu. */
+function InstallmentModal({ id, onClose }: { id: number; onClose: () => void }) {
+  const detail = useFresh<{ data: any; calculation: { lines: string[] }; history: any[] | null }>(`/commissions/${id}`);
+  const d = detail.data;
+  return (
+    <Modal title="Parcela" onClose={onClose}>
+      <div className="modal-body">
+        {!d ? <span className="text-off">{detail.error ? (detail.error as Error).message : "Carregando…"}</span> : (
+          <>
+            <p>
+              <strong>{d.data.client_name}</strong> · <Link to={`/green_crm/sales/${d.data.sale_id}`} onClick={onClose}>{d.data.sale_code}</Link>{" "}
+              · competência {competence(d.data)} · parcela {d.data.installment_no} {statusBadge(d.data.status)}
+            </p>
+            <Grid items={[
+              ["Esperado", formatMoney(d.data.expected_amount)], ["Recebido", formatMoney(d.data.received_amount)],
+              ["Saldo", formatMoney(d.data.open_amount)],
+              ["Recebido − esperado", untouched(d.data) || ["Cancelado", "Estornado"].includes(d.data.status) ? "-" : formatMoney(d.data.difference_amount)],
+            ]} />
+            <h5 className="mt-3">Como o esperado foi calculado</h5>
+            <ul>{d.calculation.lines.map((line) => <li key={line}>{line}</li>)}</ul>
+            {d.history && (
+              <>
+                <h5>Histórico</h5>
+                <SimpleTable
+                  head={["Quando", "O quê", "Valor", "Pago em", "Observação", "Usuário"]}
+                  empty="Nenhuma baixa registrada."
+                  rows={d.history.map((event, key) => ({
+                    key,
+                    cells: [formatDate(event.at, true), event.label, event.amount === null ? "-" : formatMoney(event.amount),
+                      event.paid_at ? formatDate(event.paid_at, true) : "-", event.notes || "-", event.user_name || "-"],
+                  }))}
+                />
+              </>
+            )}
+          </>
+        )}
+      </div>
+      <div className="modal-footer"><button type="button" className="btn btn-default" onClick={onClose}>Fechar</button></div>
+    </Modal>
   );
 }
 
@@ -117,6 +169,12 @@ export function CommissionsPage() {
     { title: "Competência", field: "competence", value: competence, sort: (c) => c.due_year * 100 + c.due_month },
     { title: "Cliente", field: "client_name", className: "green-col-client", value: (c) => c.client_name },
     { title: "Venda", field: "sale_code", value: (c) => c.sale_code },
+    // Os valores vêm antes do cadastro da venda: mais à direita ficavam sob a coluna de ações.
+    { title: "Esperado", field: "expected_amount", value: (c) => formatNumber(c.expected_amount), sort: (c) => Number(c.expected_amount), className: "text-end" },
+    { title: "Recebido", field: "received_amount", value: (c) => formatNumber(c.received_amount), sort: (c) => Number(c.received_amount), className: "text-end" },
+    { title: "Saldo", field: "open_amount", value: (c) => formatNumber(c.open_amount), sort: (c) => Number(c.open_amount), className: "text-end" },
+    { title: "Diferença", field: "difference_amount", value: (c) => (untouched(c) ? "" : formatNumber(c.difference_amount)), sort: (c) => Number(c.difference_amount), cell: (c) => (untouched(c) || ["Cancelado", "Estornado"].includes(c.status) ? <span className="text-off">-</span> : <Difference value={c.difference_amount} status={c.status} />), className: "text-end" },
+    { title: "Status", field: "status", value: (c) => c.status, cell: (c) => statusBadge(c.status) },
     { title: "Operadora", field: "operator_name", value: (c) => c.operator_name },
     { title: "Consultor", field: "consultant_name", value: (c) => c.consultant_name },
     { title: "Plano", field: "plan_name", value: (c) => c.plan_name },
@@ -124,16 +182,13 @@ export function CommissionsPage() {
     { title: "Tipo", field: "commission_type", value: (c) => c.commission_type },
     { title: "Parcela", field: "installment_no", value: (c) => c.installment_no, className: "text-center" },
     { title: "%", field: "commission_rate", value: (c) => c.commission_rate, className: "text-end" },
-    { title: "Esperado", field: "expected_amount", value: (c) => formatNumber(c.expected_amount), sort: (c) => Number(c.expected_amount), className: "text-end" },
-    { title: "Recebido", field: "received_amount", value: (c) => formatNumber(c.received_amount), sort: (c) => Number(c.received_amount), className: "text-end" },
-    { title: "Diferença", field: "difference_amount", value: (c) => formatNumber(c.difference_amount), sort: (c) => Number(c.difference_amount), cell: (c) => (["Cancelado", "Estornado"].includes(c.status) ? <span className="text-off">-</span> : <Difference value={c.difference_amount} />), className: "text-end" },
-    { title: "Status", field: "status", value: (c) => c.status, cell: (c) => <Badge className={COMMISSION_STATUSES[c.status as keyof typeof COMMISSION_STATUSES] ?? "bg-secondary"}>{c.status}</Badge> },
     { title: "Pagamento", field: "paid_at", value: (c) => (c.paid_at ? formatDate(c.paid_at, true) : ""), sort: (c) => c.paid_at ?? "" },
     {
       title: "Ações",
       className: "option",
       cell: (c) => (
         <div className="green-crm-action-group">
+          <IconButton title="Ver cálculo" onClick={() => modal((close) => <InstallmentModal id={c.id} onClose={close} />)}><Calculator size={16} /></IconButton>
           <IconButton title="Ver venda" onClick={() => modal((close) => <SaleModal id={c.sale_id} onClose={close} />)}><Eye size={16} /></IconButton>
           {may.manageCommissions && !["Recebido", "Cancelado", "Estornado"].includes(c.status) && (
             <IconButton title="Dar baixa" onClick={() => modal((close) => <PaymentModal installment={c} onClose={close} />)}><CircleCheck size={16} /></IconButton>
@@ -170,7 +225,10 @@ export function CommissionsPage() {
               <div className="card green-crm-kpi-widget" data-testid={key}>
                 <div className="green-crm-kpi-content">
                   <div className={`widget-icon ${color}`}><Icon size={22} aria-hidden /></div>
-                  <div className="widget-details"><h1>{formatMoney(summary.data?.data[key] ?? 0)}</h1><span>{label}</span></div>
+                  <div className="widget-details">
+                    <h1>{formatMoney(summary.data?.data[key] ?? 0)}</h1><span>{label}</span>
+                    {DETAILS[key] && <small className="d-block text-off">{formatMoney(summary.data?.data[DETAILS[key][0]] ?? 0)} {DETAILS[key][1]}</small>}
+                  </div>
                 </div>
               </div>
             </div>

@@ -259,9 +259,9 @@
     "id": "G33",
     "fase": "05",
     "nome": "Agenda financeira",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_revisao",
+    "evidencia": "docs/evolucao/G33.md; D-074; tests/integration/g33-agenda.test.ts; tests/e2e/j30-agenda.spec.ts",
+    "proxima_acao": "Financeiro conferir os totais com uma amostra."
   },
   {
     "id": "G34",
