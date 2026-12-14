@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Activity, Calculator, Clock, CircleCheck, CircleX, DollarSign, Eye, Gift, RotateCcw, SquareCheck, TriangleAlert, Wrench, type LucideIcon } from "lucide-react";
 import { COMMISSION_STATUSES, formatDate, formatMoney, formatNumber, MONTH_NAMES } from "@green/domain";
 import { newKey, post, qs } from "../api";
+import { usePanel } from "../panel";
 import { useAbilities } from "../session";
 import { DataTable, useServerList, type Column } from "../table";
 import { Badge, Field, FormModal, Grid, IconButton, Modal, moneyInput, Options, Page, SimpleTable, useAction, useApi, useFields, useFresh, useLookups, useModal } from "../ui";
@@ -164,8 +165,9 @@ export function CommissionsPage() {
     const timer = setTimeout(() => setFilters({ ...f.values }), 300);
     return () => clearTimeout(timer);
   }, [f.values]);
-  const query = qs({ ...filters, sale_id: saleId });
-  const list = useServerList("/commissions", { ...filters, sale_id: saleId }, "comissoes");
+  const panel = usePanel();
+  const query = qs({ ...filters, sale_id: saleId, ...panel.filters });
+  const list = useServerList("/commissions", { ...filters, sale_id: saleId, ...panel.filters }, "comissoes");
   const summary = useApi<{ data: Record<string, string> }>(`/commissions/summary${query}`);
 
   const columns: Column<any>[] = [
@@ -222,6 +224,7 @@ export function CommissionsPage() {
         ))}
       </ul>
       {tab === "configurar" ? <div className="green-crm-content-panel"><PendingSales list={pending} /></div> : <div className="green-crm-content-panel">
+        {panel.banner}
         <div className="row green-commission-summary">
           {CARDS.map(([key, label, color, Icon]) => (
             <div key={key} className="col-xl-3 col-sm-6">

@@ -9,6 +9,7 @@ import { BusinessError, notFound } from "../errors";
 import { all, shownDate, type ListSql } from "../paging";
 import { audit } from "./audit";
 import { checkAgenda, once, seenVersion, type Outcome } from "./operations";
+import { panelCard, panelFilters } from "./panel";
 import { EXPECTED_VALUE, money, OPEN, OPEN_VALUE, OVERDUE, RECEIVED_VALUE } from "./commission-sql";
 import { activeVersionForDate, findMatchingRule, ruleInstallments } from "./grades";
 import { addSystemInteraction } from "./leads";
@@ -386,8 +387,15 @@ export async function generateManual(database: Db, viewer: Viewer, input: Input)
 
 // ---- Consultas ----
 
-function commissionFilters(viewer: Viewer, filters: Input) {
-  const w = new Where();
+/** O recorte de um cartão do painel: as parcelas que entram naquela soma, com os filtros do painel. */
+function restrictCommissions(w: Where, viewer: Viewer, filters: Input) {
+  const is = panelCard(filters, "commissions");
+  if (!is) return;
+  const inner = commissionScope(viewer, { ...panelFilters(filters) }, new Where(w.params));
+  w.add(`i.id in (select i.id ${COMMISSION_FROM} where not i.deleted${inner.and()} and (${is}))`);
+}
+
+function commissionFilters(viewer: Viewer, filters: Input, w = new Where()) {
   w.add(financeWhere(w, viewer));
   for (const field of ["id", "sale_id", "due_month", "due_year"]) {
     const value = toInt(filters[field]);
@@ -412,6 +420,7 @@ function commissionFilters(viewer: Viewer, filters: Input) {
 
 export function installmentList(viewer: Viewer, filters: Input = {}): ListSql {
   const w = commissionFilters(viewer, filters);
+  restrictCommissions(w, viewer, filters);
   return {
     sql: `select i.*, (${RECEIVED_VALUE} - ${EXPECTED_VALUE})::numeric(14,2) as difference_amount, (${OPEN_VALUE})::numeric(14,2) as open_amount, s.sale_code, s.sale_value, s.plan_name, s.lead_id, s.consultant_id,
             c.name as client_name, o.name as operator_name, nullif(trim(u.first_name || ' ' || u.last_name), '') as consultant_name
@@ -444,8 +453,8 @@ export const getInstallment = async (db: Db, viewer: Viewer, id: number): Promis
   id > 0 ? ((await listInstallments(db, viewer, { id }))[0] ?? null) : null;
 
 /** Recorte dos totais: filtros da lista mais período (vencimento) e dados do lead. */
-export function commissionScope(viewer: Viewer, filters: Input = {}) {
-  const w = commissionFilters(viewer, filters);
+export function commissionScope(viewer: Viewer, filters: Input = {}, into = new Where()) {
+  const w = commissionFilters(viewer, filters, into);
   for (const [field, op] of [["date_from", ">="], ["date_to", "<="]] as const) {
     const value = text(filters[field]);
     if (value) w.add(`i.due_date ${op} ${w.param(value)}::date`);
@@ -467,6 +476,7 @@ export const COMMISSION_FROM = `from green.commission_installments i
 /** get_totals: "Divergente" conta como recebido e fica fora do aberto/vencido. */
 export async function totals(db: Db, viewer: Viewer, filters: Input = {}) {
   const w = commissionScope(viewer, filters);
+  restrictCommissions(w, viewer, filters);
   return (await db.one(
     `select ${money(EXPECTED_VALUE)} as expected_amount_total,
             ${money(RECEIVED_VALUE)} as received_amount_total,

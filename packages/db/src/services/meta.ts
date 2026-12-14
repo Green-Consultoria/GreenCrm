@@ -7,6 +7,7 @@ import { getSetting } from "../users";
 import { audit } from "./audit";
 import { findExistingClient, flagClientMatches, flagRepeatedOpportunity, PLACEHOLDER_NAME, type Incoming } from "./identity";
 import { addSystemInteraction, clientCode, leadCode, type Input } from "./leads";
+import { restrictToPanel } from "./panel";
 import { leadWhere } from "./scope";
 import type { Viewer } from "../viewer";
 
@@ -406,6 +407,7 @@ export function rawList(viewer: Viewer, filters: Input = {}): ListSql {
     const personal = ["full_name", "email", "phone_normalized"].map((c) => `green.contains(r.${c},${p})`).join(" or ");
     w.add(`green.contains(r.campaign_name,${p}) or ((${view.personal}) and (${personal}))`);
   }
+  restrictToPanel(w, viewer, filters, "meta");
   // A busca e a ordenação da tabela olham o resultado, já com o que está oculto em branco.
   return {
     sql: `select ${view.columns} from green.meta_raw_leads r where not r.deleted${w.and()}`,

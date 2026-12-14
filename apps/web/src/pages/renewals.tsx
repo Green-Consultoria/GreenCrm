@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router";
 import { Calendar, Eye, FileText, MessageCircle, Repeat, ScrollText, ShoppingCart } from "lucide-react";
 import { formatDate, formatMoney, MONTH_NAMES, temperatureInfo, TEMPERATURES } from "@green/domain";
 import { post } from "../api";
+import { usePanel } from "../panel";
 import { useAbilities } from "../session";
 import { DataTable, useServerList, type Column } from "../table";
 import { Badge, Field, FormModal, IconButton, Options, Page, StatusBadge, TemperatureBadge, useAction, useFields, useLookups, useModal } from "../ui";
@@ -51,7 +52,9 @@ export function RenewalsPage() {
       navigate(`/green_crm/lead/${result.id}`);
       return result;
     });
-  const list = useServerList("/renewals", applied, "reajustes");
+  const panel = usePanel();
+  // O recorte do painel manda na lista; mexer nos filtros da tela sai dele.
+  const list = useServerList("/renewals", panel.active ? panel.filters : applied, "reajustes");
 
   const columns: Column<any>[] = [
     {
@@ -139,7 +142,8 @@ export function RenewalsPage() {
       subtitle="Leads e clientes com oportunidade de contato por reajuste ou fidelidade."
       actions={may.manageLeads && <button type="button" className="btn btn-default" onClick={() => void action(() => post("/renewals/routine"))}><Calendar size={16} /> Gerar retornos das janelas</button>}
     >
-      <div className="green-crm-content-panel">
+      <div className="green-crm-content-panel" onChange={(e) => { if (panel.active && (e.target as HTMLElement).closest("select, input[type=month]")) panel.clear(); }}>
+        {panel.banner}
         <div className="row">
           {select("Mês de reajuste", "renewal_month", MONTH_NAMES.slice(1).map((name, i) => ({ id: i + 1, label: name.replace("Marco", "Março") })))}
           {select("Operadora", "operator_id", (lookups.data?.operators ?? []).map((o) => ({ id: o.id, label: o.name })))}

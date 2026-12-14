@@ -114,7 +114,8 @@ export function createDatabase({ connectionString, timeZone = "America/Sao_Paulo
 /** Acumulador de filtros parametrizados. */
 export class Where {
   readonly clauses: string[] = [];
-  readonly params: unknown[] = [];
+  /** Uma subconsulta recebe os parâmetros da consulta de fora, para a numeração continuar. */
+  constructor(readonly params: unknown[] = []) {}
   param(value: unknown): string {
     this.params.push(value);
     return `$${this.params.length}`;

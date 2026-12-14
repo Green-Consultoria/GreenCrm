@@ -7,6 +7,7 @@ import { formatDate, formatDocument, formatNumber, MONTH_NAMES, TEMPERATURES } f
 import { api, qs } from "../api";
 import { rememberedLeadFilters, rememberedLeadList } from "../memory";
 import { ColumnChooser, usePreference } from "../preferences";
+import { usePanel } from "../panel";
 import { useSession } from "../session";
 import { toCsv } from "../table";
 import { Field, IconButton, Options, Page, StatusBadge, TemperatureBadge, useFields, useLookups, useModal, useToast } from "../ui";
@@ -86,7 +87,9 @@ export function LeadsPage() {
   const optional = COLUMNS.slice(2).map((c) => c.title); // código e cliente identificam a linha
   const columns = COLUMNS.filter((c) => !(optional.includes(c.title) && hidden.includes(c.title)));
 
-  const [texts, setTexts] = useState<Record<string, string>>(() => rememberedLeadFilters.get(me.user.id) ?? {});
+  const panel = usePanel();
+  // Quem chega pelo painel vê a população do cartão, sem os filtros lembrados da visita anterior.
+  const [texts, setTexts] = useState<Record<string, string>>(() => (panel.active ? {} : (rememberedLeadFilters.get(me.user.id) ?? {})));
   const [term, setTerm] = useState(texts.search ?? "");
   const form = useFields({ ...texts, ...chosen });
 
@@ -114,9 +117,10 @@ export function LeadsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [term, texts]);
 
-  const filters = { ...texts, ...chosen };
+  const filters: Record<string, string> = { ...texts, ...chosen };
+  const query_filters = { ...filters, ...panel.filters };
   // Trocar filtro ou ordenação volta à primeira página.
-  const signature = JSON.stringify([filters, sort, dir, limit]);
+  const signature = JSON.stringify([query_filters, sort, dir, limit]);
   const [trail, setTrail] = useState<{ signature: string; cursors: string[] }>(() => rememberedLeadList.get(me.user.id) ?? { signature, cursors: [] });
   const cursors = trail.signature === signature ? trail.cursors : [];
   const { search: query } = useLocation();
@@ -125,7 +129,7 @@ export function LeadsPage() {
   useEffect(() => {
     remember(scroll.current);
   });
-  const path = `/leads${qs({ ...filters, sort, dir, limit, cursor: cursors.at(-1) })}`;
+  const path = `/leads${qs({ ...query_filters, sort, dir, limit, cursor: cursors.at(-1) })}`;
   const list = useQuery<LeadPage>({ queryKey: [path], queryFn: () => api<LeadPage>(path), placeholderData: keepPreviousData });
   const rows = list.data?.data ?? [];
   const total = list.data?.total ?? 0;
@@ -137,7 +141,7 @@ export function LeadsPage() {
   }, [loaded]);
 
   // A seleção atravessa as páginas; muda o filtro, começa de novo.
-  const picked = JSON.stringify(filters);
+  const picked = JSON.stringify(query_filters);
   const [selection, setSelection] = useState<{ filters: string; ids: number[] }>({ filters: picked, ids: [] });
   const selected = selection.filters === picked ? selection.ids : [];
   const choose = (ids: number[], on: boolean) => {
@@ -181,7 +185,7 @@ export function LeadsPage() {
 
   const exportCsv = async (only?: number[]) => {
     try {
-      const all = await api<{ data: any[] }>(`/leads/export${qs(only ? { ids: only.join(",") } : filters)}`);
+      const all = await api<{ data: any[] }>(`/leads/export${qs(only ? { ids: only.join(",") } : query_filters)}`);
       const csv = toCsv([COLUMNS.map((c) => c.title), ...all.data.map((row) => COLUMNS.map((c) => c.value(row)))]);
       const link = document.createElement("a");
       link.href = URL.createObjectURL(new Blob(["﻿", csv], { type: "text/csv;charset=utf-8" }));
@@ -220,6 +224,7 @@ export function LeadsPage() {
       actions={may.manageLeads && <button type="button" className="btn btn-primary" onClick={() => modal((close) => <LeadModal onClose={close} />)}><CirclePlus size={16} /> Novo cliente</button>}
     >
       <div className="green-crm-content-panel">
+        {panel.banner}
         <div className="datatable-tools mb-2">
           <input className="form-control search-filter" type="search" placeholder="Nome, telefone, e-mail ou código" aria-label="Buscar clientes" value={term} onChange={(e) => setTerm(e.target.value)} />
           {may.transferLeads && (

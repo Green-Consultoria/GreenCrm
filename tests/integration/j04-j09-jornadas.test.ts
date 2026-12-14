@@ -78,6 +78,6 @@ describe("J09 · pendência resolvida, anúncio vinculado, painel e ROI sem gast
     expect(april.data).toMatchObject({ total_sales: 1, total_sale_value: "800.00", commission_expected: "600.00" });
     const period = (await admin.get(`/api/dashboard?operator_id=${amil}&date_from=2026-04-01&date_to=2026-05-31`)).body;
     expect(period.data).toMatchObject({ total_sales: 1, commission_expected: expected });
-    expect((await admin.get("/api/dashboard?date_from=2001-01-01&date_to=2001-01-31")).body.data).toMatchObject({ total_sales: 0, total_sale_value: "0.00", average_ticket: "0.00" });
+    expect((await admin.get("/api/dashboard?date_from=2001-01-01&date_to=2001-01-31")).body.data).toMatchObject({ total_sales: 0, total_sale_value: "0.00", average_ticket: null });
   });
 });

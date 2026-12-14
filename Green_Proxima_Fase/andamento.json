@@ -283,9 +283,9 @@
     "id": "G36",
     "fase": "05",
     "nome": "Dashboard por perfil",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_revisao",
+    "evidencia": "docs/evolucao/G36.md; D-077; F15 e F18; tests/integration/g36-painel.test.ts; tests/e2e/j32-painel.spec.ts",
+    "proxima_acao": "Gerência e financeiro conferirem a base de cada indicador e a separação entre atrasadas e hoje."
   },
   {
     "id": "G37",

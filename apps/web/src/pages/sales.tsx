@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Check, CircleCheck, CirclePlus, CircleX, DollarSign, Eye, List, Pencil, RefreshCw, Repeat, Search, Upload } from "lucide-react";
 import { addMonths, checklistProgress, CHECKLIST_STATUSES, competence, formatDate, formatMoney, IMPLANTATION_STATUSES, MONTH_NAMES, modalRatesFromMultiplier, parseMoney, SALE_STATUSES } from "@green/domain";
 import { api, newKey, post, qs } from "../api";
+import { usePanel } from "../panel";
 import { useAbilities, useSession } from "../session";
 import { DataTable, useServerList, type Column } from "../table";
 import { ImportModal } from "./import-modal";
@@ -432,7 +433,8 @@ export function SalesPage() {
   const lookups = useLookups();
   const filters = useFields({});
   const [applied, setApplied] = useState<Record<string, unknown>>({});
-  const list = useServerList("/sales", applied, "vendas");
+  const panel = usePanel();
+  const list = useServerList("/sales", { ...applied, ...panel.filters }, "vendas");
 
   const badge = (map: Record<string, { label: string; badge: string }>, value: string) => <Badge className={map[value]?.badge ?? "bg-secondary"}>{map[value]?.label ?? value}</Badge>;
 
@@ -489,6 +491,7 @@ export function SalesPage() {
       }
     >
       <div className="green-crm-content-panel">
+        {panel.banner}
         <form className="row align-items-end" onSubmit={(e) => { e.preventDefault(); setApplied({ ...filters.values }); }}>
           <Field label="De" col={2}><input className="form-control" type="date" {...filters.bind("date_from")} /></Field>
           <Field label="Até" col={2}><input className="form-control" type="date" {...filters.bind("date_to")} /></Field>

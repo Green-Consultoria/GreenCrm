@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { ArrowLeft, Check, CircleCheck, CirclePlus, Columns2, Pencil, Send, ShoppingCart, Trash2 } from "lucide-react";
 import { formatDate, formatMoney, formatNumber, QUOTE_STATUSES } from "@green/domain";
 import { ApiError, del, post } from "../api";
+import { usePanel } from "../panel";
 import { useAbilities, useSession } from "../session";
 import { SaleSummary } from "./sales";
 import { DataTable, useServerList, type Column } from "../table";
@@ -209,7 +210,8 @@ export function QuotesPage() {
   const modal = useModal();
   const action = useAction();
   const [status, setStatus] = useState("");
-  const list = useServerList("/quotes", { status }, "cotacoes");
+  const panel = usePanel();
+  const list = useServerList("/quotes", { status, ...panel.filters }, "cotacoes");
 
   const columns: Column<any>[] = [
     { title: "Código", field: "code", value: (q) => q.quote_code || `#${q.id}`, sort: (q) => q.id, cell: (q) => <Link to={`/green_crm/quote/${q.id}`}>{q.quote_code || `#${q.id}`}</Link> },
@@ -241,6 +243,7 @@ export function QuotesPage() {
       actions={may.manageSales && <button type="button" className="btn btn-primary" onClick={() => modal((close) => <QuoteModal onClose={close} />)}><CirclePlus size={16} /> Nova cotação</button>}
     >
       <div className="green-crm-content-panel">
+        {panel.banner}
         <DataTable
           columns={columns}
           server={list}

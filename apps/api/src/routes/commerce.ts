@@ -6,7 +6,7 @@ import { body, done, param, query, saved } from "./util";
 /** R027–R029, R034–R066. Permissões em ../access.ts. */
 export function commerceRoutes(app: FastifyInstance, db: Database) {
   // Cotações
-  app.get("/quotes", async (r) => listResponse(db, r.user, "quote", queries.quoteList(r.user, { status: query(r).status }), query(r)));
+  app.get("/quotes", async (r) => listResponse(db, r.user, "quote", queries.quoteList(r.user, query(r)), query(r)));
   app.get("/quotes/:id", async (r) => quotes.quoteComparison(db, r.user, param(r)));
   app.post("/quotes", async (r) => saved(await quotes.saveQuote(db, r.user, body(r)), "Cotacao salva."));
   app.get("/quote-options/:id", async (r) => ({ data: await quotes.getOption(db, r.user, param(r)) }));

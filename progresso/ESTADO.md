@@ -37,10 +37,10 @@ G24 a G31 em revisão (docs/evolucao/G24.md a G31.md; migrações 0013 a 0017). 
 F12 e F13 tratados no G31.
 
 Em curso: passo 6 (G32 a G38). Mudança monetária ou migração de saldos depende de autorização de negócio.
-G32 a G35 em revisão (docs/evolucao/G32.md a G35.md; migrações 0018 e 0019), sem mudar cálculo; unidade e
-integração 450/450; navegador (J08, paridade, telas) 40/40.
-Próximo: G36 (dashboard por perfil). A suíte completa do navegador não roda inteira desde o G31: rodar antes do
-relatório final.
+G32 a G36 em revisão (docs/evolucao/G32.md a G36.md; migrações 0018 e 0019), sem mudar cálculo de comissão;
+unidade e integração 460/460; navegador (J09, J32, paridade, telas) 46/46.
+Próximo: G37 (marketing e retorno, com F17). A suíte completa do navegador não roda inteira desde o G31: rodar
+antes do relatório final.
 
 ## Decisões reversíveis da fase 3
 1. Alcance por domínio (carteira, vendas, financeiro): nenhum, próprios, equipes gerenciadas, todos. Cargo,

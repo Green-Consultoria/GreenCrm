@@ -5,6 +5,7 @@ import { Check, CirclePlus, Pencil, Search, Trash2 } from "lucide-react";
 import { formatDate, PRIORITIES, TASK_PURPOSES, TASK_STATUSES } from "@green/domain";
 import { api, del, post, qs } from "../api";
 import { SearchBox, type SearchItem } from "../search-box";
+import { usePanel } from "../panel";
 import { useSession } from "../session";
 import { DataTable, useServerList, type Column } from "../table";
 import { Badge, dateTimeInput, entries, Field, FormModal, IconButton, Modal, Options, Page, useAction, useApi, useFields, useFresh, useModal } from "../ui";
@@ -64,7 +65,8 @@ export function TasksPage() {
   const [params, setParams] = useSearchParams();
   const view = VIEWS.find(([key]) => key === params.get("visao"))?.[0] ?? "";
   // A visão já recorta pelo vencimento: o filtro de vencimento só vale em "Todas".
-  const list = useServerList("/tasks", view ? { ...applied, due_filter: "", view } : applied, "tarefas");
+  const panel = usePanel();
+  const list = useServerList("/tasks", { ...(view ? { ...applied, due_filter: "", view } : applied), ...panel.filters }, "tarefas");
   const overdue = (t: any) => !!t.due_date && OPEN.includes(t.status) && new Date(t.due_date.replace(" ", "T")).getTime() < Date.now();
 
   const columns: Column<any>[] = [
@@ -102,6 +104,7 @@ export function TasksPage() {
         ))}
       </ul>
       <div className="green-crm-content-panel">
+        {panel.banner}
         <form className="row align-items-end" onSubmit={(e) => { e.preventDefault(); setApplied({ ...filters.values }); }}>
           {select("Responsável", "responsible_id", (meta.data?.members ?? []).map((m) => ({ id: m.id, label: m.name })))}
           {select("Status", "status", options(TASK_STATUSES))}

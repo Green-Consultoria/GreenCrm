@@ -7,6 +7,7 @@ import type { Viewer } from "../viewer";
 import { audit } from "./audit";
 import { addSystemInteraction, findLeadIds, getLead, pageLeads, proposedByStatus, requireLead, requireReason, sameMoment, settleFollowup, validPriority, type Input } from "./leads";
 import { listStatuses } from "./catalog";
+import { restrictToPanel, TASK_TODAY } from "./panel";
 import { requireAssignee, taskWhere } from "./scope";
 import { isLostStatus, isWonStatus, transitionLead } from "./status";
 
@@ -14,9 +15,9 @@ export { isLostStatus, isWonStatus };
 
 const OPEN = "t.status in ('aberta','em_andamento')";
 const isOpen = (status: unknown) => status === "aberta" || status === "em_andamento";
-/** Visões da agenda. Vencimento de hoje fica em "Hoje" mesmo depois da hora, e também em "Atrasadas". */
+/** Visões da agenda, sem sobreposição (F18): o que venceu mais cedo hoje está em "Atrasadas", não em "Hoje". */
 const VIEWS: Record<string, string> = {
-  hoje: `${OPEN} and t.due_date::date = current_date`,
+  hoje: `${OPEN} and ${TASK_TODAY}`,
   atrasadas: `${OPEN} and t.due_date < now()`,
   proximas: `${OPEN} and t.due_date::date > current_date`,
   concluidas: "t.status = 'concluida'",
@@ -80,6 +81,7 @@ export function taskList(viewer: Viewer, filters: Input = {}): ListSql {
     const term = w.param(search);
     w.add(`green.contains(t.title,${term}) or green.contains(t.description,${term}) or green.contains(c.name,${term}) or green.contains(l.lead_code,${term})`);
   }
+  restrictToPanel(w, viewer, filters, "tasks");
   return {
     sql: `select t.*, l.lead_code, c.name as client_name, ${RESPONSIBLE}
        from green.tasks t

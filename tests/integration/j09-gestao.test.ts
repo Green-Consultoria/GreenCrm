@@ -145,7 +145,7 @@ describe("R001–R003 · painel", () => {
     expect(body.blocks.funnel_by_status.reduce((s: number, r: any) => s + r.total, 0)).toBe(3);
 
     const filtered = (await admin.get(`/api/dashboard?operator_id=${amil}&date_from=2026-01-01&date_to=2026-01-07`)).body;
-    expect(filtered.data).toMatchObject({ total_sales: 1, total_sale_value: "700.00", total_leads: 0, conversion_rate: 0 });
+    expect(filtered.data).toMatchObject({ total_sales: 1, total_sale_value: "700.00", total_leads: 0, conversion_rate: null });
     expect(filtered.filters).toMatchObject({ date_from: "2026-01-01", operator_id: amil });
   });
 

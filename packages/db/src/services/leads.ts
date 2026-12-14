@@ -6,6 +6,7 @@ import type { Viewer } from "../viewer";
 import { audit, logChanges } from "./audit";
 import { statusIdByTitle } from "./catalog";
 import { findExistingClient, flagClientMatches, flagRepeatedOpportunity, PLACEHOLDER_NAME, type Incoming } from "./identity";
+import { restrictToPanel } from "./panel";
 import { guardClient, leadWhere, requireAssignee, sharedBeyond, teamOf } from "./scope";
 import { checkTransition, getStatus, transitionLead } from "./status";
 
@@ -87,6 +88,7 @@ function leadFilters(viewer: Viewer, filters: Input, found: number[] | null): Wh
   }
 
   if (found) w.add(`l.id = any(${w.param(found)}::int[])`);
+  restrictToPanel(w, viewer, filters, "leads");
   return w;
 }
 

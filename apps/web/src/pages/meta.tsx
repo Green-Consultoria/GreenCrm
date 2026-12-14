@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { ArrowLeft, Check, Clock, Copy, Eye, Link2, MessageCircle, RefreshCw, Settings, Share2, TriangleAlert, UserPlus } from "lucide-react";
 import { formatDate } from "@green/domain";
 import { api, post } from "../api";
+import { usePanel } from "../panel";
 import { useSession } from "../session";
 import { DataTable, useServerList, type Column } from "../table";
 import { Badge, Field, IconButton, Loading, Modal, Options, Page, useAction, useFields, useFresh, useModal, useToast } from "../ui";
@@ -119,7 +120,8 @@ export function MetaLeadsPage() {
   const filters = useFields({});
   const [requested, setRequested] = useState<number | null>(null);
   const [asking, setAsking] = useState(false);
-  const list = useServerList("/meta/leads", filters.values, "leads-meta");
+  const panel = usePanel();
+  const list = useServerList("/meta/leads", { ...filters.values, ...panel.filters }, "leads-meta");
   const { metaSync, admin } = me.abilities;
 
   const sync = async () => {
@@ -199,6 +201,7 @@ export function MetaLeadsPage() {
       }
     >
       <div className="green-crm-content-panel">
+        {panel.banner}
         {overview.data && !overview.data.token_configured && (
           <div className="alert alert-warning">
             Page Access Token de produção ainda não configurado no ambiente do servidor.{" "}

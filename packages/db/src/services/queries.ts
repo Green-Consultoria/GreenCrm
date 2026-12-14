@@ -3,6 +3,7 @@ import { can, text, toInt, CHECKLIST_ITEMS } from "@green/domain";
 import { Where, type Db, type Row } from "../db";
 import { all, shownDate, type ListSql } from "../paging";
 import type { Viewer } from "../viewer";
+import { restrictToPanel } from "./panel";
 import { financeWhere, leadWhere, saleWhere } from "./scope";
 
 export type Filters = Record<string, unknown>;
@@ -16,6 +17,7 @@ export function quoteList(viewer: Viewer, filters: Filters = {}): ListSql {
   }
   const status = text(filters.status);
   if (status) w.add(`q.status=${w.param(status)}`);
+  restrictToPanel(w, viewer, filters, "quotes");
   return {
     sql: `select q.*, c.name as client_name, l.lead_code, l.current_paid_value, l.current_plan_name, l.owner_id, l.client_id, l.deleted as lead_archived,
             o.plan_name as selected_plan_name, o.monthly_value as selected_monthly_value, o.is_selected,
@@ -77,6 +79,7 @@ export function saleList(viewer: Viewer, filters: Filters = {}): ListSql {
     const term = w.param(search);
     w.add(`green.contains(s.sale_code,${term}) or green.contains(c.name,${term}) or green.contains(l.lead_code,${term}) or green.contains(s.contract_number,${term})`);
   }
+  restrictToPanel(w, viewer, filters, "sales");
   return {
     sql: `select s.*, c.name as client_name, l.lead_code, op.name as operator_name, p.name as plan_registered_name,
             g.name as commission_grade_name, gv.version_name as commission_grade_version_name,

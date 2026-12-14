@@ -183,6 +183,8 @@ input, select, textarea { color-scheme: light; }
 .green-pagination { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .green-pagination > span:first-child { margin-right: auto; }
 .green-simple-table { --green-crm-table-min: 0; }
+/* Blocos do painel em duas colunas: sem largura mínima, para as últimas colunas não ficarem escondidas. */
+.green-board-table { --green-crm-table-min: 0; }
 .green-card-sort { display: none; }
 .green-table-leads { --green-crm-table-min: 1860px; }
 .green-table-sales { --green-crm-table-min: 1660px; }
@@ -214,6 +216,8 @@ input, select, textarea { color-scheme: light; }
 .green-crm-kpi-widget .widget-icon.bg-warning { background: var(--warning-bg) !important; color: var(--warning-text); }
 .green-crm-kpi-widget .widget-icon.bg-danger { background: var(--danger-bg) !important; color: var(--danger-text); }
 .green-crm-kpi-widget .widget-details { min-width: 0; }
+.green-kpi-link { color: inherit; display: block; height: calc(100% - 14px); text-decoration: none; }
+.green-kpi-link:hover, .green-kpi-link:focus-visible { border-color: var(--success-text); }
 .green-crm-kpi-widget .widget-details h1 { font-size: clamp(18px, 1.5vw, 22px); margin: 0; }
 .green-crm-kpi-widget .widget-details span { color: var(--text-muted); }
 

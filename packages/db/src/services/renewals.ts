@@ -10,6 +10,7 @@ import { statusIdByTitle } from "./catalog";
 import { CANCELLED_SALE, today } from "./commissions";
 import { getCalendar } from "./calendar";
 import { addSystemInteraction, getLead, leadCode, type Input } from "./leads";
+import { panelFilters } from "./panel";
 import { guardSale, leadWhere, requireAssignee, saleWhere, teamOf } from "./scope";
 
 const clamp = (value: unknown, fallback: number, max: number) => Math.min(Math.max(toInt(value) || fallback, 1), max);
@@ -31,7 +32,11 @@ const renewedBy = (of: string, column: string) =>
   `(select n.${column} from green.sales n join green.leads nl on nl.id=n.lead_id
      where nl.renewal_of_sale_id=${of} and ${live("n")} order by n.id desc limit 1)`;
 
-export function renewalList(viewer: Viewer, filters: Input = {}): ListSql {
+export function renewalList(viewer: Viewer, input: Input = {}): ListSql {
+  // Aberta pelo cartão do painel: o mesmo recorte que ele contou.
+  const card = text(input.painel);
+  if (card && card !== "upcoming_renewals") throw new BusinessError("Esse recorte do painel não vale para esta lista.", 422);
+  const filters: Input = card ? { ...panelFilters(input), fidelity_days: 90 } : input;
   const inactiveDays = clamp(filters.inactive_days, 30, 365);
   const fidelityDays = clamp(filters.fidelity_days, 90, 730);
   const w = new Where(); // parâmetros compartilhados pelas duas partes do UNION

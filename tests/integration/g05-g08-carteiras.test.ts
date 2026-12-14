@@ -120,7 +120,8 @@ describe("G05–G08 · lista, total e navegação por alcance", () => {
     expect(await totals("lia")).toMatchObject({ total_leads: 5, total_sales: 1 });
     expect(await totals("caio")).toMatchObject({ total_leads: 2, total_sales: 1 });
     expect(await totals("bruno")).toMatchObject({ total_leads: 2, total_sales: 0 });
-    expect(await totals("semalcance")).toMatchObject({ total_leads: 0, total_sales: 0 });
+    // G36: sem alcance o indicador nem vai na resposta, em vez de vir zerado.
+    for (const key of ["total_leads", "total_sales", "total_sale_value"]) expect(await totals("semalcance")).not.toHaveProperty(key);
   });
 });
 
@@ -175,7 +176,7 @@ describe("perfis sem carteira", () => {
     expect((await who.mara!.get(`/api/meta/leads/${rows[0].id}`)).body.data).toMatchObject({ full_name: null, lead_code: null });
     expect((await who.mara!.get("/api/ads/campaign")).status).toBe(200);
     expect((await who.mara!.get("/api/ads/roi")).body.data).toEqual([]);
-    expect((await who.mara!.get("/api/dashboard")).body.data.total_leads).toBe(0);
+    expect((await who.mara!.get("/api/dashboard")).body.data).not.toHaveProperty("total_leads");
   });
 
   it("sem permissão de comissão, o consultor não recebe valores nem pela venda nem pela ficha", async () => {
@@ -187,7 +188,7 @@ describe("perfis sem carteira", () => {
     expect(sale.commissions).toEqual([]);
     for (const field of ["commission_status", "total_commission_multiplier", "bonus_amount", "commission_grade_id"]) expect(sale.sale, field).not.toHaveProperty(field);
     expect(sale.sale.notes).toContain("Negociação direta");
-    expect((await caio.get("/api/dashboard")).body.data.commission_expected).toBeNull();
+    expect((await caio.get("/api/dashboard")).body.data).not.toHaveProperty("commission_expected");
     expect((await caio.get("/api/lookups")).body.grades).toEqual([]);
   });
 

@@ -1,47 +1,19 @@
 /** index.php, dashboard_cards.php e partials/dashboard_management.php. */
 import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
-import {
-  Activity, Calendar, CircleAlert, CircleCheck, CirclePlus, Clock, CreditCard, DollarSign, Eye, FileText, Filter, OctagonAlert, Percent, PhoneOff,
-  RefreshCw, Share2, ShoppingCart, SquareCheck, Thermometer, TrendingUp, TriangleAlert, Upload, UserPlus, Users, XCircle, type LucideIcon,
-} from "lucide-react";
+import { CirclePlus, Eye, Filter, RefreshCw, Share2, ShoppingCart, Upload, Users, XCircle, type LucideIcon } from "lucide-react";
 import { formatDate, formatMoney, formatNumber, TEMPERATURES } from "@green/domain";
 import { qs } from "../api";
+import { PANEL_CARDS, PANEL_FILTERS, panelLink, periodText, type CardGroup, type PanelCard } from "../panel";
 import { useSession } from "../session";
 import { Field, IconButton, Loading, Options, Page, useApi, useFields, useLookups, useModal } from "../ui";
 import { ImportModal } from "./import-modal";
 import { LeadModal } from "./lead-modals";
 import { SaleModal } from "./sales";
 
-const FILTERS = ["date_from", "date_to", "source_id", "consultant_id", "operator_id", "status_id", "temperature"] as const;
-
-type Kind = "int" | "money" | "percent";
-const CARDS: [key: string, label: string, icon: LucideIcon, color: string, kind: Kind][] = [
-  ["total_leads", "Leads no período", Users, "primary", "int"],
-  ["leads_novos", "Leads novos", UserPlus, "info", "int"],
-  ["leads_quentes", "Leads quentes", Thermometer, "danger", "int"],
-  ["leads_sem_contato", "Leads sem contato", PhoneOff, "warning", "int"],
-  ["leads_qualificados", "Leads qualificados", CircleCheck, "success", "int"],
-  ["tasks_today", "Tarefas para hoje", Calendar, "info", "int"],
-  ["meta_processed", "Meta Ads processados", Share2, "primary", "int"],
-  ["meta_errors", "Meta Ads com erro", OctagonAlert, "danger", "int"],
-  ["proposals_sent", "Propostas enviadas", FileText, "info", "int"],
-  ["total_sales", "Vendas fechadas", ShoppingCart, "success", "int"],
-  ["conversion_rate", "Taxa lead para venda", Percent, "info", "percent"],
-  ["total_sale_value", "Valor vendido", TrendingUp, "success", "money"],
-  ["average_ticket", "Ticket medio", CreditCard, "info", "money"],
-  ["commission_expected", "Comissao prevista", DollarSign, "primary", "money"],
-  ["commission_received", "Comissao recebida", SquareCheck, "success", "money"],
-  ["commission_open", "Comissao em aberto", Clock, "warning", "money"],
-  ["commission_overdue", "Comissao vencida", TriangleAlert, "danger", "money"],
-  ["commission_difference", "Diferença previsto x recebido", Activity, "info", "money"],
-  ["pending_implantations", "Implantações pendentes", CircleAlert, "warning", "int"],
-  ["upcoming_renewals", "Reajustes próximos", RefreshCw, "info", "int"],
-  ["overdue_tasks", "Tarefas atrasadas", TriangleAlert, "danger", "int"],
-];
-
-const format = (value: unknown, kind: Kind) =>
-  kind === "money" ? formatMoney(value as string) : kind === "percent" ? `${formatNumber(value as number)}%` : String(value ?? 0);
+/** Sem base de cálculo o número é "indisponível", não zero. */
+const format = (value: unknown, kind: PanelCard["kind"]) =>
+  value === null ? "Indisponível" : kind === "money" ? formatMoney(value as string) : kind === "percent" ? `${formatNumber(value as number)}%` : String(value);
 
 export function KpiCard({ label, value, icon: Icon, color, col = "col-xl-3 col-sm-6" }: { label: string; value: ReactNode; icon: LucideIcon; color: string; col?: string }) {
   return (
@@ -64,7 +36,7 @@ function Block({ title, wide, rows, empty, columns }: { title: string; wide?: bo
       <div className="green-crm-section-panel">
         <h4>{title}</h4>
         <div className="table-responsive">
-          <table className="table table-hover mb-0 green-crm-table">
+          <table className="table table-hover mb-0 green-crm-table green-board-table">
             <thead><tr>{columns.map((c) => <th key={c.head} className={c.end ? "text-end" : undefined}>{c.head}</th>)}</tr></thead>
             <tbody>
               {rows.map((row, i) => <tr key={i}>{columns.map((c) => <td key={c.head} className={c.end ? "text-end" : undefined}>{c.cell(row)}</td>)}</tr>)}
@@ -102,12 +74,59 @@ function FilterPanel({ current, onApply }: { current: Record<string, string>; on
   );
 }
 
+interface Board {
+  data: Record<string, any>;
+  blocks: Record<string, any[] | undefined>;
+  filters: Record<string, unknown>;
+  updated_at: string;
+  access: { leads: boolean; sales: boolean; commissions: boolean; meta: boolean };
+}
+
+/** O cartão leva à lista com os mesmos registros que ele contou. Indicador sem acesso não vem na resposta. */
+function Cards({ group, board }: { group: CardGroup; board: Board }) {
+  return (
+    <div className="row">
+      {PANEL_CARDS.filter((c) => c.group === group && c.key in board.data).map((c) => (
+        <div key={c.key} className="col-xl-3 col-sm-6">
+          <Link to={panelLink(c, board.filters)} className="card green-crm-kpi-widget green-kpi-link" data-testid={`card-${c.key}`}>
+            <div className="green-crm-kpi-content">
+              <div className={`widget-icon bg-${c.color}`}><c.icon size={20} aria-hidden /></div>
+              <div className="widget-details">
+                <h1>{format(board.data[c.key], c.kind)}</h1>
+                <span>{c.label}</span>
+                <small className="d-block text-off">
+                  {c.key === "conversion_rate" ? `${board.data.converted_leads} de ${board.data.total_leads}. ` : ""}
+                  {c.key === "total_sales" && board.data.direct_sales > 0 ? `${board.data.direct_sales} sem oportunidade. ` : ""}
+                  {c.base}
+                </small>
+              </div>
+            </div>
+          </Link>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Section({ title, note, action, children }: { title: string; note: string; action?: ReactNode; children: ReactNode }) {
+  return (
+    <section aria-label={title} className="mt-3">
+      <div className="d-flex flex-wrap align-items-baseline gap-2 mb-2">
+        <h2 className="h5 mb-0">{title}</h2>
+        <span className="text-off small">{note}</span>
+        {action && <span className="ms-auto">{action}</span>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 export function DashboardPage() {
   const modal = useModal();
   const { me } = useSession();
   const [params, setParams] = useSearchParams();
-  const current = Object.fromEntries(FILTERS.map((k) => [k, params.get(k) ?? ""]));
-  const board = useApi<{ data: Record<string, any>; blocks: Record<string, any[]>; access: { commissions: boolean; meta: boolean } }>(`/dashboard${qs(current)}`);
+  const current = Object.fromEntries(PANEL_FILTERS.map((k) => [k, params.get(k) ?? ""]));
+  const board = useApi<Board>(`/dashboard${qs(current)}`);
 
   return (
     <Page
@@ -125,76 +144,96 @@ export function DashboardPage() {
     >
       <div className="green-crm-content-panel">
         <FilterPanel key={params.toString()} current={current} onApply={(values) => setParams(new URLSearchParams(Object.entries(values).filter(([, v]) => v)))} />
-        <div className="text-off small mb-2">O período considera a criação dos leads, a data das vendas e o vencimento de comissões e tarefas.</div>
         <Loading query={board}>
-          {({ data, blocks, access }) => (
-            <>
-              <div className="row">
-                {/* Indicador que a pessoa não pode ver some, em vez de aparecer zerado. */}
-                {CARDS.filter(([key]) => (access.commissions || !key.startsWith("commission_")) && (access.meta || !key.startsWith("meta_"))).map(([key, label, icon, color, kind]) => (
-                  <KpiCard key={key} label={label} icon={icon} color={color} value={format(data[key], kind)} />
-                ))}
-              </div>
-              <div className="row mt-3">
-                <Block title="Leads por status" rows={blocks.funnel_by_status!} empty="Nenhum lead no periodo." columns={[
-                  { head: "Status", cell: (r) => r.label },
-                  { head: "Leads", end: true, cell: (r) => r.total },
-                ]} />
-                <Block title="Leads por origem" rows={blocks.leads_by_source!} empty="Nenhum lead por origem." columns={[
-                  { head: "Origem", cell: (r) => r.label },
-                  { head: "Leads", end: true, cell: (r) => r.total },
-                ]} />
-                <Block title="Vendas por operadora" rows={blocks.sales_by_operator!} empty="Nenhuma venda por operadora." columns={[
-                  { head: "Operadora", cell: (r) => r.label },
-                  { head: "Vendas", end: true, cell: (r) => r.total_sales },
-                  { head: "Valor", end: true, cell: (r) => formatMoney(r.total_value) },
-                ]} />
-                {access.commissions && (
-                  <>
-                  <Block title="Comissão por competência" rows={blocks.commission_by_competence!} empty="Nenhuma comissao no filtro." columns={[
-                    { head: "Competencia", cell: (r) => (r.due_year ? `${String(r.due_month).padStart(2, "0")}/${r.due_year}` : "Anteriores") },
-                    { head: "Prevista", end: true, cell: (r) => formatMoney(r.expected_amount) },
-                    { head: "Recebida", end: true, cell: (r) => formatMoney(r.received_amount) },
-                  ]} />
-                  <Block title="Comissões por parceiro/grade" rows={blocks.commission_by_partner!} empty="Nenhuma comissao por parceiro." columns={[
-                    { head: "Grade", cell: (r) => r.label },
-                    { head: "Parceiro", cell: (r) => r.partner_name || "-" },
-                    { head: "Prevista", end: true, cell: (r) => formatMoney(r.expected_amount) },
-                    { head: "Recebida", end: true, cell: (r) => formatMoney(r.received_amount) },
-                  ]} />
-                  <Block title="Comissões por operadora" rows={blocks.commission_by_operator!} empty="Nenhuma comissao por operadora." columns={[
-                    { head: "Operadora", cell: (r) => r.label },
-                    { head: "Prevista", end: true, cell: (r) => formatMoney(r.expected_amount) },
-                    { head: "Recebida", end: true, cell: (r) => formatMoney(r.received_amount) },
-                  ]} />
-                  </>
+          {(result) => {
+            const { blocks } = result;
+            const period = periodText(result.filters.date_from as string, result.filters.date_to as string);
+            return (
+              <>
+                <div className="text-off small" data-testid="panel-updated">Período: {period} · Atualizado em {formatDate(result.updated_at, true)}</div>
+
+                <Section title="Fila de trabalho" note="O que está aberto agora." action={<Link to="/green_crm/my_day">Abrir Meu dia</Link>}>
+                  <Cards group="fila" board={result} />
+                  <div className="row">
+                    <Block wide title="Tarefas atrasadas" rows={blocks.overdue_tasks!} empty="Nenhuma tarefa atrasada." columns={[
+                      { head: "Tarefa", cell: (r) => r.title },
+                      { head: "Cliente", cell: (r) => r.client_name || "-" },
+                      { head: "Vencimento", cell: (r) => formatDate(r.due_date, true) },
+                      { head: "Responsavel", cell: (r) => r.responsible_name || "-" },
+                      { head: "Acao", cell: (r) => (r.lead_id ? <OpenLead id={r.lead_id} /> : <span className="text-off">-</span>) },
+                    ]} />
+                  </div>
+                </Section>
+
+                <Section title="Gestão no período" note={`Período: ${period}.`}>
+                  <Cards group="gestao" board={result} />
+                  <div className="row mt-3">
+                    {blocks.funnel_by_status && (
+                      <Block title="Leads por status" rows={blocks.funnel_by_status} empty="Nenhum lead no periodo." columns={[
+                        { head: "Status", cell: (r) => r.label },
+                        { head: "Leads", end: true, cell: (r) => r.total },
+                      ]} />
+                    )}
+                    {blocks.leads_by_source && (
+                      <Block title="Leads por origem" rows={blocks.leads_by_source} empty="Nenhum lead por origem." columns={[
+                        { head: "Origem", cell: (r) => r.label },
+                        { head: "Leads", end: true, cell: (r) => r.total },
+                      ]} />
+                    )}
+                    {blocks.sales_by_operator && (
+                      <Block title="Vendas por operadora" rows={blocks.sales_by_operator} empty="Nenhuma venda por operadora." columns={[
+                        { head: "Operadora", cell: (r) => r.label },
+                        { head: "Vendas", end: true, cell: (r) => r.total_sales },
+                        { head: "Valor", end: true, cell: (r) => formatMoney(r.total_value) },
+                      ]} />
+                    )}
+                    {blocks.pending_implantations && (
+                      <Block title="Implantações pendentes" rows={blocks.pending_implantations} empty="Nenhuma implantacao pendente." columns={[
+                        { head: "Venda", cell: (r) => r.sale_code || `SALE-${r.id}` },
+                        { head: "Cliente", cell: (r) => r.client_name },
+                        { head: "Operadora", cell: (r) => r.operator_name || "-" },
+                        { head: "Progresso", cell: (r) => `${r.completed_items}/${r.total_items}` },
+                        { head: "Acao", cell: (r) => <IconButton title="Abrir venda" onClick={() => modal((close) => <SaleModal id={r.id} onClose={close} />)}><Eye size={16} /></IconButton> },
+                      ]} />
+                    )}
+                    <Block title="Reajustes próximos" rows={blocks.upcoming_renewals!} empty="Nenhum reajuste proximo." columns={[
+                      { head: "Cliente", cell: (r) => r.client_name },
+                      { head: "Operadora", cell: (r) => r.operator_name || "-" },
+                      { head: "Fidelidade", cell: (r) => formatDate(r.fidelity_until) },
+                      { head: "Follow-up", cell: (r) => formatDate(r.next_followup_at, true) },
+                      { head: "Acao", cell: (r) => (r.sale_id
+                        ? <Link to={`/green_crm/sales/${r.sale_id}`} className="btn btn-sm btn-default" title="Abrir venda" aria-label="Abrir venda"><Eye size={16} /></Link>
+                        : <OpenLead id={r.lead_id} />) },
+                    ]} />
+                  </div>
+                </Section>
+
+                {result.access.commissions && (
+                  <Section title="Financeiro" note={`Comissões pelo vencimento. Período: ${period}.`}>
+                    <Cards group="financeiro" board={result} />
+                    <div className="row mt-3">
+                      <Block title="Comissão por competência" rows={blocks.commission_by_competence!} empty="Nenhuma comissao no filtro." columns={[
+                        { head: "Competencia", cell: (r) => (r.due_year ? `${String(r.due_month).padStart(2, "0")}/${r.due_year}` : "Anteriores") },
+                        { head: "Prevista", end: true, cell: (r) => formatMoney(r.expected_amount) },
+                        { head: "Recebida", end: true, cell: (r) => formatMoney(r.received_amount) },
+                      ]} />
+                      <Block title="Comissões por parceiro/grade" rows={blocks.commission_by_partner!} empty="Nenhuma comissao por parceiro." columns={[
+                        { head: "Grade", cell: (r) => r.label },
+                        { head: "Parceiro", cell: (r) => r.partner_name || "-" },
+                        { head: "Prevista", end: true, cell: (r) => formatMoney(r.expected_amount) },
+                        { head: "Recebida", end: true, cell: (r) => formatMoney(r.received_amount) },
+                      ]} />
+                      <Block title="Comissões por operadora" rows={blocks.commission_by_operator!} empty="Nenhuma comissao por operadora." columns={[
+                        { head: "Operadora", cell: (r) => r.label },
+                        { head: "Prevista", end: true, cell: (r) => formatMoney(r.expected_amount) },
+                        { head: "Recebida", end: true, cell: (r) => formatMoney(r.received_amount) },
+                      ]} />
+                    </div>
+                  </Section>
                 )}
-                <Block title="Implantações pendentes" rows={blocks.pending_implantations!} empty="Nenhuma implantacao pendente." columns={[
-                  { head: "Venda", cell: (r) => r.sale_code || `SALE-${r.id}` },
-                  { head: "Cliente", cell: (r) => r.client_name },
-                  { head: "Operadora", cell: (r) => r.operator_name || "-" },
-                  { head: "Progresso", cell: (r) => `${r.completed_items}/${r.total_items}` },
-                  { head: "Acao", cell: (r) => <IconButton title="Abrir venda" onClick={() => modal((close) => <SaleModal id={r.id} onClose={close} />)}><Eye size={16} /></IconButton> },
-                ]} />
-                <Block title="Reajustes próximos" rows={blocks.upcoming_renewals!} empty="Nenhum reajuste proximo." columns={[
-                  { head: "Cliente", cell: (r) => r.client_name },
-                  { head: "Operadora", cell: (r) => r.operator_name || "-" },
-                  { head: "Fidelidade", cell: (r) => formatDate(r.fidelity_until) },
-                  { head: "Follow-up", cell: (r) => formatDate(r.next_followup_at, true) },
-                  { head: "Acao", cell: (r) => (r.sale_id
-                    ? <Link to={`/green_crm/sales/${r.sale_id}`} className="btn btn-sm btn-default" title="Abrir venda" aria-label="Abrir venda"><Eye size={16} /></Link>
-                    : <OpenLead id={r.lead_id} />) },
-                ]} />
-                <Block wide title="Tarefas atrasadas" rows={blocks.overdue_tasks!} empty="Nenhuma tarefa atrasada." columns={[
-                  { head: "Tarefa", cell: (r) => r.title },
-                  { head: "Cliente", cell: (r) => r.client_name || "-" },
-                  { head: "Vencimento", cell: (r) => formatDate(r.due_date, true) },
-                  { head: "Responsavel", cell: (r) => r.responsible_name || "-" },
-                  { head: "Acao", cell: (r) => (r.lead_id ? <OpenLead id={r.lead_id} /> : <span className="text-off">-</span>) },
-                ]} />
-              </div>
-            </>
-          )}
+              </>
+            );
+          }}
         </Loading>
       </div>
     </Page>
