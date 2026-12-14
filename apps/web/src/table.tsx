@@ -134,6 +134,11 @@ function TableView<T extends Record<string, any>>({
   // A primeira coluna identifica o registro e a de ações não tem valor: as duas ficam sempre.
   const optional = all.filter((c, i) => i > 0 && c.value).map((c) => c.title);
   const columns = all.filter((c) => !(optional.includes(c.title) && hidden.includes(c.title)));
+  // No celular as linhas viram cartões sem cabeçalho: a ordenação passa para uma lista.
+  const sortable = columns.flatMap((c, i) => {
+    const key = sortKey(c, i);
+    return key === null ? [] : [{ key, title: c.title }];
+  });
   const pages = Math.max(1, Math.ceil(total / size));
   return (
     <div className="green-datatable">
@@ -141,6 +146,23 @@ function TableView<T extends Record<string, any>>({
       <div className="datatable-tools mb-2">
         {toolbar}
         <input className="form-control search-filter ms-auto" type="search" placeholder="Buscar" aria-label="Buscar na tabela" value={search} onChange={(e) => onSearch(e.target.value)} />
+        {!!sortable.length && (
+          <select
+            className="form-select green-card-sort"
+            aria-label="Ordenar"
+            value={order ? `${order.key}:${order.direction}` : ""}
+            onChange={(e) => {
+              const [key, direction] = e.target.value.split(":");
+              onOrder(key ? { key, direction: direction === "-1" ? -1 : 1 } : null);
+            }}
+          >
+            <option value="">Ordem padrão</option>
+            {sortable.flatMap(({ key, title }) => [
+              <option key={`${key}:1`} value={`${key}:1`}>{title} ↑</option>,
+              <option key={`${key}:-1`} value={`${key}:-1`}>{title} ↓</option>,
+            ])}
+          </select>
+        )}
         {name && <ColumnChooser titles={optional} hidden={hidden} onChange={setHidden} />}
         {onRefresh && <button type="button" className="btn btn-default" title="Atualizar" aria-label="Atualizar" onClick={onRefresh}><RefreshCw size={16} /></button>}
         {exportName && (
@@ -151,7 +173,7 @@ function TableView<T extends Record<string, any>>({
         )}
       </div>
       <div className="table-responsive green-table-wrap" aria-busy={busy}>
-        <table className={`table green-crm-table ${tableClass}`}>
+        <table className={`table green-crm-table green-card-table ${tableClass}`}>
           <thead>
             <tr>
               {columns.map((c, i) => {
@@ -172,7 +194,11 @@ function TableView<T extends Record<string, any>>({
           <tbody>
             {(rows ?? []).map((row) => (
               <tr key={rowKey(row)}>
-                {columns.map((c, i) => <td key={c.title || i} className={c.className}>{c.cell ? c.cell(row) : c.value?.(row)}</td>)}
+                {columns.map((c, i) => {
+                  const content = c.cell ? c.cell(row) : c.value?.(row);
+                  // No cartão do celular o valor é um item só, mesmo quando vem em vários pedaços.
+                  return <td key={c.title || i} data-green-label={c.title} className={c.className}>{c.className?.includes("option") ? content : <div>{content}</div>}</td>;
+                })}
               </tr>
             ))}
             {!rows?.length && <tr><td colSpan={columns.length} className="text-center text-off">{rows ? emptyText : error ? "-" : "Carregando…"}</td></tr>}
@@ -226,7 +252,7 @@ function ClientTable<T extends Record<string, any>>({ rows, error, ...props }: C
       total={filtered.length}
       search={search}
       onSearch={(value) => { setSearch(value); setPage(1); }}
-      sortKey={(c, i) => (c.value ? String(i) : null)}
+      sortKey={(c) => (c.value ? String(columns.indexOf(c)) : null)}
       order={order}
       onOrder={setOrder}
       size={size}

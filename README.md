@@ -29,6 +29,8 @@ pnpm test                          # domínio, API, banco, papéis e RLS, migra�
 pnpm build
 npx playwright install chromium    # uma vez
 pnpm e2e                           # telas em 1440×900 e 390×844 (usa o build)
+npx playwright test reg-responsivo # cada tela e janela em 1440, 1280, 768 e 390; SHOTS_DIR=<pasta> grava capturas
+pnpm exec tsx scripts/medir-volume.ts 20000   # tempo, bytes e memória com leads sintéticos, em banco próprio
 npm run evidencias                 # roda tudo e refaz progresso/itens.json a partir do que foi observado
 node conferir.mjs                  # contagem de evidências do plano
 ```

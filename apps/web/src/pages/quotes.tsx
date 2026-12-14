@@ -171,7 +171,7 @@ export function QuotesPage() {
 
   const columns: Column<any>[] = [
     { title: "Código", field: "code", value: (q) => q.quote_code || `#${q.id}`, sort: (q) => q.id, cell: (q) => <Link to={`/green_crm/quote/${q.id}`}>{q.quote_code || `#${q.id}`}</Link> },
-    { title: "Cliente", field: "client_name", value: (q) => q.client_name },
+    { title: "Cliente", field: "client_name", className: "green-col-client", value: (q) => q.client_name },
     { title: "Lead", field: "lead_code", value: (q) => q.lead_code || `GREEN-${q.lead_id}`, cell: (q) => <Link to={`/green_crm/lead/${q.lead_id}`}>{q.lead_code || `GREEN-${q.lead_id}`}</Link> },
     { title: "Status", field: "status", value: (q) => q.status, cell: (q) => badge(q.status) },
     { title: "Válida até", field: "valid_until", value: (q) => formatDate(q.valid_until), sort: (q) => q.valid_until ?? "" },

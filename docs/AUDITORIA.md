@@ -35,8 +35,8 @@ Cada item tem teste de regressão em `tests/integration/` (ou `tests/e2e/` quand
   corpo ou token; assinatura do webhook sobre os bytes originais; cofre com AES-256-GCM presa ao registro.
 - **Banco:** 36 tabelas, todas com RLS; `anon`/`authenticated` sem acesso; logins dos processos restritos;
   chaves estrangeiras nas relações de pai e filho; estados limitados por `check`; migrações com checksum.
-- **Responsividade:** 35 endereços e 14 janelas em 1440×900 e 390×844 com textos longos, sem nada cortado ou
-  rolagem lateral (`tests/e2e/reg-responsivo.spec.ts`). Só Chromium: faltam aparelhos reais e Safari.
+- **Responsividade:** 42 endereços e 40 janelas em 1440, 1280, 768 e 390 px com textos longos, sem nada cortado
+  ou rolagem lateral (`tests/e2e/reg-responsivo.spec.ts`). Só Chromium: faltam aparelhos reais e Safari.
 - **Incompleto ou simulado:** não há `TODO`, dado fixo de demonstração nem botão sem ação no produto. O que é
   simulado existe só nos testes: a Graph API do Meta e a assinatura de tokens do Supabase.
 

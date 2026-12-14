@@ -43,7 +43,7 @@ const CARDS: [key: string, label: string, icon: LucideIcon, color: string, kind:
 const format = (value: unknown, kind: Kind) =>
   kind === "money" ? formatMoney(value as string) : kind === "percent" ? `${formatNumber(value as number)}%` : String(value ?? 0);
 
-export function KpiCard({ label, value, icon: Icon, color, col = "col-xl-3 col-md-4 col-sm-6" }: { label: string; value: ReactNode; icon: LucideIcon; color: string; col?: string }) {
+export function KpiCard({ label, value, icon: Icon, color, col = "col-xl-3 col-sm-6" }: { label: string; value: ReactNode; icon: LucideIcon; color: string; col?: string }) {
   return (
     <div className={col}>
       <div className="card green-crm-kpi-widget">

@@ -116,7 +116,7 @@ export function PasswordsPage() {
   };
 
   const columns: Column<any>[] = [
-    { title: "Acesso", value: (r) => r.title, cell: (r) => <>{r.title}{r.visibility_scope === "private" && <> <Badge className="bg-secondary">Privado</Badge></>}</> },
+    { title: "Acesso", className: "green-col-client", value: (r) => r.title, cell: (r) => <>{r.title}{r.visibility_scope === "private" && <> <Badge className="bg-secondary">Privado</Badge></>}</> },
     { title: "Categoria", value: (r) => r.category || "-" },
     { title: "Sistema/URL", value: (r) => r.system_url || "-", cell: (r) => (r.system_url ? <a href={href(r.system_url)} target="_blank" rel="noopener noreferrer">{r.system_url}</a> : "-") },
     { title: "Login", value: (r) => r.login_username || "-" },

@@ -354,7 +354,7 @@ export function SalesPage() {
 
   const columns: Column<any>[] = [
     { title: "Código", field: "code", value: (s) => s.sale_code || s.id, sort: (s) => s.id, cell: (s) => <Link to={`/green_crm/sales/${s.id}`}>{s.sale_code || s.id}</Link> },
-    { title: "Cliente", field: "client_name", value: (s) => s.client_name },
+    { title: "Cliente", field: "client_name", className: "green-col-client", value: (s) => s.client_name },
     { title: "Lead", field: "lead_code", value: (s) => (s.lead_id ? s.lead_code || `GREEN-${s.lead_id}` : "-"), cell: (s) => (s.lead_id ? <Link to={`/green_crm/lead/${s.lead_id}`}>{s.lead_code || `GREEN-${s.lead_id}`}</Link> : "-") },
     { title: "Operadora", field: "operator_name", value: (s) => s.operator_name },
     { title: "Plano", field: "plan", value: (s) => s.plan_registered_name || s.plan_name },

@@ -1,6 +1,6 @@
 /** G13/G19: teclado, foco, conexão perdida, erro recuperável e zoom. */
-import { expect, test, type Page } from "@playwright/test";
-import { createLead, goTo, login, watchErrors } from "./helpers";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { createLead, goTo, login, mainMenu, watchErrors } from "./helpers";
 
 const focused = (page: Page) => page.evaluate(() => {
   const element = document.activeElement as HTMLElement | null;
@@ -37,8 +37,75 @@ test("modal pelo teclado: foco entra, dá a volta, Esc fecha só a de cima e dev
   expect(errors).toEqual([]);
 });
 
+test("abas, ordenação, filtros rápidos e colunas pelo teclado", async ({ page, request }, info) => {
+  const errors = watchErrors(page);
+  const { id } = await createLead(request, `Abas ${info.project.name}`);
+  await login(page);
+  const press = async (locator: Locator, key = "Enter") => {
+    await locator.focus();
+    await expect(locator).toBeFocused();
+    await page.keyboard.press(key);
+  };
+
+  // Abas da ficha: Enter troca o painel e o endereço acompanha.
+  await page.goto(`/green_crm/lead/${id}`);
+  const history = page.getByRole("tab", { name: "Histórico" });
+  await press(history);
+  await expect(history).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(/aba=history/);
+
+  // Menu: o item de navegação abre pela tecla (no celular, depois de abrir a gaveta).
+  const toggle = page.getByRole("button", { name: "Abrir menu" });
+  if (await toggle.isVisible()) await press(toggle);
+  await press(mainMenu(page).getByRole("link", { name: "Leads", exact: true }));
+  await expect(page.getByRole("heading", { name: "Clientes / Capa comercial" })).toBeVisible();
+
+  // Filtro rápido: liga e desliga pela barra de espaço.
+  const unassigned = page.getByRole("button", { name: "Sem responsável" });
+  await press(unassigned, "Space");
+  await expect(unassigned).toHaveAttribute("aria-pressed", "true");
+  await press(unassigned, "Space");
+  await expect(unassigned).toHaveAttribute("aria-pressed", "false");
+
+  // Colunas: abre, marca e fecha com Esc, devolvendo o foco.
+  const columns = page.locator("summary").filter({ hasText: "Colunas" });
+  await press(columns);
+  const status = page.getByRole("group", { name: "Colunas visíveis" }).getByRole("checkbox", { name: "Status" });
+  await press(status, "Space");
+  await expect(status).not.toBeChecked();
+  await page.keyboard.press("Space");
+  await expect(status).toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(columns).toBeFocused();
+  await expect(status).toBeHidden();
+
+  // Ordenação: pelo cabeçalho na tela larga, pela lista "Ordenar" nos cartões do celular.
+  await page.goto("/green_crm/tasks");
+  await expect(page.getByRole("heading", { name: "Tarefas e lembretes" })).toBeVisible();
+  const picker = page.getByRole("combobox", { name: "Ordenar" });
+  if (await picker.isVisible()) {
+    await picker.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(picker).not.toHaveValue("");
+  } else {
+    const header = page.locator("th").filter({ hasText: "Título" });
+    await press(header.getByRole("button"));
+    await expect(header).toHaveAttribute("aria-sort", "ascending");
+  }
+  expect(errors).toEqual([]);
+});
+
 test("ir para o conteúdo, falta de conexão e nova tentativa", async ({ page, context }) => {
   await login(page);
+  // Enquanto a lista não chega, a tela diz que está carregando em vez de parecer vazia.
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route(/\/api\/tasks(\?.*)?$/, async (route) => { await held; await route.continue(); });
+  await page.goto("/green_crm/tasks");
+  await expect(page.getByText("Carregando…")).toBeVisible();
+  await expect(page.getByText("Nenhum registro encontrado.")).toHaveCount(0);
+  release();
+  await expect(page.getByText("Carregando…")).toHaveCount(0);
   const skip = page.getByRole("link", { name: "Ir para o conteúdo" });
   await skip.focus();
   await page.keyboard.press("Enter");

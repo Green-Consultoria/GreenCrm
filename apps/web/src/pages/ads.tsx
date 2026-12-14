@@ -99,7 +99,7 @@ export function AdsPage({ kind }: { kind: Kind }) {
   };
 
   const columns: Column<any>[] = [
-    text(page.column, "name"),
+    { ...text(page.column, "name"), className: "green-col-client" },
     ...(kind !== "campaign" ? [text("Campanha", "campaign_name")] : []),
     ...(kind === "ad" ? [text("Conjunto", "adset_name")] : []),
     text("ID externo", "external_id"),
@@ -146,7 +146,7 @@ export function RoiPage() {
   const list = useApi<{ data: any[] }>("/ads/roi");
   const columns: Column<any>[] = [
     { title: "Venda", value: (r) => r.sale_code || `#${r.sale_id}` },
-    { title: "Cliente", value: (r) => r.client_name },
+    { title: "Cliente", className: "green-col-client", value: (r) => r.client_name },
     { title: "Operadora", value: (r) => r.operator_name || "-" },
     { title: "Plano", value: (r) => r.plan_name || "-" },
     { title: "Campanha (ID)", value: (r) => r.campaign_id || "-" },

@@ -40,6 +40,7 @@ export function RenewalsPage() {
   const columns: Column<any>[] = [
     {
       title: "Cliente",
+      className: "green-col-client",
       field: "client_name",
       value: (r) => r.client_name,
       cell: (r) => (

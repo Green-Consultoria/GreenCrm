@@ -23,14 +23,16 @@ como regressão.
   typecheck certos.
 - Volume (scripts/medir-volume.ts): em 20 mil leads tudo dentro da meta; em 100 mil, reajustes e dados
   pendentes do administrador ficam acima (docs/evolucao/G39.md).
-- Falta: G02 (inventário de telas em 4 larguras), que também dá a prova do G19; validar Safari e aparelho real
-  (fora daqui). O `pnpm dev` aberto antes destas mudanças precisa ser reiniciado para aplicar 0006–0009.
+- G02 feito (docs/evolucao/G02.md, G02-rotas.md, 328 capturas em 4 larguras) e correções visuais do G19
+  (cartões no celular, ações presas à direita, indicadores, contraste). Em revisão: G13 e G19 (sua revisão
+  estética; Safari e aparelho real). O `pnpm dev` aberto antes destas mudanças precisa ser reiniciado para
+  aplicar 0006–0009.
 
 ## Próxima ação
 
-G02: capturar cada rota nas quatro larguras (1440, 1280, 768, 390), conferir corte e rolagem lateral, relacionar
-com V01–V54. Depois, EXECUCAO.md passo 5 (G20–G31), começando pelo recebimento e atribuição (G20–G23, sem
-ligar G22/G23 automáticos antes de validar parâmetros).
+EXECUCAO.md passo 5 (G20–G31), começando pelo recebimento e atribuição (G20–G23, sem ligar G22/G23
+automáticos antes de validar parâmetros). Primeiro: ler G20–G23 em ENTREGAS.md e conferir o que o webhook, a
+fila e a triagem já cumprem.
 
 ## Decisões reversíveis da fase 3
 1. Alcance por domínio (carteira, vendas, financeiro): nenhum, próprios, equipes gerenciadas, todos. Cargo,

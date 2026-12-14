@@ -104,7 +104,7 @@ export function MetaLeadsPage() {
   const captured = (r: any) => r.facebook_created_time || r.imported_at;
   const columns: Column<any>[] = [
     { title: "Captura", field: "captured", value: (r) => formatDate(captured(r), true), sort: (r) => captured(r) ?? "" },
-    { title: "Nome", field: "full_name", value: (r) => r.full_name || "Sem nome", cell: (r) => <button type="button" className="btn btn-link p-0 text-start" onClick={() => open(r.id)}>{r.full_name || "Sem nome"}</button> },
+    { title: "Nome", field: "full_name", className: "green-col-client", value: (r) => r.full_name || "Sem nome", cell: (r) => <button type="button" className="btn btn-link p-0 text-start" onClick={() => open(r.id)}>{r.full_name || "Sem nome"}</button> },
     { title: "Telefone", field: "phone", value: (r) => r.phone_original || r.phone_normalized || "-" },
     { title: "Email", field: "email", value: (r) => r.email || "-" },
     { title: "Regiao", field: "region", value: (r) => r.region || "-" },

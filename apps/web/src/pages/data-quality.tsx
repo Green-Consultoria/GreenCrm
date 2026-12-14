@@ -31,7 +31,7 @@ export function DataQualityPage() {
   const columns: Column<any>[] = [
     { title: "Tipo", field: "type", value: (r) => r.type, cell: (r) => <Badge className={TYPE_BADGE[r.type_key]!}>{r.type}</Badge> },
     { title: "Registro", field: "record_label", value: (r) => r.record_label },
-    { title: "Cliente", field: "client_name", value: (r) => r.client_name },
+    { title: "Cliente", field: "client_name", className: "green-col-client", value: (r) => r.client_name },
     { title: "Problema", field: "problem", value: (r) => r.problem },
     { title: "Gravidade", field: "severity", value: (r) => capitalize(r.severity), sort: (r) => SEVERITY_ORDER[r.severity]!, cell: (r) => <Badge className={SEVERITY_BADGE[r.severity]!}>{capitalize(r.severity)}</Badge> },
     { title: "Acao sugerida", field: "suggested_action", value: (r) => r.suggested_action },
@@ -43,10 +43,10 @@ export function DataQualityPage() {
     <Page title="Dados Pendentes">
       <div className="green-crm-content-panel">
         <div className="row">
-          <KpiCard col="col-md-3 col-sm-6" label="Clientes incompletos" value={summary?.clients ?? "-"} icon={Users} color="info" />
-          <KpiCard col="col-md-3 col-sm-6" label="Leads incompletos" value={summary?.leads ?? "-"} icon={Target} color="primary" />
-          <KpiCard col="col-md-3 col-sm-6" label="Vendas com pendencia" value={summary?.sales ?? "-"} icon={ShoppingCart} color="warning" />
-          <KpiCard col="col-md-3 col-sm-6" label="Comissoes divergentes" value={summary?.commissions ?? "-"} icon={DollarSign} color="danger" />
+          <KpiCard col="col-lg-3 col-sm-6" label="Clientes incompletos" value={summary?.clients ?? "-"} icon={Users} color="info" />
+          <KpiCard col="col-lg-3 col-sm-6" label="Leads incompletos" value={summary?.leads ?? "-"} icon={Target} color="primary" />
+          <KpiCard col="col-lg-3 col-sm-6" label="Vendas com pendencia" value={summary?.sales ?? "-"} icon={ShoppingCart} color="warning" />
+          <KpiCard col="col-lg-3 col-sm-6" label="Comissoes divergentes" value={summary?.commissions ?? "-"} icon={DollarSign} color="danger" />
         </div>
         {list.query.data && <div className="text-off mb-3">Implantacao pendente antiga: mais de {list.query.data.pending_days} dias.</div>}
         <DataTable columns={columns} server={list} rowKey={(r) => `${r.type_key}-${r.record_id}-${r.problem}`} exportName="dados-pendentes" />

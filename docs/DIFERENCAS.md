@@ -51,8 +51,6 @@ Referência: revisão em `referencia/REVISAO`. "Corrigido" = o novo se comporta 
 | D-044 | Corrigido (F02) | A fila da Meta mostra o número da ficha a quem não pode abri-la. | Mostra só que há vínculo. |
 | D-045 | Mudança de tela (plano de produto) | Usuários, papéis e equipes em telas do RISE. | Uma tela com abas e histórico. Mudança de acesso, de cargo em uso e encerramento de sessões pedem confirmação; o último administrador ativo não pode ser rebaixado. |
 | D-046 | Acréscimo | Mudança de acesso aparece no próximo carregamento. | A tela aberta confere o acesso ao voltar ao foco e descarta o que tinha carregado. |
-
-Outros comportamentos herdados que pedem decisão estão em [AUDITORIA.md](AUDITORIA.md).
 | D-047 | Mudança de tela (plano de produto) | Menu em uma lista única, na ordem do plugin. | Cinco grupos por rotina, recolhível no desktop; grupo sem item permitido não aparece. |
 | D-048 | Acréscimo | Sem busca no topo; a busca da lista não considera o código do cliente. | "Ir para cliente" no topo, no mesmo alcance da lista; a busca encontra também pelo código exibido em "Cod Cliente". |
 | D-049 | Mudança de tela (plano de produto) | Sessão encerrada e saída levam à tela de login do RISE. | Sessão vencida avisa e volta ao mesmo endereço; sair volta ao início. Voltar da ficha mantém busca, página e rolagem. |
@@ -61,3 +59,10 @@ Outros comportamentos herdados que pedem decisão estão em [AUDITORIA.md](AUDIT
 | D-052 | Acréscimo | O follow-up só muda pelo formulário do lead. | Na fila, concluir o retorno registra uma interação e pode marcar a próxima data; reagendar muda só a data. Ambos auditados. |
 | D-053 | Mudança de tela (plano de produto) | Onze abas em linha; o responsável e o próximo contato só no resumo. | As mesmas onze em cinco grupos, "Necessidade" ao lado de "Resumo", com resumo persistente acima delas. |
 | D-054 | Acréscimo | Registrar interação não mexe no próximo contato. | O formulário aceita a data do próximo retorno, opcional. |
+| D-055 | Mudança necessária (G39) | Cotações, vendas, comissões, tarefas, reajustes, dados pendentes e leads da Meta chegam inteiros ao navegador, que busca, ordena e exporta. | Páginas de 25 (até 100) montadas no banco, com busca e ordenação no servidor. "Excel" exporta o recorte inteiro, até 10.000 linhas, exige a permissão de exportar e fica registrado; "Imprimir" imprime a página atual. |
+| D-056 | Mudança de tela (G39) | O funil carrega todos os cartões e muda a etapa arrastando. | 15 cartões por etapa, "Carregar mais", busca no quadro (nome, código ou telefone) e "Mover para" como alternativa ao arraste. |
+| D-057 | Mudança de tela (G39) | A janela de tarefa lista leads para escolher. | A tarefa e a venda encontram o lead (e a venda, o cliente) por busca, até 30 resultados. Substitui a lista inteira citada em D-027. |
+| D-058 | Acréscimo (G17) | Colunas fixas; sem seleção. | Cada pessoa escolhe colunas e itens por página, guardados no navegador. Na lista de clientes, seleção que atravessa páginas e "Exportar selecionados" (até 500). |
+| D-059 | Mudança de tela (plano de produto) | No celular, as tabelas do RISE encolhem ou escondem colunas. | No celular, todas as listas viram cartões com seletor "Ordenar"; em tela larga, a coluna de ações fica presa à direita. |
+
+Outros comportamentos herdados que pedem decisão estão em [AUDITORIA.md](AUDITORIA.md).

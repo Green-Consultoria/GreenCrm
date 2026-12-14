@@ -92,7 +92,7 @@ export function CommissionsPage() {
 
   const columns: Column<any>[] = [
     { title: "Competência", field: "competence", value: competence, sort: (c) => c.due_year * 100 + c.due_month },
-    { title: "Cliente", field: "client_name", value: (c) => c.client_name },
+    { title: "Cliente", field: "client_name", className: "green-col-client", value: (c) => c.client_name },
     { title: "Venda", field: "sale_code", value: (c) => c.sale_code },
     { title: "Operadora", field: "operator_name", value: (c) => c.operator_name },
     { title: "Consultor", field: "consultant_name", value: (c) => c.consultant_name },
@@ -136,7 +136,7 @@ export function CommissionsPage() {
       <div className="green-crm-content-panel">
         <div className="row green-commission-summary">
           {CARDS.map(([key, label, color, Icon]) => (
-            <div key={key} className="col-xl-3 col-md-4 col-sm-6">
+            <div key={key} className="col-xl-3 col-sm-6">
               <div className="card green-crm-kpi-widget" data-testid={key}>
                 <div className="green-crm-kpi-content">
                   <div className={`widget-icon ${color}`}><Icon size={22} aria-hidden /></div>

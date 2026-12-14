@@ -100,6 +100,7 @@ input, select, textarea { color-scheme: light; }
 .form-check-input { border-color: var(--border-strong); }
 .form-check-input:checked { background-color: var(--green-primary); border-color: var(--green-primary); }
 .text-off { color: var(--text-muted) !important; }
+.text-danger { color: var(--danger-text) !important; }
 .green-pre { white-space: pre-wrap; }
 
 .badge { border-radius: 999px; font-size: 12px; font-weight: 600; padding: 4px 9px; }
@@ -161,10 +162,22 @@ input, select, textarea { color-scheme: light; }
 .green-crm-table thead th { white-space: nowrap; }
 .green-crm-table td, .green-crm-table th { overflow-wrap: break-word; vertical-align: middle; }
 .green-crm-table td.option { min-width: 120px; white-space: nowrap; }
+/* Listas largas rolam de lado: as ações ficam presas à direita para não sumirem da tela. */
+@media (min-width: 768px) {
+  .green-crm-table td.option, .green-crm-table th.option { box-shadow: -8px 0 8px -8px rgba(24, 44, 34, 0.25); position: sticky; right: 0; z-index: 1; }
+  /* Fundo opaco: a zebra da tabela é translúcida e deixaria o conteúdo rolado aparecer por baixo. */
+  .green-crm-table > tbody > tr > td.option { background-color: var(--bg-card); }
+  .green-crm-table > tbody > tr:nth-child(even) > td.option { background-image: linear-gradient(rgba(32, 60, 43, 0.022), rgba(32, 60, 43, 0.022)); }
+  .green-crm-table > tbody > tr:hover > td.option { background-color: var(--green-tint); }
+}
+@media (min-width: 768px) and (max-width: 1199.98px) {
+  .green-crm-table td.option .green-crm-action-group { flex-wrap: wrap; width: 118px; }
+}
 .green-sort { background: none; border: 0; color: inherit; font: inherit; padding: 0; }
 .green-pagination { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .green-pagination > span:first-child { margin-right: auto; }
 .green-simple-table { --green-crm-table-min: 0; }
+.green-card-sort { display: none; }
 .green-table-leads { --green-crm-table-min: 1860px; }
 .green-table-sales { --green-crm-table-min: 1660px; }
 .green-table-quotes { --green-crm-table-min: 940px; }
@@ -195,7 +208,7 @@ input, select, textarea { color-scheme: light; }
 .green-crm-kpi-widget .widget-icon.bg-warning { background: var(--warning-bg) !important; color: var(--warning-text); }
 .green-crm-kpi-widget .widget-icon.bg-danger { background: var(--danger-bg) !important; color: var(--danger-text); }
 .green-crm-kpi-widget .widget-details { min-width: 0; }
-.green-crm-kpi-widget .widget-details h1 { font-size: 22px; margin: 0; overflow-wrap: anywhere; }
+.green-crm-kpi-widget .widget-details h1 { font-size: clamp(18px, 1.5vw, 22px); margin: 0; }
 .green-crm-kpi-widget .widget-details span { color: var(--text-muted); }
 
 /* ---- Funil ---- */
@@ -309,18 +322,19 @@ pre { overflow-wrap: anywhere; white-space: pre-wrap; word-break: break-word; }
   .datatable-tools { align-items: stretch; flex-direction: column; }
   .datatable-tools .search-filter, .datatable-tools .form-select { margin: 0 !important; max-width: 100%; min-width: 0; width: 100% !important; }
   .green-crm-table { min-width: 640px; }
-  .green-simple-table { min-width: 0; }
-  .green-simple-table thead { display: none; }
-  .green-simple-table, .green-simple-table tbody, .green-simple-table tr, .green-simple-table td { display: block; width: 100%; }
-  .green-simple-table tr { background: var(--bg-card); border: 1px solid var(--border-soft); border-radius: 10px; margin-bottom: 10px; padding: 8px 12px; }
-  .green-simple-table td { border: 0; display: grid; gap: 8px; grid-template-columns: minmax(105px, 42%) 1fr; padding: 6px 0; white-space: normal; }
-  .green-simple-table td::before { color: var(--text-muted); content: attr(data-green-label); font-weight: 600; }
-  .green-simple-table td[colspan] { display: block; }
-  .green-simple-table td.green-card-secondary { display: none; }
-  .green-simple-table td.text-end, .green-simple-table td.text-center { text-align: left !important; }
-  .green-simple-table td.option { display: flex; flex-wrap: wrap; min-width: 0; }
-  .green-simple-table td.option::before { display: none; }
-  .green-simple-table td[colspan]::before { display: none; }
+  :is(.green-simple-table, .green-card-table) { min-width: 0; }
+  :is(.green-simple-table, .green-card-table) thead { display: none; }
+  :is(.green-simple-table, .green-card-table), :is(.green-simple-table, .green-card-table) tbody, :is(.green-simple-table, .green-card-table) tr, :is(.green-simple-table, .green-card-table) td { display: block; width: 100%; }
+  :is(.green-simple-table, .green-card-table) tr { background: var(--bg-card); border: 1px solid var(--border-soft); border-radius: 10px; margin-bottom: 10px; padding: 8px 12px; }
+  :is(.green-simple-table, .green-card-table) td { border: 0; display: grid; gap: 8px; grid-template-columns: minmax(105px, 42%) minmax(0, 1fr); overflow-wrap: anywhere; padding: 6px 0; white-space: normal; }
+  :is(.green-simple-table, .green-card-table) td::before { color: var(--text-muted); content: attr(data-green-label); font-weight: 600; }
+  :is(.green-simple-table, .green-card-table) td[colspan] { display: block; }
+  :is(.green-simple-table, .green-card-table) td.green-card-secondary { display: none; }
+  :is(.green-simple-table, .green-card-table) td.text-end, :is(.green-simple-table, .green-card-table) td.text-center { text-align: left !important; }
+  :is(.green-simple-table, .green-card-table) td.option { display: flex; flex-wrap: wrap; min-width: 0; }
+  :is(.green-simple-table, .green-card-table) td.option::before { display: none; }
+  :is(.green-simple-table, .green-card-table) td[colspan]::before { display: none; }
+  .green-card-sort { display: block; }
   .green-kanban-board { min-height: auto; padding: 14px; scroll-snap-type: x mandatory; }
   .green-kanban-column { flex-basis: calc(100vw - 42px); max-height: calc(100vh - 190px); scroll-snap-align: start; }
   .green-kanban-meta-row { align-items: flex-start; flex-direction: column; gap: 2px; }
@@ -354,4 +368,5 @@ pre { overflow-wrap: anywhere; white-space: pre-wrap; word-break: break-word; }
 .green-selection { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .green-col-check { text-align: center; width: 44px; }
 .green-col-check input { height: 18px; width: 18px; }
-@media (max-width: 768px) { .green-columns-list { left: 0; right: auto; } }
+/* Só no celular o botão fica à esquerda; a partir de 576px ele está à direita e a lista abre para dentro. */
+@media (max-width: 575px) { .green-columns-list { left: 0; right: auto; } }

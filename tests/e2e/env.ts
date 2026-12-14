@@ -8,6 +8,11 @@ export const E2E = {
     desktop: { form: "910000000000001", leads: ["920000000000001", "920000000000002"], phones: ["62981110001", "62981110002"] },
     mobile: { form: "910000000000002", leads: ["920000000000003", "920000000000004"], phones: ["62981110003", "62981110004"] },
   },
+  // Formulário do inventário de telas (reg-responsivo), que só existe para haver um lead capturado na fila.
+  inventario: {
+    desktop: { form: "910000000000021", lead: "920000000000021", phone: "62981110021" },
+    mobile: { form: "910000000000022", lead: "920000000000022", phone: "62981110022" },
+  },
   // Lead de teste que entra pela triagem na jornada da equipe.
   jornada: {
     desktop: { form: "910000000000011", lead: "920000000000011", phone: "62981110011" },

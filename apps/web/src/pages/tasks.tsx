@@ -62,7 +62,7 @@ export function TasksPage() {
 
   const columns: Column<any>[] = [
     { title: "Título", field: "title", value: (t) => t.title },
-    { title: "Cliente", field: "client_name", value: (t) => t.client_name || "-" },
+    { title: "Cliente", field: "client_name", className: "green-col-client", value: (t) => t.client_name || "-" },
     { title: "Lead", field: "lead_code", value: (t) => (t.lead_id ? t.lead_code || `GREEN-${t.lead_id}` : "-"), cell: (t) => (t.lead_id ? <Link to={`/green_crm/lead/${t.lead_id}`}>{t.lead_code || `GREEN-${t.lead_id}`}</Link> : "-") },
     { title: "Prioridade", field: "priority", className: "text-center", value: (t) => PRIORITIES[t.priority as keyof typeof PRIORITIES]?.label, cell: (t) => <Badge className={PRIORITIES[t.priority as keyof typeof PRIORITIES]?.badge ?? "bg-secondary"}>{PRIORITIES[t.priority as keyof typeof PRIORITIES]?.label ?? "-"}</Badge> },
     { title: "Status", field: "status", className: "text-center", value: (t) => TASK_STATUSES[t.status as keyof typeof TASK_STATUSES]?.label, cell: (t) => <Badge className={TASK_STATUSES[t.status as keyof typeof TASK_STATUSES]?.badge ?? "bg-secondary"}>{TASK_STATUSES[t.status as keyof typeof TASK_STATUSES]?.label ?? t.status}</Badge> },

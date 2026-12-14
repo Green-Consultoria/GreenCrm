@@ -11,9 +11,9 @@
     "id": "G02",
     "fase": "00",
     "nome": "Inventariar a interface",
-    "estado": "em_curso",
-    "evidencia": "docs/evolucao/capturas/ (só as telas da jornada)",
-    "proxima_acao": "Capturar cada rota, modal e aba em 1440, 1280, 768 e 390 e relacionar com V01–V54."
+    "estado": "validado",
+    "evidencia": "docs/evolucao/G02.md",
+    "proxima_acao": ""
   },
   {
     "id": "G03",
@@ -99,9 +99,9 @@
     "id": "G13",
     "fase": "02",
     "nome": "Fundação visual",
-    "estado": "em_curso",
-    "evidencia": "docs/evolucao/G13-G15-G17.md",
-    "proxima_acao": "Componentes de estado e revisão de teclado."
+    "estado": "em_revisao",
+    "evidencia": "docs/evolucao/G13.md",
+    "proxima_acao": "Sua revisão estética pelas capturas do G02."
   },
   {
     "id": "G14",
@@ -131,9 +131,9 @@
     "id": "G17",
     "fase": "02",
     "nome": "Tabelas e filtros",
-    "estado": "em_curso",
-    "evidencia": "docs/evolucao/G13-G15-G17.md",
-    "proxima_acao": "Colunas e preferências por usuário; mesmo padrão nas outras listas."
+    "estado": "validado",
+    "evidencia": "docs/evolucao/G17.md",
+    "proxima_acao": ""
   },
   {
     "id": "G18",
@@ -147,9 +147,9 @@
     "id": "G19",
     "fase": "02",
     "nome": "Qualidade visual",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_revisao",
+    "evidencia": "docs/evolucao/G19.md",
+    "proxima_acao": "Conferir em Safari e aparelho real; sua revisão estética."
   },
   {
     "id": "G20",
@@ -307,9 +307,9 @@
     "id": "G39",
     "fase": "06",
     "nome": "Consultas em volume",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_revisao",
+    "evidencia": "docs/evolucao/G39.md",
+    "proxima_acao": "Três consultas do administrador e do gerente acima da meta com 100 mil; medir concorrência, rede e memória do banco."
   },
   {
     "id": "G40",

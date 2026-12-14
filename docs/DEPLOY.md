@@ -26,6 +26,9 @@ Crie homologação e produção como projetos separados.
    pnpm db:seed          # dispensável se for carregar o banco antigo
    ```
 
+   A migração 0009 cria a extensão `pg_trgm` (índices de busca). O Supabase a oferece; em outro provedor,
+   confirme antes que o dono do banco pode criá-la.
+
 4. No SQL Editor, crie um login por processo (senhas geradas, nunca as do exemplo):
 
    ```sql
