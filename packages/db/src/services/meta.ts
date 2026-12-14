@@ -318,7 +318,10 @@ export async function reprocessRaw(database: Database, rawId: number, userId: nu
  * ou tem permissão para os contatos da Meta; o vínculo só aparece para quem enxerga a oportunidade.
  */
 function rawView(w: Where, viewer: Viewer) {
-  const visible = `exists (select 1 from green.leads l where l.id=r.green_lead_id and not l.deleted and (${leadWhere(w, viewer)}))`;
+  // Sem acesso ao CRM não há ficha a abrir: o vínculo não é devolvido (F02).
+  const visible = can(viewer, "green_crm_view")
+    ? `exists (select 1 from green.leads l where l.id=r.green_lead_id and not l.deleted and (${leadWhere(w, viewer)}))`
+    : "false";
   const personal = can(viewer, "green_meta_leads_contacts") ? "true" : visible;
   const guarded = ["full_name", "phone_original", "phone_normalized", "email", "extra_fields"].map((c) => `case when ${personal} then r.${c} end as ${c}`);
   const columns = `r.id, r.facebook_lead_id, r.facebook_form_id, r.form_name, r.campaign_name, r.ad_name, r.region, r.facebook_created_time, r.imported_at,

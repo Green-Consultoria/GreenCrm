@@ -24,7 +24,9 @@ export function listRenewals(db: Db, viewer: Viewer, filters: Input = {}) {
   const w = new Where(); // parâmetros compartilhados pelas duas partes do UNION
   const window = `current_date and current_date + ${w.param(fidelityDays)}::int`;
   const lead: string[] = [leadWhere(w, viewer)];
-  const sale: string[] = [`s.lead_id is null and s.fidelity_until between ${window}`, saleWhere(w, viewer)];
+  // Venda sem oportunidade, ou de oportunidade excluída, continua na lista: o cliente não perde o acompanhamento.
+  const orphan = "s.lead_id is null or exists (select 1 from green.leads gone where gone.id = s.lead_id and gone.deleted)";
+  const sale: string[] = [orphan, `s.fidelity_until between ${window}`, saleWhere(w, viewer)];
   // A fidelidade mostrada na linha do lead só vem de venda que a pessoa enxerga.
   const linked = saleWhere(w, viewer, "fsales");
   const excludeSales = () => sale.push("false");

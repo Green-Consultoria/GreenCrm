@@ -52,7 +52,13 @@ async function requireOption(db: Db, viewer: Viewer, id: number): Promise<{ opti
   return { option, quote };
 }
 
+/** Cotação de oportunidade excluída é histórico: aparece, mas não muda. */
+const active = (quote: Row) => {
+  if (quote.lead_archived) throw new BusinessError("A oportunidade desta cotação foi arquivada.", 409);
+};
+
 const editable = (quote: Row) => {
+  active(quote);
   if (quote.status === "Aceita") throw new BusinessError(FROZEN, 409);
 };
 
@@ -73,6 +79,11 @@ export async function saveQuote(database: Db, viewer: Viewer, input: Input): Pro
     const lead = leadId ? await getLead(db, viewer, leadId) : null;
     if (!lead) throw new BusinessError("Lead não encontrado.");
     const old = id ? await requireQuote(db, viewer, id) : null;
+    if (old) active(old);
+    // A venda e o histórico apontam para a oportunidade da cotação: aceita ou convertida, ela não muda de dono.
+    if (old && old.lead_id !== leadId && (old.status === "Aceita" || (await db.one("select 1 from green.sales where quote_id=$1 and not deleted limit 1", [id])))) {
+      throw new BusinessError("Cotação aceita ou convertida em venda não muda de oportunidade.", 409);
+    }
 
     // Aceitar é um comando: o formulário não entra nem sai de "Aceita".
     const current = String(old?.status ?? "Rascunho");
@@ -176,6 +187,7 @@ async function applySelection(db: Db, id: number, quoteId: number): Promise<bool
 export async function selectOption(database: Db, viewer: Viewer, id: number): Promise<void> {
   await database.tx(async (db) => {
     const { quote } = await requireOption(db, viewer, id);
+    active(quote);
     if (quote.selected_option_id !== id) editable(quote);
     await applySelection(db, id, quote.id);
   });
@@ -196,6 +208,7 @@ export async function acceptQuote(database: Db, viewer: Viewer, id: number, post
   await database.tx(async (db) => {
     await lockQuote(db, id);
     const quote = await requireQuote(db, viewer, id);
+    active(quote);
     // Repetir o aceite da mesma opção não registra nada de novo.
     if (quote.status === "Aceita") {
       if (!postedOptionId || postedOptionId === quote.selected_option_id) return;

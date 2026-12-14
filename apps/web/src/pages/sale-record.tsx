@@ -28,6 +28,9 @@ export function SaleRecordPage() {
     <Loading query={record}>
       {(data) => {
         const { sale, client, lead, commissions, audit, access } = data;
+        // Oportunidade excluída só abre para quem vê a auditoria.
+        const opens = lead && (!lead.archived || access.audit);
+        const leadLink = lead ? `/green_crm/lead/${lead.id}${lead.archived ? "?historico=1" : ""}` : "";
         const cancelled = ["Cancelada", "Estornada"].includes(sale.status);
         const unconfigured = access.commissions && !cancelled && !commissions.length;
         return (
@@ -39,7 +42,7 @@ export function SaleRecordPage() {
               </div>
               <div className="green-crm-title-actions">
                 <Link className="btn btn-default" to="/green_crm/sales" title="Voltar para vendas"><ArrowLeft size={16} /> Vendas</Link>
-                {lead && <Link className="btn btn-default" to={`/green_crm/lead/${lead.id}`}><Eye size={16} /> Abrir oportunidade</Link>}
+                {opens && <Link className="btn btn-default" to={leadLink}><Eye size={16} /> Abrir oportunidade</Link>}
                 {may.manageCommissions && access.commissions && (
                   <button type="button" className="btn btn-default" onClick={() => modal((close) => <CommissionGenerationModal saleId={id} onClose={close} />)}><DollarSign size={16} /> Gerar comissões</button>
                 )}
@@ -63,7 +66,10 @@ export function SaleRecordPage() {
                   ["Data de implantação", formatDate(sale.implantation_date)], ["Fidelidade até", formatDate(sale.fidelity_until)],
                   ["Contrato / proposta", show(sale.contract_number)], ["Consultor", show(sale.consultant_name)],
                   ["Responsável pela implantação", show(sale.implantation_owner_name)],
-                  ["Oportunidade", lead ? <Link to={`/green_crm/lead/${lead.id}`}>{lead.lead_code || `GREEN-${lead.id}`}</Link> : "-"],
+                  ["Oportunidade", !lead ? "-" : <>
+                    {opens ? <Link to={leadLink}>{lead.lead_code || `GREEN-${lead.id}`}</Link> : lead.lead_code || `GREEN-${lead.id}`}
+                    {lead.archived && " (excluída)"}
+                  </>],
                 ]} />
                 {sale.notes && <p className="mt-3 mb-0"><strong>Observações</strong><br /><span className="green-pre">{sale.notes}</span></p>}
               </Section>

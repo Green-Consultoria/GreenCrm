@@ -3,7 +3,7 @@ import pg from "pg";
 import { expect, inject } from "vitest";
 import { createDatabase, createUser, type NewUser } from "@green/db";
 import { ALL_SCOPES } from "@green/domain";
-import { buildApp } from "../../apps/api/src/app";
+import { buildApp, type AppDeps } from "../../apps/api/src/app";
 import { loadConfig } from "../../apps/api/src/config";
 import { logRoute } from "./route-log";
 
@@ -41,10 +41,10 @@ export async function createTestDatabase() {
   };
 }
 
-export async function createTestApp(env: Record<string, string> = {}) {
+export async function createTestApp(env: Record<string, string> = {}, deps: Pick<AppDeps, "onRoute"> = {}) {
   const database = await createTestDatabase();
   const config = loadConfig({ NODE_ENV: "test", DATABASE_URL: database.url, AUTH_MODE: "local", LOCAL_AUTH_SECRET: "segredo-local-somente-para-testes-0123456789", VAULT_KEYS: `1:${VAULT_KEY_1}`, ...env });
-  const app = await buildApp({ db: database.apiDb, config });
+  const app = await buildApp({ db: database.apiDb, config, ...deps });
   await app.ready();
   if (process.env.ROUTE_LOG) {
     const send = app.inject.bind(app) as (options: any) => Promise<any>;

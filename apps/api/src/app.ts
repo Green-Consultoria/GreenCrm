@@ -27,9 +27,11 @@ export interface AppDeps {
   logger?: boolean;
   /** Destino dos logs; o padrão é a saída do processo. */
   logStream?: { write(line: string): void };
+  /** Recebe cada rota registrada; o teste usa para conferir o inventário. */
+  onRoute?: (method: string, url: string) => void;
 }
 
-export async function buildApp({ db, config, webRoot, logger = false, logStream }: AppDeps): Promise<FastifyInstance> {
+export async function buildApp({ db, config, webRoot, logger = false, logStream, onRoute }: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
     // Um salto de proxy (a borda do provedor): o cliente não escolhe o próprio IP pelo X-Forwarded-For.
     trustProxy: (_address, hop) => hop === 0,
@@ -45,6 +47,8 @@ export async function buildApp({ db, config, webRoot, logger = false, logStream 
         }
       : false,
   });
+
+  if (onRoute) app.addHook("onRoute", (route) => [route.method].flat().forEach((method) => onRoute(method, route.url)));
 
   await app.register(helmet, {
     contentSecurityPolicy: {

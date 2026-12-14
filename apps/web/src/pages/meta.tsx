@@ -58,7 +58,7 @@ function DetailModal({ id, onClose }: { id: number; onClose: () => void }) {
                           <Link to={`/green_crm/lead/${d.green_lead_id}`} onClick={onClose}>Abrir Lead #{d.green_lead_id}</Link>
                           {d.lead_code && <span className="text-off"> ({d.lead_code})</span>}
                         </>
-                      ) : "-"}
+                      ) : d.has_lead ? "Vinculado a uma oportunidade fora do seu acesso" : "-"}
                     </td>
                   </tr>
                 </tbody>
@@ -113,9 +113,10 @@ export function MetaLeadsPage() {
     { title: "Status", value: (r) => r.process_status, cell: (r) => <Badge className={STATUS_BADGE[r.process_status] ?? "bg-secondary"}>{r.process_status}</Badge> },
     {
       title: "Lead Green",
-      value: (r) => (r.green_lead_id ? `Lead #${r.green_lead_id}` : r.process_message ? "falha" : "-"),
+      value: (r) => (r.green_lead_id ? `Lead #${r.green_lead_id}` : r.has_lead ? "Vinculado" : r.process_message ? "falha" : "-"),
       cell: (r) =>
         r.green_lead_id ? <Link to={`/green_crm/lead/${r.green_lead_id}`}>Lead #{r.green_lead_id}</Link>
+          : r.has_lead ? "Vinculado"
           : r.process_message ? <span className="text-danger" title={r.process_message}>falha</span> : "-",
     },
     {
@@ -127,7 +128,7 @@ export function MetaLeadsPage() {
           {r.phone_normalized && (
             <a className="btn btn-sm btn-default" title="Abrir WhatsApp" aria-label="Abrir WhatsApp" href={`https://wa.me/${r.phone_normalized}`} target="_blank" rel="noopener noreferrer"><MessageCircle size={16} /></a>
           )}
-          {metaSync && (r.process_status === "error" || !r.green_lead_id) && (
+          {metaSync && (r.process_status === "error" || !r.has_lead) && (
             <IconButton title="Reprocessar lead" onClick={() => action(async () => {
               const result = await api<{ success: boolean; message: string }>("/meta/reprocess", { method: "POST", body: { id: r.id } });
               toast(result.message, result.success ? "success" : "danger");

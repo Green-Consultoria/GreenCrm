@@ -20,15 +20,17 @@ export function LeadRecordPage() {
   const id = Number(useParams().id);
   const [search, setSearch] = useSearchParams();
   const tab = search.get("aba") ?? "summary";
-  const record = useApi<any>(`/leads/${id}`);
+  const record = useApi<any>(`/leads/${id}${search.get("historico") ? "?historico=1" : ""}`);
   const modal = useModal();
   const action = useAction();
-  const may = useAbilities();
+  const abilities = useAbilities();
 
   return (
     <Loading query={record}>
       {(data) => {
         const { lead, client, contacts, lives, quotes, sales, commissions, interactions, tasks, audit, access } = data;
+        // Oportunidade excluída é só histórico: nenhuma ação.
+        const may = data.archived ? { ...abilities, manageLeads: false, manageSales: false, transferLeads: false } : abilities;
         // Só as abas cujo conteúdo a pessoa pode ver.
         const tabs = TABS.filter(([key]) => (key === "commissions" ? access.commissions : key === "audit" ? access.audit : key === "sales" ? access.sales : true));
         const phone = lead.phone_normalized || lead.phone_original || "";
@@ -240,10 +242,11 @@ export function LeadRecordPage() {
                 {may.manageSales && lead.status_title !== "Vendido" && <button type="button" className="btn btn-primary" onClick={newSale}><ShoppingCart size={16} /> Converter em venda</button>}
               </div>
             </header>
+            {data.archived && <div className="alert alert-warning m-3" role="status">Oportunidade excluída: aberta somente para consulta do histórico.</div>}
             <ul className="nav nav-tabs green-lead-tabs" role="tablist">
               {tabs.map(([key, label]) => (
                 <li key={key} className="nav-item">
-                  <button type="button" role="tab" aria-selected={tab === key} className={`nav-link ${tab === key ? "active" : ""}`} onClick={() => setSearch({ aba: key }, { replace: true })}>
+                  <button type="button" role="tab" aria-selected={tab === key} className={`nav-link ${tab === key ? "active" : ""}`} onClick={() => setSearch((current) => { current.set("aba", key); return current; }, { replace: true })}>
                     {label}
                   </button>
                 </li>

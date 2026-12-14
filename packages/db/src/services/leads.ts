@@ -150,12 +150,13 @@ export async function exportLeads(db: Db, viewer: Viewer, filters: Input = {}) {
   return rows;
 }
 
-export async function getLead(db: Db, viewer: Viewer, id: number): Promise<Row | null> {
+/** `archived` inclui as excluídas, só para leitura de histórico: nenhuma gravação usa essa opção. */
+export async function getLead(db: Db, viewer: Viewer, id: number, { archived = false } = {}): Promise<Row | null> {
   if (id <= 0) return null;
   const w = new Where();
   const key = w.param(id);
   w.add(leadWhere(w, viewer));
-  return db.one(`select ${LEAD_COLUMNS} ${LEAD_FROM} where not l.deleted and l.id=${key}${w.and()}`, w.params);
+  return db.one(`select ${LEAD_COLUMNS} ${LEAD_FROM} where ${archived ? "true" : "not l.deleted"} and l.id=${key}${w.and()}`, w.params);
 }
 
 export async function requireLead(db: Db, viewer: Viewer, id: number, { lock = false } = {}): Promise<Row> {
@@ -327,12 +328,41 @@ export async function saveLead(database: Db, viewer: Viewer, input: Input): Prom
   });
 }
 
-export async function deleteLead(database: Db, viewer: Viewer, id: number): Promise<void> {
+const OPEN_TASKS = "lead_id=$1 and not deleted and status in ('aberta','em_andamento')";
+
+/** O que fica para trás ao excluir: tarefas abertas pedem destino; vendas e cotações ficam no histórico. */
+export async function archiveImpact(db: Db, id: number) {
+  return (await db.one(
+    `select (select count(*) from green.tasks where ${OPEN_TASKS}) as open_tasks,
+            (select count(*) from green.sales where lead_id=$1 and not deleted and status not in ('Cancelada','Estornada')) as sales,
+            (select count(*) from green.quotes where lead_id=$1 and not deleted) as quotes`,
+    [id],
+  ))! as { open_tasks: number; sales: number; quotes: number };
+}
+
+export async function archivePreview(db: Db, viewer: Viewer, id: number) {
+  const lead = await requireLead(db, viewer, id);
+  return { lead_code: lead.lead_code, client_name: lead.client_name, ...(await archiveImpact(db, id)) };
+}
+
+/** O que fazer com as tarefas abertas: cancelar, ou soltar da oportunidade e manter com quem responde. */
+const TASK_DESTINATIONS = ["cancelar", "desvincular"] as const;
+
+export async function deleteLead(database: Db, viewer: Viewer, id: number, destination?: unknown): Promise<void> {
   if (!id) throw new BusinessError("Lead invalido.");
   await database.tx(async (db) => {
     await requireLead(db, viewer, id, { lock: true });
+    const impact = await archiveImpact(db, id);
+    const tasks = TASK_DESTINATIONS.find((d) => d === destination);
+    if (impact.open_tasks && !tasks) {
+      throw new BusinessError(`Há ${impact.open_tasks} tarefa(s) aberta(s): escolha o que fazer com elas antes de excluir.`, 422, { require_tasks: true, ...impact });
+    }
+    if (impact.open_tasks) {
+      const change = tasks === "cancelar" ? "status='cancelada'" : "lead_id=null";
+      await db.exec(`update green.tasks set ${change}, updated_by=$2 where ${OPEN_TASKS}`, [id, viewer.id]);
+    }
     await db.exec("update green.leads set deleted=true, updated_by=$2 where id=$1", [id, viewer.id]);
-    await audit(db, "lead", id, "deleted", null, null, viewer.id);
+    await audit(db, "lead", id, "deleted", null, { ...impact, tarefas: impact.open_tasks ? tasks : null }, viewer.id);
   });
 }
 

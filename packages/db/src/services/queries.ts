@@ -16,7 +16,7 @@ export function listQuotes(db: Db, viewer: Viewer, filters: Filters = {}) {
   const status = text(filters.status);
   if (status) w.add(`q.status=${w.param(status)}`);
   return db.query(
-    `select q.*, c.name as client_name, l.lead_code, l.current_paid_value, l.current_plan_name, l.owner_id, l.client_id,
+    `select q.*, c.name as client_name, l.lead_code, l.current_paid_value, l.current_plan_name, l.owner_id, l.client_id, l.deleted as lead_archived,
             o.plan_name as selected_plan_name, o.monthly_value as selected_monthly_value, o.is_selected,
             op.name as selected_operator_name, p.name as selected_registered_plan_name
        from green.quotes q

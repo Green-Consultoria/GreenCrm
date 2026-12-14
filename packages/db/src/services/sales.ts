@@ -9,7 +9,7 @@ import { BusinessError, notFound } from "../errors";
 import { audit, logChanges } from "./audit";
 import { cancelFutureInstallments, CANCELLED_SALE, generateFromGrade, listInstallments, resolveCommission, today } from "./commissions";
 import { addSystemInteraction, clientCode, findExistingClient, getLead, listLeads } from "./leads";
-import { COMMISSION_NOTE, listSales } from "./queries";
+import { COMMISSION_NOTE, listQuotes, listSales } from "./queries";
 import { clientWhere, financeWhere, guardClient, guardFinance, guardSale, requireAssignee, teamOf } from "./scope";
 import { markLeadAsSold } from "./status";
 import type { Viewer } from "../viewer";
@@ -106,11 +106,11 @@ export async function saleRecord(db: Db, viewer: Viewer, id: number) {
     commissions: can(viewer, "green_crm_view_commissions") && !!(await db.one(...financeProbe(viewer, id))),
     audit: can(viewer, "green_crm_view_audit"),
   };
-  const lead = sale.lead_id ? await getLead(db, viewer, sale.lead_id) : null;
+  const lead = sale.lead_id ? await getLead(db, viewer, sale.lead_id, { archived: true }) : null;
   return {
     sale,
     client: await db.one(`${CLIENT_SELECT} where not c.deleted and c.id=$1`, [sale.client_id]),
-    lead: lead ? { id: lead.id, lead_code: lead.lead_code, owner_name: lead.owner_name } : null,
+    lead: lead ? { id: lead.id, lead_code: lead.lead_code, owner_name: lead.owner_name, archived: !!lead.deleted } : null,
     ...(await checklist(db, viewer, id)),
     commissions: access.commissions ? await listInstallments(db, viewer, { sale_id: id }) : [],
     audit: access.audit
@@ -198,6 +198,20 @@ const cancellationDetails = ({ cancelled, overdueKept }: { cancelled: number; ov
     overdueKept ? `${overdueKept} vencida(s) em aberto mantida(s) para conferência.` : "",
   ].filter(Boolean).map((n) => ` ${n}`).join("");
 
+async function requireQuoteLink(
+  db: Db, viewer: Viewer,
+  { quoteId, optionId, leadId, saleId }: { quoteId: number | null; optionId: number | null; leadId: number | null; saleId: number },
+): Promise<void> {
+  const quote = quoteId ? (await listQuotes(db, viewer, { id: quoteId }))[0] : undefined;
+  if (!quote || quote.lead_id !== leadId) throw new BusinessError("Cotação inválida.");
+  if (optionId && !(await db.one("select 1 from green.quote_options where id=$1 and quote_id=$2 and not deleted", [optionId, quoteId]))) {
+    throw new BusinessError("Cotação inválida.");
+  }
+  await db.query("select id from green.quotes where id=$1 for update", [quoteId]);
+  const other = await db.one("select 1 from green.sales where quote_id=$1 and id<>$2 and not deleted and status not in ('Cancelada','Estornada')", [quoteId, saleId]);
+  if (other) throw new BusinessError("Esta cotação já foi convertida em outra venda.", 409);
+}
+
 /** canRecalculate: trocar a grade de uma venda que já tem parcelas é um recálculo. */
 export async function saveSale(database: Db, viewer: Viewer, input: Input, { canRecalculate = false } = {}): Promise<{ id: number; message: string }> {
   const userId = viewer.id;
@@ -246,10 +260,18 @@ export async function saveSale(database: Db, viewer: Viewer, input: Input, { can
     }
     if (gradeId && !(await db.one("select 1 from green.commission_grades where id=$1", [gradeId]))) throw new BusinessError("Grade inválida.");
 
+    // Cotação e opção são filhas da oportunidade: só ligam à venda se a pessoa as enxerga e se são desta oportunidade.
+    const quoteId = input.quote_id === undefined ? (old?.quote_id ?? null) : toInt(input.quote_id) || null;
+    const optionId = input.quote_option_id === undefined ? (old?.quote_option_id ?? null) : toInt(input.quote_option_id) || null;
+    const relinked = quoteId !== (old?.quote_id ?? null) || optionId !== (old?.quote_option_id ?? null);
+    if ((relinked && (quoteId || optionId)) || (quoteId && leadId !== (old?.lead_id ?? null))) {
+      await requireQuoteLink(db, viewer, { quoteId, optionId, leadId, saleId: id });
+    }
+
     const data: Row = {
       lead_id: leadId,
-      quote_id: toInt(input.quote_id) || null,
-      quote_option_id: toInt(input.quote_option_id) || null,
+      quote_id: quoteId,
+      quote_option_id: optionId,
       client_id: clientId,
       operator_id: operatorId,
       plan_id: planId || null,

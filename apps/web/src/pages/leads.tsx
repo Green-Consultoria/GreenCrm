@@ -4,10 +4,11 @@ import { Link, useSearchParams } from "react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, CirclePlus, Download, Eye, FileText, Pencil, Printer, RefreshCw, Search, ShoppingCart, Trash2, UserRoundPlus, X } from "lucide-react";
 import { formatDate, formatDocument, formatNumber, MONTH_NAMES, TEMPERATURES } from "@green/domain";
-import { api, del, qs } from "../api";
+import { api, qs } from "../api";
 import { useSession } from "../session";
 import { toCsv } from "../table";
-import { Field, IconButton, Options, Page, StatusBadge, TemperatureBadge, useAction, useFields, useLookups, useModal, useToast } from "../ui";
+import { Field, IconButton, Options, Page, StatusBadge, TemperatureBadge, useFields, useLookups, useModal, useToast } from "../ui";
+import { ArchiveModal } from "./archive-modal";
 import { LeadModal } from "./lead-modals";
 import { QuoteModal } from "./quotes";
 import { SaleModal } from "./sales";
@@ -67,7 +68,6 @@ const clean = (values: Record<string, unknown>) =>
 
 export function LeadsPage() {
   const modal = useModal();
-  const action = useAction();
   const toast = useToast();
   const { me } = useSession();
   const may = me.abilities;
@@ -173,7 +173,7 @@ export function LeadsPage() {
       {may.manageSales && r.status_title !== "Vendido" && (
         <IconButton title="Converter em venda" onClick={() => modal((close) => <SaleModal leadId={r.id} onClose={close} />)}><ShoppingCart size={16} /></IconButton>
       )}
-      {may.manageLeads && <IconButton title="Excluir" onClick={() => action(() => del(`/leads/${r.id}`), { title: "Excluir cliente?", label: "Excluir" })}><Trash2 size={16} /></IconButton>}
+      {may.manageLeads && <IconButton title="Excluir" onClick={() => modal((close) => <ArchiveModal leadId={r.id} onClose={close} />)}><Trash2 size={16} /></IconButton>}
     </div>
   );
 

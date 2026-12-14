@@ -87,6 +87,7 @@ export const ACCESS: Record<string, Rule> = {
   "GET /api/leads/:id": VIEW,
   "GET /api/leads/:id/form": VIEW,
   "POST /api/leads": LEADS,
+  "GET /api/leads/:id/archive": LEADS,
   "DELETE /api/leads/:id": LEADS,
   "POST /api/contacts": LEADS,
   "DELETE /api/contacts/:id": LEADS,

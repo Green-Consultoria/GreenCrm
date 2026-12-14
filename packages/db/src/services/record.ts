@@ -1,13 +1,16 @@
 /** Ficha do lead (Green_leads::view, R016 / V02). Cada conjunto é autorizado por si. */
 import { can } from "@green/domain";
 import type { Db } from "../db";
+import { notFound } from "../errors";
 import type { Viewer } from "../viewer";
-import { requireLead } from "./leads";
+import { getLead } from "./leads";
 import { commissionsByLead, listQuotes, listSales } from "./queries";
 import { listLeadTasks } from "./tasks";
 
-export async function leadRecord(db: Db, viewer: Viewer, id: number) {
-  const lead = await requireLead(db, viewer, id);
+export async function leadRecord(db: Db, viewer: Viewer, id: number, { history = false } = {}) {
+  // Oportunidade excluída segue "não encontrada"; o histórico é um pedido explícito de quem vê a auditoria.
+  const lead = await getLead(db, viewer, id, { archived: history && can(viewer, "green_crm_view_audit") });
+  if (!lead) throw notFound("Lead não encontrado.");
   const access = {
     commissions: can(viewer, "green_crm_view_commissions") && viewer.scopes.financeiro !== "none",
     audit: can(viewer, "green_crm_view_audit"),
@@ -38,5 +41,5 @@ export async function leadRecord(db: Db, viewer: Viewer, id: number) {
         )
       : [],
   ]);
-  return { lead, client, contacts, lives, quotes, sales, commissions, interactions, tasks, audit, access };
+  return { lead, client, contacts, lives, quotes, sales, commissions, interactions, tasks, audit, access, archived: !!lead.deleted };
 }

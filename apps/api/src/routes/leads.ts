@@ -6,15 +6,16 @@ import { body, done, param, query, saved } from "./util";
 export function leadRoutes(app: FastifyInstance, db: Database) {
   app.get("/leads", async (r) => leads.pageLeads(db, r.user, query(r)));
   app.get("/leads/export", async (r) => ({ data: await leads.exportLeads(db, r.user, query(r)) }));
-  app.get("/leads/:id", async (r) => leadRecord(db, r.user, param(r)));
+  app.get("/leads/:id", async (r) => leadRecord(db, r.user, param(r), { history: query(r).historico === "1" }));
   app.get("/leads/:id/form", async (r) => ({ data: await leads.requireLead(db, r.user, param(r)) }));
   app.post("/leads", async (r) => {
     const input = body(r);
     delete input.owner_id; // o formulário do legado não altera o responsável
     return saved(await leads.saveLead(db, r.user, input), "Lead salvo com sucesso.");
   });
+  app.get("/leads/:id/archive", async (r) => leads.archivePreview(db, r.user, param(r)));
   app.delete("/leads/:id", async (r) => {
-    await leads.deleteLead(db, r.user, param(r));
+    await leads.deleteLead(db, r.user, param(r), query(r).tarefas);
     return done("Lead excluido.");
   });
 
