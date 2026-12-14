@@ -11,7 +11,7 @@ import { mkdirSync } from "node:fs";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { csv, HEADER, sheetRow } from "../support/sheets";
 import { E2E } from "./env";
-import { createLead, dialog, login, watchErrors } from "./helpers";
+import { createLead, dialog, login, syncMeta, watchErrors } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -76,7 +76,7 @@ test.beforeAll(async ({ playwright }, info) => {
   // Um lead capturado, de um formulário só do inventário; a configuração volta ao que era.
   const meta = await session.get("/meta/settings");
   await ok("/meta/settings", { green_meta_form_ids: E2E.inventario[info.project.name as keyof typeof E2E.inventario].form });
-  await ok("/meta/sync", {});
+  await syncMeta(session);
   await ok("/meta/settings", { green_meta_form_ids: meta.form_ids, green_meta_since_days: meta.since_days });
   await request.dispose();
 });

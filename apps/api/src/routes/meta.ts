@@ -80,9 +80,10 @@ export function metaRoutes(app: FastifyInstance, db: Database, config: Config) {
     return { data: lead };
   });
 
+  // Só registra o pedido: quem busca na Meta é o worker, e a tela acompanha pelo /meta/overview.
   app.post("/meta/sync", async (r) => {
-    const result = await meta.runSync(db, env, r.user.id);
-    return { success: result.success, message: `${result.success ? "Sincronização concluída. " : "Sincronização falhou. "}${result.message}`, details: result };
+    const run = await meta.requestSync(db, r.user.id);
+    return { success: true, message: run.already ? "Já há uma sincronização em andamento." : "Sincronização na fila.", run_id: run.run_id, status: run.status };
   });
   app.post("/meta/reprocess", async (r) => {
     const id = toInt(body(r).id);

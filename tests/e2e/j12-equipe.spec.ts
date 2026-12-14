@@ -5,7 +5,7 @@
  */
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { E2E } from "./env";
-import { apiSession, dialog, login, submit, watchErrors } from "./helpers";
+import { apiSession, dialog, login, submit, syncMeta, watchErrors } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -49,7 +49,7 @@ test.beforeAll(async ({ playwright }, info) => {
 
   // O lead de teste da Meta chega pela sincronização e fica na triagem, sem responsável.
   await ok("/meta/settings", { green_meta_form_ids: E2E.jornada[tag as keyof typeof E2E.jornada].form, green_meta_since_days: 30 });
-  await ok("/meta/sync");
+  await syncMeta(admin);
   const found = await admin.get(`/leads?search=${encodeURIComponent(leadName())}`);
   expect(found.total).toBe(1);
   expect(found.data[0].owner_id).toBeNull();
@@ -197,7 +197,7 @@ test("gerente acompanha a carteira sem o cofre privado; repetir não duplica", a
 
   // O mesmo evento da Meta e a mesma conversão, de novo.
   const admin = await apiSession(request);
-  expect((await admin.post("/meta/sync")).status).toBe(200);
+  await syncMeta(admin);
   expect((await admin.get(`/leads?search=${encodeURIComponent(leadName())}`)).total).toBe(1);
   const again = await ana.post(`/quotes/${ids.quote}/convert`);
   expect(again.status).toBe(409);

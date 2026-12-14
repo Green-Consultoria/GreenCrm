@@ -155,9 +155,9 @@
     "id": "G20",
     "fase": "03",
     "nome": "Entrada Meta",
-    "estado": "em_curso",
-    "evidencia": "D-034; tests/integration/g-jornada.test.ts",
-    "proxima_acao": "Sincronização assíncrona com progresso."
+    "estado": "em_revisao",
+    "evidencia": "docs/evolucao/G20.md",
+    "proxima_acao": "Homologar com a Meta em app e página de teste."
   },
   {
     "id": "G21",

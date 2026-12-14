@@ -50,6 +50,18 @@ export async function apiSession(request: APIRequestContext, email = "admin@exam
   };
 }
 
+/** Pede a sincronização da Meta e espera o processador terminar. */
+export async function syncMeta(session: Awaited<ReturnType<typeof apiSession>>) {
+  const asked = await session.post("/meta/sync");
+  expect(asked.status).toBe(200);
+  await expect
+    .poll(async () => {
+      const run = (await session.get("/meta/overview")).last_run;
+      return run?.id >= asked.body.run_id ? run.status : "queued";
+    }, { timeout: 20_000 })
+    .toBe("success");
+}
+
 /** Lead sintético criado pela API, para os testes que começam depois do cadastro. */
 export async function createLead(request: APIRequestContext, name: string, extra: Record<string, unknown> = {}) {
   const session = await apiSession(request);

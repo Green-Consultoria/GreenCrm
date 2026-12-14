@@ -30,9 +30,11 @@ como regressão.
 
 ## Próxima ação
 
-EXECUCAO.md passo 5 (G20–G31), começando pelo recebimento e atribuição (G20–G23, sem ligar G22/G23
-automáticos antes de validar parâmetros). Primeiro: ler G20–G23 em ENTREGAS.md e conferir o que o webhook, a
-fila e a triagem já cumprem.
+G21 em andamento (triagem de repetidos): migração 0011, services/identity.ts e triage.ts, tela /green_crm/triage,
+testes g21-triagem e identidade. Falta ligar a entrada da Meta (processLead), rodar e documentar.
+Depois G22 e G23, sem ligar distribuição automática nem expediente real antes de validar parâmetros.
+
+G20 feito e em revisão (docs/evolucao/G20.md): vitest 341, navegador 107 aprovados e 1 pulado.
 
 ## Decisões reversíveis da fase 3
 1. Alcance por domínio (carteira, vendas, financeiro): nenhum, próprios, equipes gerenciadas, todos. Cargo,

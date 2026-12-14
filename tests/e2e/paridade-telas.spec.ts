@@ -6,7 +6,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { csv, HEADER, sheetRow } from "../support/sheets";
 import { E2E } from "./env";
-import { createLead, dialog, login, watchErrors } from "./helpers";
+import { createLead, dialog, login, syncMeta, watchErrors } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -46,7 +46,7 @@ test.beforeAll(async ({ playwright }, info) => {
   const adset = (await ok("/ads/adset", { name: `Conjunto ${suffix}`, campaign_id: campaign, status: "active" })).id;
   await ok("/ads/ad", { name: `Criativo ${suffix}`, campaign_id: campaign, adset_id: adset, status: "active" });
   await ok("/meta/settings", { green_meta_form_ids: E2E.meta[info.project.name as keyof typeof E2E.meta].form, green_meta_since_days: 30 });
-  await ok("/meta/sync");
+  await syncMeta(session);
   await request.dispose();
 });
 

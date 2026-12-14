@@ -1,22 +1,47 @@
 /** Green_meta_leads: index.php, modal_lead.php e settings.php. */
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { ArrowLeft, Check, Clock, Copy, Eye, Link2, MessageCircle, RefreshCw, Settings, Share2, TriangleAlert, UserPlus } from "lucide-react";
 import { formatDate } from "@green/domain";
 import { api, post } from "../api";
 import { useSession } from "../session";
 import { DataTable, useServerList, type Column } from "../table";
-import { Badge, Field, IconButton, Loading, Modal, Options, Page, useAction, useApi, useFields, useFresh, useModal, useToast } from "../ui";
+import { Badge, Field, IconButton, Loading, Modal, Options, Page, useAction, useFields, useFresh, useModal, useToast } from "../ui";
 import { KpiCard } from "./dashboard";
 
 const STATUS_BADGE: Record<string, string> = { created: "bg-success", linked: "bg-info", duplicate: "bg-secondary", error: "bg-danger", pending: "bg-warning" };
 
+interface Run {
+  id: number;
+  status: string;
+  finished_at: string | null;
+  locked_at: string | null;
+  total: number | null;
+  processed: number;
+  errors: number;
+  message: string | null;
+}
+
 interface Overview {
   summary: Record<string, number>;
-  last_run: { finished_at: string | null; status: string } | null;
+  last_run: Run | null;
+  worker_seconds_ago: number | null;
   campaigns: string[];
   forms: { id: string; label: string }[];
   token_configured: boolean;
+}
+
+/** Pedido na fila ou em execução. Execuções antigas, sem sinal do processador, não contam. */
+const isActive = (run: Run | null | undefined) => run?.status === "queued" || (run?.status === "running" && !!run.locked_at);
+const RUN_LABEL: Record<string, string> = { queued: "na fila", running: "em andamento" };
+
+function SyncProgress({ run, workerSecondsAgo }: { run: Run; workerSecondsAgo: number | null }) {
+  const silent = workerSecondsAgo === null || workerSecondsAgo > 180;
+  const text = run.status === "queued"
+    ? `Sincronização na fila.${silent ? " O processador não dá sinal: a busca começa quando ele voltar." : ""}`
+    : run.total === null ? "Buscando leads na Meta…" : `Sincronizando: ${run.processed + run.errors} de ${run.total}.`;
+  return <div className="alert alert-info" role="status">{text}</div>;
 }
 
 function extraFields(json: string | null): [string, string][] {
@@ -85,20 +110,37 @@ export function MetaLeadsPage() {
   const modal = useModal();
   const action = useAction();
   const toast = useToast();
-  const overview = useApi<Overview>("/meta/overview");
+  const queryClient = useQueryClient();
+  const overview = useQuery<Overview>({
+    queryKey: ["/meta/overview"],
+    queryFn: () => api<Overview>("/meta/overview"),
+    refetchInterval: (query) => (isActive(query.state.data?.last_run) ? 2000 : false),
+  });
   const filters = useFields({});
-  const [syncing, setSyncing] = useState(false);
+  const [requested, setRequested] = useState<number | null>(null);
+  const [asking, setAsking] = useState(false);
   const list = useServerList("/meta/leads", filters.values, "leads-meta");
   const { metaSync, admin } = me.abilities;
 
   const sync = async () => {
-    setSyncing(true);
+    setAsking(true);
     await action(async () => {
-      const result = await api<{ success: boolean; message: string }>("/meta/sync", { method: "POST", body: {} });
-      toast(result.message, result.success ? "success" : "danger");
+      const result = await api<{ message: string; run_id: number }>("/meta/sync", { method: "POST", body: {} });
+      setRequested(result.run_id);
+      toast(result.message);
     });
-    setSyncing(false);
+    setAsking(false);
   };
+
+  // Quem pediu é avisado do resultado; a lista e os totais se atualizam sozinhos.
+  const run = overview.data?.last_run;
+  useEffect(() => {
+    if (!requested || run?.id !== requested || isActive(run)) return;
+    setRequested(null);
+    toast(`Sincronização ${run.status === "failed" ? "falhou" : "concluída"}. ${run.message ?? ""}`, run.status === "failed" ? "danger" : "success");
+    void queryClient.invalidateQueries();
+  }, [requested, run, toast, queryClient]);
+  const syncing = asking || isActive(run);
 
   const open = (id: number) => modal((close) => <DetailModal id={id} onClose={close} />);
   const captured = (r: any) => r.facebook_created_time || r.imported_at;
@@ -140,7 +182,7 @@ export function MetaLeadsPage() {
   ];
 
   const summary = overview.data?.summary ?? {};
-  const lastRun = overview.data?.last_run;
+  const lastRun = run;
   const card = "col-xl-2 col-md-4 col-sm-6";
   return (
     <Page
@@ -163,13 +205,14 @@ export function MetaLeadsPage() {
             {admin ? <>Acesse <Link to="/green_meta_leads/settings">Configurações</Link> para definir os Form IDs; credenciais são mantidas somente no ambiente do servidor.</> : "Solicite a um administrador que configure a integração."}
           </div>
         )}
+        {isActive(run) && <SyncProgress run={run!} workerSecondsAgo={overview.data!.worker_seconds_ago} />}
         <div className="row">
           <KpiCard col={card} label="Total captados" value={summary.total ?? "-"} icon={Share2} color="primary" />
           <KpiCard col={card} label="Criados no CRM" value={summary.created ?? "-"} icon={UserPlus} color="success" />
           <KpiCard col={card} label="Vinculados" value={summary.linked ?? "-"} icon={Link2} color="info" />
           <KpiCard col={card} label="Duplicados (ult. sync)" value={summary.duplicated ?? "-"} icon={Copy} color="info" />
           <KpiCard col={card} label="Erros" value={summary.errors ?? "-"} icon={TriangleAlert} color="danger" />
-          <KpiCard col={card} label={`Última sincronização${lastRun ? ` (${lastRun.status})` : ""}`} value={lastRun?.finished_at ? <span className="fs-6">{formatDate(lastRun.finished_at, true).split(" ").map((part) => <span key={part} className="d-block text-nowrap">{part}</span>)}</span> : "-"} icon={Clock} color="warning" />
+          <KpiCard col={card} label={`Última sincronização${lastRun ? ` (${RUN_LABEL[lastRun.status] ?? lastRun.status})` : ""}`} value={lastRun?.finished_at ? <span className="fs-6">{formatDate(lastRun.finished_at, true).split(" ").map((part) => <span key={part} className="d-block text-nowrap">{part}</span>)}</span> : "-"} icon={Clock} color="warning" />
         </div>
         <div className="text-off mb-3">Leads captados pelo Facebook Lead Ads e enviados automaticamente ao pipeline de Leads do Green CRM. Esta tela mostra a origem de trafego pago e o status de cada lead no funil.</div>
         <div className="row align-items-end">

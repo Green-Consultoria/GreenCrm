@@ -72,6 +72,10 @@ o repositório não traz nenhum.
 | `DATABASE_URL` | login `green_web` | login `green_queue` |
 | `DATABASE_POOL_MAX` | 8 | 2 |
 
+A sincronização manual da Meta, pedida na tela, é executada pelo worker: ele precisa de
+`META_PAGE_ACCESS_TOKEN` e `META_GRAPH_API_VERSION`. Com o worker parado, o pedido fica na fila. O web usa o
+token só para informar na tela se está configurado.
+
 Variáveis: ver [.env.example](../.env.example). Orçamento de conexões: 8 + 2 + 1 (migração) = 11; confira o
 limite do plano do Supabase antes de aumentar.
 

@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { meta, metaEnv } from "@green/db";
+import type { MetaLead } from "@green/domain";
 import { buildApp } from "../../apps/api/src/app";
 import { loadConfig } from "../../apps/api/src/config";
 import { createTestApp, type Session, type TestApp } from "../support/app";
@@ -41,6 +42,14 @@ const queued = (leadgenId: string) => t.owner.one("select * from green.meta_webh
 const count = async (sql: string, params: unknown[] = []) => (await t.owner.one(`select count(*) as n from ${sql}`, params))!.n as number;
 /** O worker usa o papel restrito: os testes da fila passam por ele. */
 const runWorker = () => meta.processBatch(t.workerDb, env(), 10);
+const runSync = () => meta.processSyncQueue(t.workerDb, env());
+const lastRun = async () => (await admin.get("/api/meta/overview")).body.last_run;
+/** Pede pela API, como a tela, e executa com o papel do worker. */
+const sync = async () => {
+  expect((await admin.post("/api/meta/sync")).body).toMatchObject({ success: true, status: "queued" });
+  await runSync();
+  return lastRun();
+};
 
 describe("J11 · webhook", () => {
   it("verifica a assinatura do GET e devolve o challenge como texto", async () => {
@@ -208,7 +217,7 @@ describe("J11 · tela, sincronização e permissões", () => {
 
   it("sincroniza os formulários com paginação e conta duplicados", async () => {
     await admin.post("/api/meta/settings", { green_meta_form_ids: "", green_meta_since_days: "" });
-    expect((await admin.post("/api/meta/sync")).body).toMatchObject({ success: false, message: "Sincronização falhou. Falha na sincronização. Verifique a configuração da integração." });
+    expect(await sync()).toMatchObject({ status: "failed", message: "Falha na sincronização. Verifique a configuração da integração." });
 
     graph.forms.set("55", ["3001", "3002", "3003"].map((id) => fakeLead(id, { full_name: `Sync ${id}`, email: `s${id}@example.test` }, { campaign_name: "Campanha Sintética" })));
     await admin.post("/api/meta/settings", { green_meta_form_ids: " 55 , ", green_meta_since_days: "7" });
@@ -217,8 +226,8 @@ describe("J11 · tela, sincronização e permissões", () => {
     expect(JSON.stringify(settings)).not.toContain(GRAPH_TOKEN);
     expect(JSON.stringify(settings)).not.toContain(SECRET);
 
-    expect((await admin.post("/api/meta/sync")).body.message).toBe("Sincronização concluída. processed=3 created=3 updated=0 duplicate_updates=0 errors=0");
-    expect((await admin.post("/api/meta/sync")).body.message).toContain("duplicate_updates=3");
+    expect(await sync()).toMatchObject({ status: "success", total: 3, processed: 3, message: "processed=3 created=3 updated=0 duplicate_updates=0 errors=0" });
+    expect((await sync()).message).toContain("duplicate_updates=3");
     const overview = (await admin.get("/api/meta/overview")).body;
     expect(overview).toMatchObject({ summary: { duplicated: 3 }, last_run: { status: "success" }, campaigns: ["Campanha Sintética"] });
     const raw = (await t.owner.one("select green_lead_id from green.meta_raw_leads where facebook_lead_id='3001'"))!;
@@ -226,6 +235,54 @@ describe("J11 · tela, sincronização e permissões", () => {
     expect(await t.owner.one("select owner_id, team_id, created_by from green.leads where id=$1", [raw.green_lead_id])).toEqual({ owner_id: null, team_id: null, created_by: admin.id });
     const since = Number(graph.requests.find((u) => u.searchParams.has("since"))!.searchParams.get("since"));
     expect(Math.round((Date.now() / 1000 - since) / 86400)).toBe(7);
+  });
+
+  it("G20 · dois pedidos viram um, e dois processadores não executam o mesmo", async () => {
+    const first = (await admin.post("/api/meta/sync")).body;
+    const again = (await admin.post("/api/meta/sync")).body;
+    expect(again).toMatchObject({ message: "Já há uma sincronização em andamento.", run_id: first.run_id });
+    const results = await Promise.all([runSync(), runSync()]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(await count("green.meta_sync_runs where status in ('queued','running') and (status='queued' or locked_at is not null)")).toBe(0);
+  });
+
+  it("G20 · processador que caiu: o pedido volta à fila e não duplica oportunidade", async () => {
+    graph.forms.set("77", ["7001", "7002"].map((id) => fakeLead(id, { full_name: `Queda ${id}`, email: `q${id}@example.test` })));
+    await admin.post("/api/meta/settings", { green_meta_form_ids: "77", green_meta_since_days: "7" });
+    const { run_id } = (await admin.post("/api/meta/sync")).body;
+    // O primeiro lead já tinha entrado quando o processo morreu, há mais tempo que o prazo da reserva.
+    await meta.processLead(t.workerDb, graph.forms.get("77")![0] as MetaLead, admin.id);
+    await t.owner.query("update green.meta_sync_runs set status='running', attempts=1, locked_at=now() - interval '1 hour' where id=$1", [run_id]);
+    expect(await runSync()).toMatchObject({ id: run_id, status: "success", created: 1, duplicate_updates: 1 });
+    expect(await count("green.leads where source_lead_id in ('7001','7002') and not deleted")).toBe(2);
+
+    // Caindo sempre, para de tentar e diz o que houve.
+    const stuck = (await admin.post("/api/meta/sync")).body.run_id;
+    await t.owner.query("update green.meta_sync_runs set status='running', attempts=3, locked_at=now() - interval '1 hour' where id=$1", [stuck]);
+    expect(await runSync()).toBeNull();
+    expect(await lastRun()).toMatchObject({ id: stuck, status: "failed", message: "Sincronização interrompida várias vezes. Peça novamente." });
+  });
+
+  it("G20 · desligar o processador devolve o pedido sem gastar tentativa", async () => {
+    const { run_id } = (await admin.post("/api/meta/sync")).body;
+    expect(await meta.processSyncQueue(t.workerDb, env(), () => true)).toMatchObject({ id: run_id, status: "queued", processed: 0 });
+    expect(await t.owner.one("select status, attempts, locked_at from green.meta_sync_runs where id=$1", [run_id])).toEqual({ status: "queued", attempts: 0, locked_at: null });
+    expect(await runSync()).toMatchObject({ id: run_id, status: "success" });
+  });
+
+  it("G20 · webhook e sincronização do mesmo lead ao mesmo tempo criam uma oportunidade", async () => {
+    const lead = fakeLead("8001", { full_name: "Simultâneo", phone_number: "11922220000" }, { form_id: "88" });
+    graph.forms.set("88", [lead]);
+    graph.leads.set("8001", lead);
+    await admin.post("/api/meta/settings", { green_meta_form_ids: "88", green_meta_since_days: "7" });
+    await t.owner.query("delete from green.meta_webhook_events");
+    await deliver("8001");
+    await admin.post("/api/meta/sync");
+    const [queue, run] = await Promise.all([runWorker(), runSync()]);
+    expect(queue).toEqual({ processed: 1, failed: 0 });
+    expect(run).toMatchObject({ status: "success", errors: 0 });
+    expect(await count("green.leads where source_lead_id='8001' and not deleted")).toBe(1);
+    expect(await count("green.client_contacts where phone_normalized like '%11922220000' and not deleted")).toBe(1);
   });
 
   it("reprocessa um registro com erro", async () => {
@@ -239,6 +296,9 @@ describe("J11 · tela, sincronização e permissões", () => {
     await t.owner.query("delete from green.meta_webhook_events");
     graph.leads.set("5001", fakeLead("5001", { full_name: "Processo Worker", phone_number: "11933330000" }));
     await deliver("5001");
+    graph.forms.set("99", [fakeLead("9901", { full_name: "Pedido pela Tela", email: "tela@example.test" })]);
+    await admin.post("/api/meta/settings", { green_meta_form_ids: "99", green_meta_since_days: "7" });
+    const { run_id } = (await admin.post("/api/meta/sync")).body;
     const url = new URL(t.url);
     url.username = "worker_login";
     url.password = "worker";
@@ -252,6 +312,7 @@ describe("J11 · tela, sincronização e permissões", () => {
     try {
       await expect.poll(async () => (await queued("5001"))?.status, { timeout: 20_000, interval: 200 }).toBe("completed");
       await expect.poll(async () => (await admin.get("/api/meta/settings")).body.queue.worker?.processed, { timeout: 5_000 }).toBeGreaterThan(0);
+      await expect.poll(async () => { const run = await lastRun(); return [run.id, run.status]; }, { timeout: 15_000 }).toEqual([run_id, "success"]);
     } finally {
       child.kill();
       await new Promise((resolve) => (child.exitCode === null && child.signalCode === null ? child.once("exit", resolve) : resolve(null)));
@@ -259,5 +320,7 @@ describe("J11 · tela, sincronização e permissões", () => {
     expect(output).toContain("Worker: iniciado.");
     expect(output).not.toContain(GRAPH_TOKEN);
     expect(output).not.toContain("Processo Worker");
+    expect(output).not.toContain("Pedido pela Tela");
+    expect(output).toContain(`sincronização ${run_id} success`);
   }, 40_000);
 });

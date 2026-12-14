@@ -5,7 +5,7 @@
 import { randomBytes } from "node:crypto";
 import pg from "pg";
 import { createServer } from "vite";
-import { createDatabase, createUser, migrate, seed } from "@green/db";
+import { createDatabase, createUser, meta, metaEnv, migrate, seed } from "@green/db";
 import { buildApp } from "../apps/api/src/app";
 import { loadConfig } from "../apps/api/src/config";
 import { startCluster } from "../tests/support/cluster";
@@ -46,6 +46,14 @@ const db = createDatabase({ connectionString: config.DATABASE_URL, max: 8 });
 const app = await buildApp({ db, config, logger: true });
 await app.listen({ port: config.PORT, host: "127.0.0.1" });
 
+// No ambiente local não há serviço de worker: as sincronizações pedidas pela tela rodam aqui mesmo.
+let syncing = false;
+const worker = setInterval(() => {
+  if (syncing) return;
+  syncing = true;
+  meta.processSyncQueue(db, metaEnv(process.env)).catch(() => console.warn("Sincronização falhou.")).finally(() => (syncing = false));
+}, 2000);
+
 const vite = await createServer({ configFile: "apps/web/vite.config.ts", root: "apps/web" });
 await vite.listen();
 console.log(`\nGreen local: ${vite.resolvedUrls?.local[0] ?? "http://localhost:5173/"}`);
@@ -53,6 +61,7 @@ console.log(password ? `Acesso: ${email}  senha: ${password}  (mostrada só nest
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, async () => {
+    clearInterval(worker);
     await vite.close();
     await app.close();
     await db.close();

@@ -246,7 +246,7 @@ export async function syncSettings(db: Db) {
   return { formIds, forms: formIds.split(",").map((f) => f.trim()).filter(Boolean), sinceDays: toInt(await getSetting(db, "green_meta_since_days")) || 30 };
 }
 
-async function fetchFormLeads(env: MetaEnv, forms: string[], sinceDays: number, maxPages = 100): Promise<MetaLead[]> {
+async function fetchFormLeads(env: MetaEnv, forms: string[], sinceDays: number, onPage: () => Promise<unknown>, maxPages = 100): Promise<MetaLead[]> {
   if (!env.accessToken) throw new Error("Token de acesso do Facebook (Page Access Token) não configurado.");
   if (!forms.length) throw new Error("Nenhum Form ID configurado.");
   const all: MetaLead[] = [];
@@ -263,26 +263,85 @@ async function fetchFormLeads(env: MetaEnv, forms: string[], sinceDays: number, 
         all.push(lead);
       }
       url = String(response.paging?.next ?? "");
+      await onPage();
     }
   }
   return all;
 }
 
-export async function runSync(database: Database, env: MetaEnv, userId: number) {
-  const runId = await database.insert("meta_sync_runs", { started_at: new Date().toISOString(), status: "running", message: "Sincronização iniciada." });
+// A sincronização manual é pedida pela tela e executada pelo worker, um pedido por vez.
+export const SYNC_ATTEMPTS = 3;
+const SYNC_ACTIVE = "(status='queued' or (status='running' and locked_at is not null))";
+
+/** Registra o pedido. Enquanto houver um ativo, devolve o mesmo: dois cliques não viram duas buscas. */
+export function requestSync(database: Database, userId: number): Promise<{ run_id: number; status: string; already: boolean }> {
+  return database.tx(async (db) => {
+    await advisoryLock(db, "meta:sync");
+    const active = await db.one(`select id, status from green.meta_sync_runs where ${SYNC_ACTIVE} order by id limit 1`);
+    if (active) return { run_id: active.id as number, status: active.status as string, already: true };
+    const id = await db.insert("meta_sync_runs", { started_at: new Date().toISOString(), status: "queued", message: "Aguardando o processador.", requested_by: userId });
+    return { run_id: id, status: "queued", already: false };
+  });
+}
+
+export const syncPending = async (db: Db) => !!(await db.one("select 1 from green.meta_sync_runs where status='queued' limit 1"));
+
+/** Execução sem sinal há muito tempo: o processo caiu. Volta à fila, até o limite de tentativas. */
+const releaseStaleSyncs = (db: Db) =>
+  db.exec(
+    `update green.meta_sync_runs set
+            status = case when attempts >= $2 then 'failed' else 'queued' end,
+            message = case when attempts >= $2 then 'Sincronização interrompida várias vezes. Peça novamente.' else 'Retomando uma sincronização interrompida.' end,
+            finished_at = case when attempts >= $2 then now() end, locked_at = null
+      where status='running' and locked_at < now() - make_interval(mins => $1::int)`,
+    [STALE_LOCK_MINUTES, SYNC_ATTEMPTS],
+  );
+
+const claimSync = (db: Db) =>
+  db.one(
+    `update green.meta_sync_runs set status='running', attempts=attempts+1, locked_at=now(), started_at=now(), message='Buscando leads na Meta.',
+            total=null, processed=0, created=0, updated=0, duplicate_updates=0, errors=0
+      where id = (select id from green.meta_sync_runs where status='queued' order by id limit 1 for update skip locked)
+      returning *`,
+  );
+
+/**
+ * Executa o próximo pedido, se houver. Grava o andamento a cada lead; o número da tentativa impede que uma
+ * execução dada por perdida escreva por cima da que a substituiu. Devolve null quando não havia pedido.
+ */
+export async function processSyncQueue(database: Database, env: MetaEnv, shouldStop: () => boolean = () => false) {
+  await releaseStaleSyncs(database);
+  const run = await claimSync(database);
+  if (!run) return null;
   const totals = { processed: 0, created: 0, updated: 0, duplicate_updates: 0, errors: 0 };
+  const save = (changes: Row) => {
+    const names = Object.keys(changes);
+    return database.exec(
+      `update green.meta_sync_runs set ${names.map((name, i) => `${name}=$${i + 3}`).join(", ")} where id=$1 and attempts=$2 and status='running'`,
+      [run.id, run.attempts, ...names.map((name) => changes[name])],
+    );
+  };
+  const alive = () => save({ locked_at: new Date().toISOString() });
   let status: "success" | "partial" | "failed";
   let message: string;
   try {
     const { forms, sinceDays } = await syncSettings(database);
-    for (const lead of await fetchFormLeads(env, forms, sinceDays)) {
+    const leads = await fetchFormLeads(env, forms, sinceDays, alive);
+    await save({ total: leads.length, message: "Gravando os leads no CRM." });
+    for (const lead of leads) {
+      // Desligamento do worker: devolve o pedido sem gastar tentativa. Repetir um lead não duplica.
+      if (shouldStop()) {
+        await save({ status: "queued", locked_at: null, attempts: run.attempts - 1, message: "Aguardando o processador." });
+        return { id: run.id as number, status: "queued" as const, ...totals };
+      }
       try {
-        const result = await processLead(database, lead, userId);
+        const result = await processLead(database, lead, run.requested_by ?? 0);
         totals.processed++;
         totals[result === "duplicate" ? "duplicate_updates" : result]++;
       } catch {
         totals.errors++;
       }
+      await save({ ...totals, locked_at: new Date().toISOString() });
     }
     status = totals.errors ? "partial" : "success";
     message = `processed=${totals.processed} created=${totals.created} updated=${totals.updated} duplicate_updates=${totals.duplicate_updates} errors=${totals.errors}`;
@@ -291,8 +350,8 @@ export async function runSync(database: Database, env: MetaEnv, userId: number) 
     message = "Falha na sincronização. Verifique a configuração da integração.";
     totals.errors++;
   }
-  await database.update("meta_sync_runs", runId, { finished_at: new Date().toISOString(), status, message, ...totals });
-  return { ...totals, status, message, run_id: runId, success: status !== "failed" };
+  await save({ ...totals, finished_at: new Date().toISOString(), status, message, locked_at: null });
+  return { id: run.id as number, status, ...totals };
 }
 
 export async function reprocessRaw(database: Database, rawId: number, userId: number): Promise<{ success: boolean; message: string }> {
@@ -382,7 +441,7 @@ export async function overview(db: Db) {
             count(*) filter (where process_status='error') as errors, count(*) filter (where process_status='pending') as pending
        from green.meta_raw_leads where not deleted`,
   ))!;
-  const runs = await db.query("select * from green.meta_sync_runs order by started_at desc, id desc limit 8");
+  const runs = await db.query("select * from green.meta_sync_runs order by started_at desc nulls last, id desc limit 8");
   const campaigns = await db.query("select distinct campaign_name from green.meta_raw_leads where not deleted and coalesce(campaign_name,'')<>'' order by campaign_name");
   const forms = await db.query(
     `select facebook_form_id, max(form_name) as form_name from green.meta_raw_leads
@@ -391,6 +450,8 @@ export async function overview(db: Db) {
   return {
     summary: { ...summary, duplicated: runs[0]?.duplicate_updates ?? 0 },
     last_run: runs[0] ?? null,
+    // Há quanto tempo o processador deu sinal: sem ele, um pedido fica parado na fila.
+    worker_seconds_ago: ((await db.one("select extract(epoch from now() - beat_at)::int as s from green.worker_heartbeats where worker_name='meta-leads'"))?.s ?? null) as number | null,
     campaigns: campaigns.map((c) => c.campaign_name as string),
     forms: forms.map((f) => ({ id: f.facebook_form_id as string, label: (f.form_name || f.facebook_form_id) as string })),
   };

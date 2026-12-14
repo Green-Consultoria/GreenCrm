@@ -1,7 +1,7 @@
 /** Servidor descartável dos testes de navegador: banco novo, seeds, usuários sintéticos e o build real. */
 import { resolve } from "node:path";
 import pg from "pg";
-import { createDatabase, createUser, migrate, seed } from "@green/db";
+import { createDatabase, createUser, meta, metaEnv, migrate, seed } from "@green/db";
 import { buildApp } from "../../apps/api/src/app";
 import { loadConfig } from "../../apps/api/src/config";
 import { startCluster } from "../support/cluster";
@@ -63,11 +63,19 @@ const db = createDatabase({ connectionString: config.DATABASE_URL, max: 8 });
 const app = await buildApp({ db, config, webRoot: resolve("dist/web") });
 app.server.on("request", (request, response) => response.on("finish", () => logRoute(request.method!, request.url!, response.statusCode)));
 await app.listen({ port: E2E.port, host: "127.0.0.1" });
+// Faz o papel do worker para as sincronizações pedidas pela tela.
+let syncing: Promise<unknown> | null = null;
+const env = metaEnv(config as unknown as Record<string, string | undefined>);
+const worker = setInterval(() => {
+  syncing ??= meta.processSyncQueue(db, env).catch((error) => console.error("sync", error)).finally(() => (syncing = null));
+}, 300);
 console.log("E2E-READY");
 
 // No Windows não há sinal de encerramento gracioso: o pai fecha a entrada padrão.
 process.stdin.resume();
 process.stdin.on("end", async () => {
+  clearInterval(worker);
+  await syncing;
   await app.close();
   await db.close();
   await graph.close();

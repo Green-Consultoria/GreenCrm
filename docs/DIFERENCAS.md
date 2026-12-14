@@ -64,5 +64,6 @@ Referência: revisão em `referencia/REVISAO`. "Corrigido" = o novo se comporta 
 | D-057 | Mudança de tela (G39) | A janela de tarefa lista leads para escolher. | A tarefa e a venda encontram o lead (e a venda, o cliente) por busca, até 30 resultados. Substitui a lista inteira citada em D-027. |
 | D-058 | Acréscimo (G17) | Colunas fixas; sem seleção. | Cada pessoa escolhe colunas e itens por página, guardados no navegador. Na lista de clientes, seleção que atravessa páginas e "Exportar selecionados" (até 500). |
 | D-059 | Mudança de tela (plano de produto) | No celular, as tabelas do RISE encolhem ou escondem colunas. | No celular, todas as listas viram cartões com seletor "Ordenar"; em tela larga, a coluna de ações fica presa à direita. |
+| D-060 | Mudança necessária (G20) | "Sincronizar" busca na Meta enquanto a tela espera. | O pedido entra na fila e o worker executa, com andamento na tela e retomada se cair. Sem o worker, o pedido fica parado e a tela avisa. |
 
 Outros comportamentos herdados que pedem decisão estão em [AUDITORIA.md](AUDITORIA.md).
