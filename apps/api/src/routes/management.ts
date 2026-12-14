@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { ads, dashboard, listResponse, notFound, quality, renewals, scope, type Database } from "@green/db";
+import { toInt } from "@green/domain";
 import { body, done, param, query, saved } from "./util";
 
 /** R001–R008 (painel, reajustes, pendências) e R097–R107 (anúncios). Permissões em ../access.ts. */
@@ -8,8 +9,18 @@ export function managementRoutes(app: FastifyInstance, db: Database) {
 
   app.get("/renewals", async (r) => listResponse(db, r.user, "renewal", renewals.renewalList(r.user, query(r)), query(r)));
   app.post("/renewals/followup", async (r) => {
-    const { id, created } = await renewals.createRenewalFollowup(db, r.user, body(r));
-    return saved(id, created ? "Follow-up de reajuste criado." : "Já existe um follow-up de reajuste aberto para esta oportunidade.", { created });
+    const input = body(r);
+    const { id, created } = await renewals.createRenewalFollowup(db, r.user, input);
+    const of = input.sale_id ? "este contrato" : "esta oportunidade";
+    return saved(id, created ? "Follow-up de reajuste criado." : `Já existe um follow-up de reajuste aberto para ${of}.`, { created });
+  });
+  app.post("/renewals/routine", async (r) => {
+    const { created, existing } = await renewals.renewalRoutine(db, r.user);
+    return done(`${created} retorno(s) criado(s). ${existing} contrato(s) das janelas já tinham retorno.`, { created, existing });
+  });
+  app.post("/renewals/opportunity", async (r) => {
+    const { id, created } = await renewals.openRenewal(db, r.user, toInt(body(r).sale_id));
+    return saved(id, created ? "Oportunidade de renovação aberta." : "Este contrato já tem uma oportunidade de renovação.", { created });
   });
 
   app.get("/data-quality", async (r) => {

@@ -12,7 +12,8 @@ import { findExistingClient, flagClientMatches, type Incoming } from "./identity
 import { addSystemInteraction, clientCode, getLead, pageLeads } from "./leads";
 import { checklist, ensureChecklist, isImplanted, syncImplantation } from "./implantation";
 import { COMMISSION_NOTE, listQuotes, listSales } from "./queries";
-import { clientWhere, financeWhere, guardClient, guardFinance, guardSale, requireAssignee, teamOf } from "./scope";
+import { closeRenewalTasks } from "./renewals";
+import { clientWhere, financeWhere, guardClient, guardFinance, guardSale, leadWhere, requireAssignee, teamOf } from "./scope";
 import { markLeadAsSold } from "./status";
 import type { Viewer } from "../viewer";
 
@@ -121,6 +122,7 @@ export async function saleRecord(db: Db, viewer: Viewer, id: number) {
   const lead = sale.lead_id ? await getLead(db, viewer, sale.lead_id, { archived: true }) : null;
   return {
     sale,
+    renewal: await renewalLinks(db, viewer, sale),
     client: await db.one(`${CLIENT_SELECT} where not c.deleted and c.id=$1`, [sale.client_id]),
     lead: lead ? { id: lead.id, lead_code: lead.lead_code, owner_name: lead.owner_name, archived: !!lead.deleted } : null,
     ...(await checklist(db, viewer, id)),
@@ -135,6 +137,22 @@ export async function saleRecord(db: Db, viewer: Viewer, id: number) {
       : [],
     access,
   };
+}
+
+/** G31: o histórico da renovação, nos dois sentidos, só com o que a pessoa alcança. */
+async function renewalLinks(db: Db, viewer: Viewer, sale: Row) {
+  const own = sale.lead_id ? await db.one("select renewal_of_sale_id from green.leads where id=$1", [sale.lead_id]) : null;
+  const previous = own?.renewal_of_sale_id ? await getSale(db, viewer, own.renewal_of_sale_id) : null;
+  const w = new Where();
+  const key = w.param(sale.id);
+  w.add(leadWhere(w, viewer));
+  const opportunity = await db.one(`select l.id, l.lead_code from green.leads l where l.renewal_of_sale_id=${key} and not l.deleted${w.and()} order by l.id desc limit 1`, w.params);
+  const next = opportunity
+    ? await db.one("select id from green.sales where lead_id=$1 and not deleted and status not in ('Cancelada','Estornada') order by id desc limit 1", [opportunity.id])
+    : null;
+  const later = next ? await getSale(db, viewer, next.id) : null;
+  const short = (row: Row | null) => (row ? { id: row.id as number, sale_code: row.sale_code as string } : null);
+  return { previous: short(previous), next: short(later), opportunity };
 }
 
 function financeProbe(viewer: Viewer, saleId: number): [string, unknown[]] {
@@ -236,6 +254,9 @@ export async function applyGrade(db: Db, saleId: number, gradeId: number, userId
 /** Oportunidade ganha: só a venda leva a Vendido. */
 export async function registerWin(db: Db, leadId: number, userId: number): Promise<void> {
   await markLeadAsSold(db, leadId, userId);
+  // Venda de uma renovação encerra o retorno do contrato anterior.
+  const previous = (await db.one("select renewal_of_sale_id from green.leads where id=$1", [leadId]))?.renewal_of_sale_id;
+  if (previous) await closeRenewalTasks(db, previous, "concluida", userId);
   await addSystemInteraction(db, leadId, "Venda criada", "Lead convertido em venda.", userId);
 }
 
@@ -367,6 +388,7 @@ export async function saveSale(database: Db, viewer: Viewer, input: Input, { can
     if (cancelled) {
       // Só na passagem para cancelada: ajustes lançados depois continuam valendo.
       if (!wasCancelled) {
+        await closeRenewalTasks(db, saveId, "cancelada", userId);
         const details = cancellationDetails(await cancelFutureInstallments(db, saveId, userId));
         if (seesCommissions) message += details;
       }
@@ -390,6 +412,7 @@ export async function cancelSale(database: Db, viewer: Viewer, id: number): Prom
   return database.tx(async (db) => {
     const sale = await guardSale(db, viewer, id, { lock: true, message: "Venda invalida." });
     await db.update("sales", id, { status: "Cancelada", implantation_status: "cancelada", updated_by: viewer.id });
+    await closeRenewalTasks(db, id, "cancelada", viewer.id);
     if (sale.status !== "Cancelada") {
       await audit(db, "sale", id, "sale_cancelled", { status: sale.status, implantation_status: sale.implantation_status }, { status: "Cancelada" }, viewer.id);
     }

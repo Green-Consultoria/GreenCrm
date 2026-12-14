@@ -59,7 +59,7 @@ function Row({ item, team }: { item: Item; team: boolean }) {
   return (
     <li className="green-day-item">
       <div className="green-day-what">
-        <strong>{item.lead_id ? <Link to={`/green_crm/lead/${item.lead_id}`}>{name}</Link> : name}</strong>
+        <strong>{item.lead_id ? <Link to={`/green_crm/lead/${item.lead_id}`}>{name}</Link> : item.sale_id ? <Link to={`/green_crm/sales/${item.sale_id}`}>{name}</Link> : name}</strong>
         <div className="small text-off">
           {[item.client_name ? item.title : "Tarefa geral", item.code, item.due && formatDate(item.due, true), item.contact_due && `primeiro contato até ${formatDate(item.contact_due, true)}`, team ? (item.responsible_name ?? "sem responsável") : null].filter(Boolean).join(" · ")}
           {item.contact_overdue && <> <Badge className="bg-danger">Prazo vencido</Badge></>}

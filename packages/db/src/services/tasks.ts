@@ -123,6 +123,8 @@ export async function saveGeneralTask(database: Db, viewer: Viewer, input: Input
       due_date: parseDate(input.due_date) ? parseTaskDue(input.due_date) : null,
       responsible_id: toInt(input.responsible_id) || userId,
       priority: validPriority(input.priority),
+      // Retorno de reajuste continua sendo de reajuste; nos demais, a pessoa diz se é contato ou tarefa interna.
+      purpose: old?.purpose === "renovacao" ? "renovacao" : input.purpose === "interna" || input.purpose === "contato" ? input.purpose : (old?.purpose ?? "contato"),
       notes: text(input.notes),
       updated_by: userId,
       deleted: false,

@@ -41,7 +41,8 @@ describe("J09 · reajustes", () => {
   it("lista por fidelidade e mês, incluindo venda sem lead, na ordem do legado", async () => {
     const rows = await renewals();
     expect(names(rows)).toEqual(["Davi Fidelidade", "Elisa Avulsa", "Carla Reajuste"]);
-    expect(rows[0]).toMatchObject({ row_source: "lead", operator_name: "BRADESCO", proposed_value: "1500.00", fidelity_until: soon, no_future_task: 1, no_recent_contact: 0 }); // a venda gerou interação de sistema
+    // D-072: cada contrato tem a própria linha, e a interação automática da venda não conta como contato.
+    expect(rows[0]).toMatchObject({ row_source: "sale", operator_name: "BRADESCO", proposed_value: "1500.00", fidelity_until: soon, no_future_task: 1, no_recent_contact: 1 });
     expect(rows[1]).toMatchObject({ row_source: "sale", lead_id: null, sale_id: saleWithoutLead, status_title: "Vendida", proposed_value: "700.00" });
     expect(rows[2]).toMatchObject({ renewal_month: month, current_paid_value: "900.00", phone_normalized: "5511988880001", fidelity_until: null });
   });

@@ -18,7 +18,8 @@ const NEXT: DaySection[] = ["atrasadas", "novos", "hoje"];
 
 const OPEN = "('aberta','em_andamento')";
 export const CLOSED_LEAD = "coalesce(st.is_final or st.is_won or st.is_lost or green.fold(st.title) in ('vendido','perdido'), false)";
-const HAS_TASK = `exists (select 1 from green.tasks o where o.lead_id = l.id and not o.deleted and o.status in ${OPEN})`;
+// Tarefa interna não substitui o retorno combinado com o cliente (F12).
+const HAS_TASK = `exists (select 1 from green.tasks o where o.lead_id = l.id and not o.deleted and o.status in ${OPEN} and o.purpose <> 'interna')`;
 const LEADS = "from green.leads l join green.clients c on c.id=l.client_id left join green.lead_statuses st on st.id=l.status_id and not st.deleted";
 
 /** Quem distribui ou acompanha a carteira de outras pessoas pode alternar para a visão da equipe. */

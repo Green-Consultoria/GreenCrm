@@ -22,11 +22,13 @@ GET;/api/settings/operators;VIEW;settings.ler;Catálogo permitido. Escrita admin
 GET;/api/settings/plans;VIEW;settings.ler;Catálogo permitido. Escrita administrativa;g09-matriz-rotas
 GET;/api/settings/deadlines;VIEW;configuracoes.ler;Parâmetros sem dado de cliente;g09-matriz-rotas
 GET;/api/settings/implantation;VIEW;configuracoes.ler;Parâmetros sem dado de cliente;g09-matriz-rotas
+GET;/api/settings/renewal-windows;VIEW;configuracoes.ler;Parâmetros sem dado de cliente;g09-matriz-rotas
 POST;/api/settings/statuses;SETTINGS;settings.gravar;Catálogo permitido. Escrita administrativa;g09-matriz-rotas
 POST;/api/settings/operators;SETTINGS;settings.gravar;Catálogo permitido. Escrita administrativa;g09-matriz-rotas
 POST;/api/settings/plans;SETTINGS;settings.gravar;Catálogo permitido. Escrita administrativa;g09-matriz-rotas
 POST;/api/settings/deadlines;SETTINGS;configuracoes.gravar;Validação do expediente e auditoria;g09-matriz-rotas
 POST;/api/settings/implantation;SETTINGS;configuracoes.gravar;Itens válidos do checklist e auditoria;g09-matriz-rotas
+POST;/api/settings/renewal-windows;SETTINGS;configuracoes.gravar;Dias válidos e auditoria;g09-matriz-rotas
 GET;/api/leads;VIEW;leads.ler;Dono ou equipe da oportunidade. Dados de cliente compartilhado mínimos;g09-matriz-rotas
 GET;/api/leads/export;EXPORT;leads.exportar;Mesmo recorte da lista. Registra quem exportou e quantas linhas;g09-matriz-rotas
 GET;/api/leads/:id;VIEW;leads.ler;Dono ou equipe da oportunidade. Dados de cliente compartilhado mínimos. Excluída só com historico=1 e permissão de auditoria;g09-matriz-rotas
@@ -101,6 +103,8 @@ POST;/api/grade-rules/:id/inactivate;GRADES;grades.inativar;Perfil financeiro au
 GET;/api/dashboard;VIEW;dashboard.ler;Escopo de cada indicador antes do agregado;g09-matriz-rotas
 GET;/api/renewals;VIEW;renewals.ler;Venda autorizada e atribuição da carteira;g09-matriz-rotas
 POST;/api/renewals/followup;LEADS;renewals.agendar;Venda autorizada e atribuição da carteira;g09-matriz-rotas
+POST;/api/renewals/routine;LEADS;leads.editar;Somente contratos do alcance de vendas; não repete;g09-matriz-rotas
+POST;/api/renewals/opportunity;LEADS;leads.editar;Venda do alcance; uma renovação por contrato;g09-matriz-rotas
 GET;/api/data-quality;VIEW;data-quality.ler;Somente problemas dos domínios autorizados;g09-matriz-rotas
 GET;/api/duplicates;TRANSFER;triagem.ler;Entrada nova no alcance e o outro cadastro com nome e contato mascarado;g09-matriz-rotas
 POST;/api/duplicates/:id;"crm(""green_crm_transfer_leads"", ""green_crm_manage_leads"")";triagem.decidir;Alcance da entrada nova e, para unir ou arquivar, também do outro registro;g09-matriz-rotas

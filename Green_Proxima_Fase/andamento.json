@@ -243,9 +243,9 @@
     "id": "G31",
     "fase": "04",
     "nome": "Reajustes e renovação",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_revisao",
+    "evidencia": "docs/evolucao/G31.md; F11; F12; F13; D-072; tests/integration/g31-reajustes.test.ts; tests/e2e/j28-reajustes.spec.ts",
+    "proxima_acao": "Operação confirmar as janelas e se a rotina de retornos passa a rodar sozinha."
   },
   {
     "id": "G32",

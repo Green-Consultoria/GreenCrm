@@ -10,6 +10,12 @@ export const TEMPERATURES = {
 export const temperatureInfo = (t: string | null | undefined) =>
   TEMPERATURES[(t || "sem_classificacao") as keyof typeof TEMPERATURES] ?? { label: String(t), badge: "bg-secondary" };
 
+/** Anotação da equipe sem falar com o cliente: não conta como contato (F12). */
+export const INTERNAL_NOTE = "nota_interna";
+
+/** Para que serve a tarefa: só o contato com o cliente vale como retorno combinado. */
+export const TASK_PURPOSES = { contato: "Contato com o cliente", interna: "Interna (cadastro, documento)" } as const;
+
 export const PRIORITIES = {
   baixa: { label: "Baixa", badge: "bg-secondary" },
   media: { label: "Média", badge: "bg-info" },

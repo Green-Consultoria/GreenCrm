@@ -1,8 +1,8 @@
 /** modal_lead, modal_contact, modal_life, modal_interaction e modal_task (criação pela ficha). */
-import { asciiKey, PRIORITIES, TEMPERATURES } from "@green/domain";
+import { asciiKey, INTERNAL_NOTE, PRIORITIES, TASK_PURPOSES, TEMPERATURES } from "@green/domain";
 import { api, post } from "../api";
 import { useSession } from "../session";
-import { Field, FormModal, Modal,Options, useFields, useFresh, useLookups, type Lookups } from "../ui";
+import { entries, Field, FormModal, Modal, Options, useFields, useFresh, useLookups, type Lookups } from "../ui";
 
 const PRIORITY_OPTIONS = Object.entries(PRIORITIES).map(([id, p]) => ({ id, label: p.label }));
 const isLost = (status: any) => !!status.is_lost || asciiKey(status.title) === "PERDIDO";
@@ -143,12 +143,17 @@ export function FollowupModal({ leadId, done, current, onClose }: { leadId: numb
 
 export function InteractionModal({ leadId, onClose }: { leadId: number; onClose: () => void }) {
   const f = useFields({ interaction_type: "manual" });
+  const send = () => {
+    const { internal, ...values } = f.values;
+    return post(`/leads/${leadId}/interactions`, { ...values, interaction_type: Number(internal) ? INTERNAL_NOTE : values.interaction_type });
+  };
   return (
-    <FormModal title="Registrar interação" onClose={onClose} onSubmit={() => post(`/leads/${leadId}/interactions`, f.values)}>
+    <FormModal title="Registrar interação" onClose={onClose} onSubmit={send}>
       <Field label="Tipo"><input className="form-control" {...f.bind("interaction_type")} /></Field>
       <Field label="Assunto"><input className="form-control" required {...f.bind("subject")} /></Field>
       <Field label="Descricao"><textarea className="form-control" rows={4} {...f.bind("description")} /></Field>
       <Field label="Próximo retorno (opcional)"><input className="form-control" type="datetime-local" {...f.bind("next_followup_at")} /></Field>
+      <div className="col-12 mb-3"><label><input {...f.check("internal")} /> Nota interna: não houve contato com o cliente</label></div>
     </FormModal>
   );
 }
@@ -156,13 +161,14 @@ export function InteractionModal({ leadId, onClose }: { leadId: number; onClose:
 export function LeadTaskModal({ leadId, onClose }: { leadId: number; onClose: () => void }) {
   const lookups = useLookups();
   const { me } = useSession();
-  const f = useFields({ priority: "media", responsible_id: me.user.id });
+  const f = useFields({ priority: "media", purpose: "contato", responsible_id: me.user.id });
   return (
     <FormModal title="Criar tarefa" onClose={onClose} onSubmit={() => api(`/leads/${leadId}/tasks`, { body: f.values })}>
       <Field label="Título"><input className="form-control" required {...f.bind("title")} /></Field>
       <Field label="Descrição"><textarea className="form-control" rows={2} {...f.bind("description")} /></Field>
       <Field label="Vencimento" col={6}><input className="form-control" type="datetime-local" {...f.bind("due_date")} /></Field>
       <Field label="Prioridade" col={6}><select className="form-select" {...f.bind("priority")}><Options blank={false} items={PRIORITY_OPTIONS} /></select></Field>
+      <Field label="Tipo"><select className="form-select" {...f.bind("purpose")}><Options blank={false} items={entries(TASK_PURPOSES)} /></select></Field>
       <Field label="Responsável">
         <select className="form-select" {...f.bind("responsible_id")}>
           <Options items={(lookups.data?.members ?? []).map((m) => ({ id: m.id, label: m.name }))} />

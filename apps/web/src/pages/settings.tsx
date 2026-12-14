@@ -116,6 +116,27 @@ function DeadlinesForm({ calendar }: { calendar: any }) {
   );
 }
 
+function RenewalWindowsForm({ windows }: { windows: number[] }) {
+  const may = useAbilities();
+  const run = useAction();
+  const f = useFields({ windows: windows.join(", ") });
+  return (
+    <form className="mt-4" onSubmit={(e) => { e.preventDefault(); void run(() => post("/settings/renewal-windows", { windows: f.values.windows })); }}>
+      <fieldset className="row" disabled={!may.manageSettings}>
+        <Field label="Janelas de reajuste (dias antes do vencimento)" col={6} hint="Separadas por vírgula. A rotina de reajustes cria um retorno por contrato em cada janela.">
+          <input className="form-control" required {...f.bind("windows")} />
+        </Field>
+      </fieldset>
+      {may.manageSettings && <button type="submit" className="btn btn-default">Salvar janelas</button>}
+    </form>
+  );
+}
+
+function RenewalWindows() {
+  const saved = useApi<{ data: number[] }>("/settings/renewal-windows");
+  return saved.data ? <RenewalWindowsForm windows={saved.data.data} /> : null;
+}
+
 function Deadlines() {
   const saved = useApi<{ data: any }>("/settings/deadlines");
   return (
@@ -123,6 +144,7 @@ function Deadlines() {
       <div className="text-off mb-3">Contam para o aviso de primeiro contato e para o rodízio. O relógio para fora do expediente e nos feriados.</div>
       {saved.error && <div className="alert alert-danger" role="alert">{(saved.error as Error).message}</div>}
       {saved.data ? <DeadlinesForm calendar={saved.data.data} /> : !saved.error && <p className="text-off" role="status">Carregando…</p>}
+      <RenewalWindows />
     </>
   );
 }

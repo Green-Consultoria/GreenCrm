@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ArrowLeft, ArrowRightLeft, Calendar, CirclePlus, CircleCheck, FileText, Mail, MessageCircle, Pencil, Phone, ShoppingCart, Trash2, User } from "lucide-react";
-import { formatDate, formatDocument, formatMoney, IMPLANTATION_STATUSES, MONTH_NAMES } from "@green/domain";
+import { formatDate, formatDocument, formatMoney, IMPLANTATION_STATUSES, MONTH_NAMES, INTERNAL_NOTE } from "@green/domain";
 import { api, del, post } from "../api";
 import { rememberedLeadList } from "../memory";
 import { useSession } from "../session";
@@ -205,7 +205,7 @@ export function LeadRecordPage() {
                 empty="Nenhuma interação registrada."
                 rows={interactions.map((i: any) => ({
                   key: i.id,
-                  cells: [formatDate(i.created_at, true), show(i.interaction_type), i.subject, <span className="green-pre">{i.description}</span>, show(i.user_name)],
+                  cells: [formatDate(i.created_at, true), i.interaction_type === INTERNAL_NOTE ? "Nota interna" : show(i.interaction_type), i.subject, <span className="green-pre">{i.description}</span>, show(i.user_name)],
                 }))}
               />
             </>
@@ -269,6 +269,13 @@ export function LeadRecordPage() {
                 <dd className="green-summary-note">{`recebida em ${formatDate(lead.created_at, true)}`}</dd>
               </div>
               <div><dt>Etapa</dt><dd><StatusBadge status={lead.status_title} /></dd></div>
+              {data.renewal_of && (
+                <div>
+                  <dt>Renovação de</dt>
+                  <dd><Link to={`/green_crm/sales/${data.renewal_of.id}`}>{data.renewal_of.sale_code}</Link></dd>
+                  <dd className="green-summary-note">{`vencimento em ${formatDate(data.renewal_of.fidelity_until)}`}</dd>
+                </div>
+              )}
               <div><dt>Temperatura</dt><dd><TemperatureBadge value={lead.temperature} /></dd></div>
               <div><dt>Última interação</dt><dd>{summary.last_interaction ? `${formatDate(summary.last_interaction.created_at, true)} · ${summary.last_interaction.subject}` : "Nenhuma conversa registrada"}</dd></div>
               <div className={summary.next_action?.overdue ? "is-overdue" : ""}>

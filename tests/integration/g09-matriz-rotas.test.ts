@@ -144,6 +144,9 @@ const CASOS: Caso[] = [
   caso("POST /api/quotes/:id/accept", () => `/api/quotes/${id.quote}/accept`, () => ({ option_id: id.option })),
   caso("POST /api/quotes/:id/convert", () => `/api/quotes/${id.quote}/convert`),
 
+  // A venda da dona não tem vencimento: para ela a regra recusa, já dentro do alcance.
+  caso("POST /api/renewals/followup", () => "/api/renewals/followup", () => ({ sale_id: id.sale, due_at: "2030-01-10" }), { dona: 422 }),
+  caso("POST /api/renewals/opportunity", () => "/api/renewals/opportunity", () => ({ sale_id: id.sale })),
   caso("POST /api/sales", () => "/api/sales", () => ({ id: id.sale, ...venda() })),
   caso("POST /api/checklist/:id", () => `/api/checklist/${id.item}`, () => ({ status: "concluido" })),
   // A venda da dona não está implantada: para ela a regra de negócio recusa, já dentro do alcance.
@@ -183,6 +186,7 @@ const CATALOGO = [
   "GET /api/lookups",
   "GET /api/settings/statuses", "GET /api/settings/operators", "GET /api/settings/plans", "GET /api/settings/deadlines", "POST /api/settings/deadlines",
   "GET /api/settings/implantation", "POST /api/settings/implantation",
+  "GET /api/settings/renewal-windows", "POST /api/settings/renewal-windows",
   "POST /api/settings/statuses", "POST /api/settings/operators", "POST /api/settings/plans",
   "GET /api/grades", "GET /api/grades/:id", "GET /api/grade-versions/:id", "GET /api/grade-rules/:id",
   "POST /api/grades", "POST /api/grades/:id/inactivate", "POST /api/grade-versions", "POST /api/grade-versions/:id/duplicate",
@@ -220,6 +224,7 @@ const LISTAS: [rota: string, url: () => string, body?: () => unknown][] = [
   ["GET /api/commissions/pending-sales", () => "/api/commissions/pending-sales"],
   ["GET /api/dashboard", () => "/api/dashboard"],
   ["GET /api/renewals", () => "/api/renewals"],
+  ["POST /api/renewals/routine", () => "/api/renewals/routine"],
   ["GET /api/data-quality", () => "/api/data-quality"],
   ["GET /api/duplicates", () => "/api/duplicates"],
   ["GET /api/duplicates", () => "/api/duplicates?busca=Sentinela"],

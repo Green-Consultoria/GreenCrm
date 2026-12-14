@@ -181,7 +181,9 @@ export function DashboardPage() {
                   { head: "Operadora", cell: (r) => r.operator_name || "-" },
                   { head: "Fidelidade", cell: (r) => formatDate(r.fidelity_until) },
                   { head: "Follow-up", cell: (r) => formatDate(r.next_followup_at, true) },
-                  { head: "Acao", cell: (r) => (r.lead_id ? <OpenLead id={r.lead_id} /> : <span className="text-off">-</span>) },
+                  { head: "Acao", cell: (r) => (r.sale_id
+                    ? <Link to={`/green_crm/sales/${r.sale_id}`} className="btn btn-sm btn-default" title="Abrir venda" aria-label="Abrir venda"><Eye size={16} /></Link>
+                    : <OpenLead id={r.lead_id} />) },
                 ]} />
                 <Block wide title="Tarefas atrasadas" rows={blocks.overdue_tasks!} empty="Nenhuma tarefa atrasada." columns={[
                   { head: "Tarefa", cell: (r) => r.title },

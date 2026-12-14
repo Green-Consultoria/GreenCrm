@@ -18,6 +18,16 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/** O vínculo entre um contrato e o que o renova aparece dos dois lados. */
+function renewalItems(renewal: any): [string, ReactNode][] {
+  const sale = (row: any) => <Link to={`/green_crm/sales/${row.id}`}>{row.sale_code}</Link>;
+  const items: [string, ReactNode][] = [];
+  if (renewal.previous) items.push(["Renovação de", sale(renewal.previous)]);
+  if (renewal.opportunity) items.push(["Oportunidade de renovação", <Link to={`/green_crm/lead/${renewal.opportunity.id}`}>{renewal.opportunity.lead_code}</Link>]);
+  if (renewal.next) items.push(["Renovada pela venda", sale(renewal.next)]);
+  return items;
+}
+
 export function SaleRecordPage() {
   const id = Number(useParams().id);
   const installment = Number(useSearchParams()[0].get("parcela"));
@@ -68,6 +78,7 @@ export function SaleRecordPage() {
                   ["Data de implantação", formatDate(sale.implantation_date)], ["Fidelidade até", formatDate(sale.fidelity_until)],
                   ["Contrato / proposta", show(sale.contract_number)], ["Consultor", show(sale.consultant_name)],
                   ["Responsável pela implantação", show(sale.implantation_owner_name)],
+                  ...renewalItems(data.renewal),
                   ["Oportunidade", !lead ? "-" : <>
                     {opens ? <Link to={leadLink}>{lead.lead_code || `GREEN-${lead.id}`}</Link> : lead.lead_code || `GREEN-${lead.id}`}
                     {lead.archived && " (excluída)"}

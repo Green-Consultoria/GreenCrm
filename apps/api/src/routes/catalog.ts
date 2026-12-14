@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { catalog, getCalendar, grades, implantation, listMembers, saveCalendar, type Database, type Row } from "@green/db";
+import { catalog, getCalendar, grades, implantation, listMembers, renewals, saveCalendar, type Database, type Row } from "@green/db";
 import { can } from "@green/domain";
 import { body, done, saved } from "./util";
 
@@ -21,6 +21,8 @@ export function catalogRoutes(app: FastifyInstance, db: Database) {
   app.get("/settings/plans", async (r) => used(r, "plans", catalog.listPlans(db)));
   app.get("/settings/deadlines", async () => ({ data: await getCalendar(db) }));
   app.post("/settings/deadlines", async (r) => done("Prazos salvos.", { data: await saveCalendar(db, body(r), r.user.id) }));
+  app.get("/settings/renewal-windows", async () => ({ data: await renewals.renewalWindows(db) }));
+  app.post("/settings/renewal-windows", async (r) => done("Janelas de reajuste salvas.", { data: await renewals.saveRenewalWindows(db, body(r), r.user.id) }));
   app.get("/settings/implantation", async () => ({ data: await implantation.requiredItems(db) }));
   app.post("/settings/implantation", async (r) => done("Itens obrigatórios salvos.", { data: await implantation.saveRequiredItems(db, body(r), r.user.id) }));
 

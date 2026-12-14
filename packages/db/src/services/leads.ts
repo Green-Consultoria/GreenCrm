@@ -1,5 +1,5 @@
 /** Porte de Green_leads (controller) e Green_leads_model (R011–R026). */
-import { digits, formatDate, normalizeDocument, normalizeEmail, normalizePhone, parseDate, parseDateTimeInput, parseMoney, parseTaskDue, text, toInt, validMonth } from "@green/domain";
+import { digits, formatDate, normalizeDocument, normalizeEmail, normalizePhone, parseDate, parseDateTimeInput, parseMoney, parseTaskDue, text, toInt, validMonth, INTERNAL_NOTE } from "@green/domain";
 import { likeTerm, Where, type Db, type Row } from "../db";
 import { BusinessError, notFound } from "../errors";
 import type { Viewer } from "../viewer";
@@ -467,7 +467,10 @@ export async function saveInteraction(database: Db, viewer: Viewer, leadId: numb
       created_by: userId,
       updated_by: userId,
     });
-    await db.exec("update green.leads set last_interaction_at=now(), first_contact_at=coalesce(first_contact_at, now()) where id=$1", [leadId]);
+    // Nota interna não é contato: o relógio do primeiro atendimento e do "sem contato" continua.
+    if (text(input.interaction_type) !== INTERNAL_NOTE) {
+      await db.exec("update green.leads set last_interaction_at=now(), first_contact_at=coalesce(first_contact_at, now()) where id=$1", [leadId]);
+    }
     if (next) await db.exec("update green.leads set next_followup_at=$2, updated_by=$3 where id=$1", [leadId, next, userId]);
     await audit(db, "lead", leadId, "interaction_added", null, { subject, ...(next && { next_followup_at: next }) }, userId);
     return id;
@@ -512,7 +515,7 @@ export async function recordFollowup(database: Db, viewer: Viewer, leadId: numbe
 export async function settleFollowup(db: Db, taskId: number, userId: number): Promise<void> {
   const settled = await db.query<{ id: number }>(
     `update green.leads l set updated_by=$2,
-            next_followup_at=(select min(o.due_date) from green.tasks o where o.lead_id=l.id and not o.deleted and o.status in ('aberta','em_andamento'))
+            next_followup_at=(select min(o.due_date) from green.tasks o where o.lead_id=l.id and not o.deleted and o.status in ('aberta','em_andamento') and o.purpose<>'interna')
        from green.tasks done
       where done.id=$1 and done.status in ('concluida','cancelada') and l.id=done.lead_id
         and l.next_followup_at <= greatest(done.due_date, now())
@@ -545,6 +548,7 @@ export async function saveLeadTask(database: Db, viewer: Viewer, leadId: number,
       responsible_id: responsible,
       priority: validPriority(input.priority),
       status: "aberta",
+      purpose: input.purpose === "interna" ? "interna" : "contato",
       notes: text(input.notes),
       created_by: userId,
       updated_by: userId,

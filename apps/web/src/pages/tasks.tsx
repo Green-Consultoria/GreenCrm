@@ -2,12 +2,12 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Check, CirclePlus, Pencil, Search, Trash2 } from "lucide-react";
-import { formatDate, PRIORITIES, TASK_STATUSES } from "@green/domain";
+import { formatDate, PRIORITIES, TASK_PURPOSES, TASK_STATUSES } from "@green/domain";
 import { api, del, post, qs } from "../api";
 import { SearchBox, type SearchItem } from "../search-box";
 import { useSession } from "../session";
 import { DataTable, useServerList, type Column } from "../table";
-import { Badge, dateTimeInput, Field, FormModal, IconButton, Modal, Options, Page, useAction, useApi, useFields, useFresh, useModal } from "../ui";
+import { Badge, dateTimeInput, entries, Field, FormModal, IconButton, Modal, Options, Page, useAction, useApi, useFields, useFresh, useModal } from "../ui";
 
 const options = (record: Record<string, { label: string }>) => Object.entries(record).map(([id, v]) => ({ id, label: v.label }));
 const OPEN = ["aberta", "em_andamento"];
@@ -25,7 +25,7 @@ const findLeads = async (q: string) =>
 
 function TaskForm({ task, meta, onClose }: { task?: any; meta: { members: any[] }; onClose: () => void }) {
   const { me } = useSession();
-  const f = useFields(task ? { ...task, due_date: dateTimeInput(task.due_date) } : { priority: "media", responsible_id: me.user.id });
+  const f = useFields(task ? { ...task, due_date: dateTimeInput(task.due_date) } : { priority: "media", purpose: "contato", responsible_id: me.user.id });
   const [lead, setLead] = useState<SearchItem | null>(task?.lead_id ? { id: task.lead_id, text: task.lead_label ?? `Oportunidade ${task.lead_id}` } : null);
   const rescheduling = !!task?.due_date && OPEN.includes(task.status) && OPEN.includes(f.values.status ?? task.status) && f.values.due_date !== dateTimeInput(task.due_date);
   return (
@@ -34,7 +34,7 @@ function TaskForm({ task, meta, onClose }: { task?: any; meta: { members: any[] 
       onClose={onClose}
       onSubmit={() => {
         const v = f.values;
-        return post("/tasks", { id: task?.id, lead_id: lead?.id ?? "", title: v.title, description: v.description, due_date: v.due_date, priority: v.priority, responsible_id: v.responsible_id, status: v.status, notes: v.notes, reason: v.reason });
+        return post("/tasks", { id: task?.id, lead_id: lead?.id ?? "", title: v.title, description: v.description, due_date: v.due_date, priority: v.priority, purpose: v.purpose, responsible_id: v.responsible_id, status: v.status, notes: v.notes, reason: v.reason });
       }}
     >
       <div className="col-12 mb-3">
@@ -46,6 +46,7 @@ function TaskForm({ task, meta, onClose }: { task?: any; meta: { members: any[] 
       <Field label="Vencimento" col={6}><input className="form-control" type="datetime-local" {...f.bind("due_date")} /></Field>
       {rescheduling && <Field label="Motivo do reagendamento"><input className="form-control" required maxLength={255} {...f.bind("reason")} /></Field>}
       <Field label="Prioridade" col={6}><select className="form-select" {...f.bind("priority")}><Options blank={false} items={options(PRIORITIES)} /></select></Field>
+      {task?.purpose !== "renovacao" && <Field label="Tipo" col={6}><select className="form-select" {...f.bind("purpose")}><Options blank={false} items={entries(TASK_PURPOSES)} /></select></Field>}
       <Field label="Responsável" col={6}><select className="form-select" {...f.bind("responsible_id")}><Options items={meta.members.map((m) => ({ id: m.id, label: m.name }))} /></select></Field>
       {task && <Field label="Status" col={6}><select className="form-select" {...f.bind("status")}><Options blank={false} items={options(TASK_STATUSES)} /></select></Field>}
       <Field label="Observações"><textarea className="form-control" rows={2} {...f.bind("notes")} /></Field>

@@ -142,6 +142,7 @@ test("Ana registra o contato, agenda, compara duas opções, aceita uma e conver
   await capture(page, info, "08-ana-aceite");
   await submit(page, "Confirmar aceite");
   await page.getByRole("button", { name: "Converter opção selecionada em venda" }).click();
+  await submit(page, "Confirmar venda");
 
   await expect(page).toHaveURL(/\/green_crm\/sales\/\d+$/);
   ids.sale = Number(page.url().split("/").pop());

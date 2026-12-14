@@ -50,7 +50,12 @@ export async function leadRecord(db: Db, viewer: Viewer, id: number, { history =
         )
       : [],
   ]);
-  return { lead, summary, client, contacts, lives, quotes, sales, commissions, interactions, tasks, audit, access, tab, archived: !!lead.deleted };
+  // G31: de qual contrato esta oportunidade é renovação, para quem alcança a venda.
+  const renewalOf = lead.renewal_of_sale_id && access.sales ? ((await listSales(db, viewer, { id: lead.renewal_of_sale_id }))[0] ?? null) : null;
+  return {
+    lead, summary, client, contacts, lives, quotes, sales, commissions, interactions, tasks, audit, access, tab, archived: !!lead.deleted,
+    renewal_of: renewalOf ? { id: renewalOf.id, sale_code: renewalOf.sale_code, fidelity_until: renewalOf.fidelity_until } : null,
+  };
 }
 
 /** Última conversa registrada por uma pessoa e o que vem a seguir: a tarefa aberta ou, sem ela, o retorno marcado. */
@@ -58,13 +63,13 @@ async function leadSummary(db: Db, lead: Row, commissions: boolean) {
   const last = await db.one(
     `select i.created_at, i.subject, nullif(trim(u.first_name || ' ' || u.last_name), '') as user_name from green.interactions i
        left join green.profiles u on u.id=i.created_by and not u.deleted
-      where not i.deleted and i.lead_id=$1 and i.interaction_type <> 'system' and ($2 or i.subject <> 'Baixa de comissão')
+      where not i.deleted and i.lead_id=$1 and i.interaction_type not in ('system','nota_interna') and ($2 or i.subject <> 'Baixa de comissão')
       order by i.created_at desc, i.id desc limit 1`,
     [lead.id, commissions],
   );
   const task = await db.one(
     `select title, due_date as due, due_date < now() as overdue from green.tasks
-      where lead_id=$1 and not deleted and status in ('aberta','em_andamento') order by due_date nulls last, id limit 1`,
+      where lead_id=$1 and not deleted and status in ('aberta','em_andamento') and purpose <> 'interna' order by due_date nulls last, id limit 1`,
     [lead.id],
   );
   const followup = task || !lead.next_followup_at ? null : await db.one("select $1::timestamptz as due, $1::timestamptz < now() as overdue", [lead.next_followup_at]);

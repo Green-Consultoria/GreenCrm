@@ -36,6 +36,9 @@ export const FINAL_ITEM = "implantacao_concluida";
 export const DEFAULT_REQUIRED_ITEMS: string[] = CHECKLIST_ITEMS.map(([key]) => key).filter((key) => key !== "carteirinha_enviada");
 export const itemSatisfied = (key: string, status: string) => status === "concluido" || (status === "nao_aplica" && key !== FINAL_ITEM);
 
+/** Dias antes do vencimento em que o contrato pede retorno (G31). */
+export const DEFAULT_RENEWAL_WINDOWS: number[] = [60, 30, 7];
+
 export const checklistProgress = (completed: number, total: number) => `${completed}/${total > 0 ? total : CHECKLIST_ITEMS.length} concluído`;
 
 export const QUOTE_STATUSES = {
