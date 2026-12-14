@@ -35,7 +35,7 @@ export function RenewalsPage() {
     const timer = setTimeout(() => setApplied(f.values), 300);
     return () => clearTimeout(timer);
   }, [f.values]);
-  const list = useServerList("/renewals", applied);
+  const list = useServerList("/renewals", applied, "reajustes");
 
   const columns: Column<any>[] = [
     {

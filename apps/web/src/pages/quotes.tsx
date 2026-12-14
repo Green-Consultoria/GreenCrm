@@ -167,7 +167,7 @@ export function QuotesPage() {
   const action = useAction();
   const convert = useConvert();
   const [status, setStatus] = useState("");
-  const list = useServerList("/quotes", { status });
+  const list = useServerList("/quotes", { status }, "cotacoes");
 
   const columns: Column<any>[] = [
     { title: "Código", field: "code", value: (q) => q.quote_code || `#${q.id}`, sort: (q) => q.id, cell: (q) => <Link to={`/green_crm/quote/${q.id}`}>{q.quote_code || `#${q.id}`}</Link> },

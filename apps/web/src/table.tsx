@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Download, Printer, RefreshCw } from "lucide-react";
 import { api, qs } from "./api";
+import { ColumnChooser, usePreference } from "./preferences";
 import { useAbilities } from "./session";
 import { useToast } from "./ui";
 
@@ -28,11 +29,11 @@ type Order = { key: string; direction: 1 | -1 } | null;
  * Lista paginada no servidor: busca, ordem e página vão na consulta. Mudar filtro, busca, ordem ou tamanho
  * volta à primeira página. Nada disso vai para a URL da tela.
  */
-export function useServerList<T = any, Extra = object>(path: string, filters: Record<string, unknown> = {}) {
+export function useServerList<T = any, Extra = object>(path: string, filters: Record<string, unknown> = {}, name?: string) {
   const [search, setSearch] = useState("");
   const [term, setTerm] = useState("");
   const [order, setOrder] = useState<Order>(null);
-  const [size, setSize] = useState(25);
+  const [size, setSize] = usePreference(name && `${name}.tamanho`, 25);
   const [position, setPosition] = useState({ page: 1, slice: "" });
   useEffect(() => {
     const timer = setTimeout(() => setTerm(search.trim()), SEARCH_DELAY);
@@ -46,7 +47,7 @@ export function useServerList<T = any, Extra = object>(path: string, filters: Re
   const query = useQuery<ListPage<T> & Extra>({ queryKey: [url], queryFn: () => api(url), placeholderData: keepPreviousData });
 
   return {
-    query, search, setSearch, order, setOrder, size, setSize,
+    name, query, search, setSearch, order, setOrder, size, setSize,
     /** Digitado e ainda não consultado. */
     pending: search.trim() !== term,
     setPage: (next: number) => setPosition({ page: next, slice }),
@@ -59,6 +60,8 @@ export type ServerList<T> = ReturnType<typeof useServerList<T>>;
 
 interface CommonProps<T> {
   columns: Column<T>[];
+  /** Nome da tabela nas preferências: com ele, a pessoa escolhe as colunas. */
+  name?: string;
   rowKey?: (row: T) => string | number;
   onRefresh?: () => void;
   toolbar?: ReactNode;
@@ -123,10 +126,14 @@ interface ViewProps<T> extends CommonProps<T> {
 }
 
 function TableView<T extends Record<string, any>>({
-  columns, rows, rowKey = (r: T) => r.id, onRefresh, toolbar, exportName, tableClass = "", emptyText = "Nenhum registro encontrado.", error,
+  columns: all, name, rows, rowKey = (r: T) => r.id, onRefresh, toolbar, exportName, tableClass = "", emptyText = "Nenhum registro encontrado.", error,
   total, search, onSearch, sortKey, order, onOrder, size, onSize, page, onPage, onExport, exporting, busy = false,
 }: ViewProps<T>) {
   const mayExport = useAbilities().exportData;
+  const [hidden, setHidden] = usePreference<string[]>(name && `${name}.colunas`, []);
+  // A primeira coluna identifica o registro e a de ações não tem valor: as duas ficam sempre.
+  const optional = all.filter((c, i) => i > 0 && c.value).map((c) => c.title);
+  const columns = all.filter((c) => !(optional.includes(c.title) && hidden.includes(c.title)));
   const pages = Math.max(1, Math.ceil(total / size));
   return (
     <div className="green-datatable">
@@ -134,6 +141,7 @@ function TableView<T extends Record<string, any>>({
       <div className="datatable-tools mb-2">
         {toolbar}
         <input className="form-control search-filter ms-auto" type="search" placeholder="Buscar" aria-label="Buscar na tabela" value={search} onChange={(e) => onSearch(e.target.value)} />
+        {name && <ColumnChooser titles={optional} hidden={hidden} onChange={setHidden} />}
         {onRefresh && <button type="button" className="btn btn-default" title="Atualizar" aria-label="Atualizar" onClick={onRefresh}><RefreshCw size={16} /></button>}
         {exportName && (
           <>
@@ -189,7 +197,7 @@ function ClientTable<T extends Record<string, any>>({ rows, error, ...props }: C
   const { columns, exportName } = props;
   const [search, setSearch] = useState("");
   const [order, setOrder] = useState<Order>(null);
-  const [size, setSize] = useState(25);
+  const [size, setSize] = usePreference(props.name && `${props.name}.tamanho`, 25);
   const [page, setPage] = useState(1);
 
   const filtered = useMemo(() => {
@@ -247,6 +255,7 @@ function ServerTable<T extends Record<string, any>>({ server, ...props }: Server
   return (
     <TableView
       {...props}
+      name={server.name}
       rows={query.data?.data}
       error={query.error}
       total={query.data?.total ?? 0}

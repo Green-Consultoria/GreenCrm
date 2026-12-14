@@ -57,7 +57,7 @@ export function TasksPage() {
   const meta = useApi<{ members: any[] }>("/tasks/options");
   const filters = useFields({});
   const [applied, setApplied] = useState<Record<string, unknown>>({});
-  const list = useServerList("/tasks", applied);
+  const list = useServerList("/tasks", applied, "tarefas");
   const overdue = (t: any) => !!t.due_date && OPEN.includes(t.status) && new Date(t.due_date.replace(" ", "T")).getTime() < Date.now();
 
   const columns: Column<any>[] = [

@@ -167,6 +167,8 @@ export const EXPORT_LIMIT = 10_000;
 /** Exportação: o mesmo recorte da lista, sem paginar, com registro de quem levou e quantas linhas. */
 export async function exportLeads(db: Db, viewer: Viewer, filters: Input = {}) {
   const w = leadFilters(viewer, filters, await findLeadIds(db, filters.search));
+  // Seleção da tela: estreita o recorte, nunca o amplia.
+  if (filters.ids !== undefined) w.add(`l.id = any(${w.param(String(filters.ids).split(",").map(toInt).filter((id) => id > 0))}::int[])`);
   const rows = await db.query(`select ${LEAD_COLUMNS} ${LEAD_FROM} where not l.deleted${w.and()} order by l.id desc limit ${EXPORT_LIMIT + 1}`, w.params);
   if (rows.length > EXPORT_LIMIT) throw new BusinessError(`A exportação passa de ${EXPORT_LIMIT} linhas. Use os filtros para reduzir o recorte.`, 422);
   // Os valores dos filtros podem ter nome ou telefone: o registro guarda só quais foram usados.

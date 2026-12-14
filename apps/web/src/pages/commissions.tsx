@@ -87,7 +87,7 @@ export function CommissionsPage() {
     return () => clearTimeout(timer);
   }, [f.values]);
   const query = qs({ ...filters, sale_id: saleId });
-  const list = useServerList("/commissions", { ...filters, sale_id: saleId });
+  const list = useServerList("/commissions", { ...filters, sale_id: saleId }, "comissoes");
   const summary = useApi<{ data: Record<string, string> }>(`/commissions/summary${query}`);
 
   const columns: Column<any>[] = [

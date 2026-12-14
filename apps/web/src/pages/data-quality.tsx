@@ -14,7 +14,7 @@ const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export function DataQualityPage() {
   const modal = useModal();
   const [params] = useSearchParams();
-  const list = useServerList<any, { summary: Record<string, number>; pending_days: number }>("/data-quality", { pending_days: params.get("pending_days") });
+  const list = useServerList<any, { summary: Record<string, number>; pending_days: number }>("/data-quality", { pending_days: params.get("pending_days") }, "dados-pendentes");
 
   const openLead = (id: number, title = "Abrir lead") => <Link to={`/green_crm/lead/${id}`} className="btn btn-sm btn-default" title={title} aria-label={title}><Eye size={16} /></Link>;
   const openSale = (id: number, title = "Abrir venda") => (

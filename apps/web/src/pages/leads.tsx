@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp, CirclePlus, Download, Eye, FileText, Pencil, Printe
 import { formatDate, formatDocument, formatNumber, MONTH_NAMES, TEMPERATURES } from "@green/domain";
 import { api, qs } from "../api";
 import { rememberedLeadFilters, rememberedLeadList } from "../memory";
+import { ColumnChooser, usePreference } from "../preferences";
 import { useSession } from "../session";
 import { toCsv } from "../table";
 import { Field, IconButton, Options, Page, StatusBadge, TemperatureBadge, useFields, useLookups, useModal, useToast } from "../ui";
@@ -18,6 +19,7 @@ import { TransferModal } from "./transfer-modal";
 /** Filtros sem dado pessoal: ficam no endereço e voltam com ele. */
 const URL_FILTERS = ["status_id", "temperature", "source_id", "operator_id", "renewal_month", "lives_qty", "owner_id", "unassigned"] as const;
 const SIZES = [25, 50, 100];
+const MAX_SELECTION = 500;
 
 /** Os demais (nome, telefone, documento…) não vão para o endereço: ficam só na memória desta aba, por pessoa. */
 
@@ -77,7 +79,12 @@ export function LeadsPage() {
   const chosen = clean(Object.fromEntries(URL_FILTERS.map((k) => [k, params.get(k)])));
   const sort = params.get("sort") ?? "id";
   const dir = params.get("dir") === "asc" ? "asc" : "desc";
-  const limit = SIZES.includes(Number(params.get("limit"))) ? Number(params.get("limit")) : 25;
+  // O tamanho vem do endereço; sem ele, da preferência da pessoa.
+  const [preferred, setPreferred] = usePreference("clientes.tamanho", 25);
+  const limit = SIZES.includes(Number(params.get("limit"))) ? Number(params.get("limit")) : SIZES.includes(preferred) ? preferred : 25;
+  const [hidden, setHidden] = usePreference<string[]>("clientes.colunas", []);
+  const optional = COLUMNS.slice(2).map((c) => c.title); // código e cliente identificam a linha
+  const columns = COLUMNS.filter((c) => !(optional.includes(c.title) && hidden.includes(c.title)));
 
   const [texts, setTexts] = useState<Record<string, string>>(() => rememberedLeadFilters.get(me.user.id) ?? {});
   const [term, setTerm] = useState(texts.search ?? "");
@@ -129,6 +136,17 @@ export function LeadsPage() {
     if (loaded && scroll.current) window.scrollTo(0, scroll.current);
   }, [loaded]);
 
+  // A seleção atravessa as páginas; muda o filtro, começa de novo.
+  const picked = JSON.stringify(filters);
+  const [selection, setSelection] = useState<{ filters: string; ids: number[] }>({ filters: picked, ids: [] });
+  const selected = selection.filters === picked ? selection.ids : [];
+  const choose = (ids: number[], on: boolean) => {
+    const next = on ? [...new Set([...selected, ...ids])] : selected.filter((id) => !ids.includes(id));
+    if (next.length > MAX_SELECTION) return toast(`Selecione no máximo ${MAX_SELECTION} por vez.`, "danger");
+    setSelection({ filters: picked, ids: next });
+  };
+  const pageSelected = rows.length > 0 && rows.every((r) => selected.includes(r.id));
+
   const orderBy = (key: string) => applyUrl({ sort: key === "id" ? "" : key, dir: sort === key && dir === "asc" ? "desc" : "asc" });
 
   const named = (items: any[] | undefined) => (items ?? []).map((i) => ({ id: i.id, label: i.name ?? i.title }));
@@ -161,9 +179,9 @@ export function LeadsPage() {
     applyUrl(Object.fromEntries(URL_FILTERS.map((k) => [k, ""])));
   };
 
-  const exportCsv = async () => {
+  const exportCsv = async (only?: number[]) => {
     try {
-      const all = await api<{ data: any[] }>(`/leads/export${qs(filters)}`);
+      const all = await api<{ data: any[] }>(`/leads/export${qs(only ? { ids: only.join(",") } : filters)}`);
       const csv = toCsv([COLUMNS.map((c) => c.title), ...all.data.map((row) => COLUMNS.map((c) => c.value(row)))]);
       const link = document.createElement("a");
       link.href = URL.createObjectURL(new Blob(["﻿", csv], { type: "text/csv;charset=utf-8" }));
@@ -214,7 +232,8 @@ export function LeadsPage() {
             ])}
           </select>
           <button type="button" className="btn btn-default" title="Atualizar" aria-label="Atualizar" onClick={() => list.refetch()}><RefreshCw size={16} /></button>
-          {may.exportData && <button type="button" className="btn btn-default" onClick={exportCsv}><Download size={16} /> Excel</button>}
+          <ColumnChooser titles={optional} hidden={hidden} onChange={setHidden} />
+          {may.exportData && <button type="button" className="btn btn-default" onClick={() => exportCsv()}><Download size={16} /> Excel</button>}
           <button type="button" className="btn btn-default" onClick={() => window.print()}><Printer size={16} /> Imprimir</button>
         </div>
         <details className="green-crm-section-panel">
@@ -264,12 +283,22 @@ export function LeadsPage() {
             ))}
           </div>
         )}
+        {!!selected.length && (
+          <div className="green-selection" role="status">
+            <strong>{selected.length} selecionado(s)</strong>
+            <button type="button" className="btn btn-default btn-sm" onClick={() => exportCsv(selected)}><Download size={14} /> Exportar selecionados</button>
+            <button type="button" className="btn btn-default btn-sm" onClick={() => setSelection({ filters: picked, ids: [] })}>Limpar seleção</button>
+          </div>
+        )}
         {list.error && <div className="alert alert-danger" role="alert">{(list.error as Error).message}</div>}
         <div className="table-responsive green-table-wrap">
           <table className="table green-crm-table green-simple-table green-table-leads" aria-busy={list.isFetching}>
             <thead>
               <tr>
-                {COLUMNS.map((c) => (
+                {may.exportData && (
+                  <th className="green-col-check"><input type="checkbox" aria-label="Selecionar esta página" checked={pageSelected} disabled={!rows.length} onChange={(e) => choose(rows.map((r) => r.id), e.target.checked)} /></th>
+                )}
+                {columns.map((c) => (
                   <th key={c.title} className={c.className} aria-sort={c.sort === sort ? (dir === "asc" ? "ascending" : "descending") : undefined}>
                     {c.sort ? (
                       <button type="button" className="green-sort" onClick={() => orderBy(c.sort!)}>
@@ -284,7 +313,12 @@ export function LeadsPage() {
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id}>
-                  {COLUMNS.map((c) => (
+                  {may.exportData && (
+                    <td data-green-label="Selecionar" className="green-col-check">
+                      <input type="checkbox" aria-label={`Selecionar ${row.client_name}`} checked={selected.includes(row.id)} onChange={(e) => choose([row.id], e.target.checked)} />
+                    </td>
+                  )}
+                  {columns.map((c) => (
                     <td key={c.title} data-green-label={c.title} className={[c.className, c.secondary && "green-card-secondary"].filter(Boolean).join(" ") || undefined}>
                       {c.cell ? c.cell(row) : c.value(row)}
                     </td>
@@ -294,7 +328,7 @@ export function LeadsPage() {
               ))}
               {!rows.length && (
                 <tr>
-                  <td colSpan={COLUMNS.length + 1} className="text-center text-off">
+                  <td colSpan={columns.length + (may.exportData ? 2 : 1)} className="text-center text-off">
                     {!list.data ? (list.error ? "-" : "Carregando…") : Object.keys(filters).length ? "Nenhum cliente com esses filtros." : "Nenhum cliente na sua carteira."}
                   </td>
                 </tr>
@@ -304,7 +338,7 @@ export function LeadsPage() {
         </div>
         <div className="green-pagination mt-2">
           <span className="text-off" data-testid="lead-total">{list.data ? `${total} cliente(s)` : ""}</span>
-          <select className="form-select form-select-sm w-auto" aria-label="Registros por página" value={limit} onChange={(e) => applyUrl({ limit: e.target.value === "25" ? "" : e.target.value })}>
+          <select className="form-select form-select-sm w-auto" aria-label="Registros por página" value={limit} onChange={(e) => { setPreferred(Number(e.target.value)); applyUrl({ limit: "" }); }}>
             {SIZES.map((n) => <option key={n} value={n}>{n} por página</option>)}
           </select>
           <button type="button" className="btn btn-default btn-sm" disabled={!cursors.length} onClick={() => setTrail({ signature, cursors: cursors.slice(0, -1) })}>Anterior</button>

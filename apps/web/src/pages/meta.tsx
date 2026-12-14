@@ -88,7 +88,7 @@ export function MetaLeadsPage() {
   const overview = useApi<Overview>("/meta/overview");
   const filters = useFields({});
   const [syncing, setSyncing] = useState(false);
-  const list = useServerList("/meta/leads", filters.values);
+  const list = useServerList("/meta/leads", filters.values, "leads-meta");
   const { metaSync, admin } = me.abilities;
 
   const sync = async () => {

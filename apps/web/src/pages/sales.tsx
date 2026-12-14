@@ -348,7 +348,7 @@ export function SalesPage() {
   const lookups = useLookups();
   const filters = useFields({});
   const [applied, setApplied] = useState<Record<string, unknown>>({});
-  const list = useServerList("/sales", applied);
+  const list = useServerList("/sales", applied, "vendas");
 
   const badge = (map: Record<string, { label: string; badge: string }>, value: string) => <Badge className={map[value]?.badge ?? "bg-secondary"}>{map[value]?.label ?? value}</Badge>;
 

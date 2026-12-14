@@ -187,6 +187,7 @@ const LISTAS: [rota: string, url: () => string, body?: () => unknown][] = [
   ["GET /api/leads", () => "/api/leads"],
   ["GET /api/leads", () => `/api/leads?search=Sentinela&owner_id=${dona.id}`],
   ["GET /api/leads/export", () => "/api/leads/export"],
+  ["GET /api/leads/export", () => `/api/leads/export?ids=${id.lead},${id.meuLead}`],
   ["GET /api/my-day", () => "/api/my-day"],
   ["GET /api/my-day", () => "/api/my-day?visao=equipe&secao=atrasadas"],
   ["GET /api/tasks", () => `/api/tasks?lead_id=${id.lead}`],

@@ -128,6 +128,13 @@ describe("G39/G17 · exportação pelo servidor", () => {
     expect(JSON.parse(entry!.new_data)).toEqual({ total: 60, filtros: ["busca"] });
   });
 
+  it("a seleção da lista de clientes estreita o recorte e não o amplia", async () => {
+    // A oportunidade de outra equipe é ignorada, mesmo pedida pelo número.
+    const rows = (await get("lia", `/api/leads/export?ids=${s.lead.souza},${s.lead.horizonte},abc`)).data;
+    expect(rows.map((r: any) => r.id)).toEqual([s.lead.souza]);
+    expect((await get("lia", "/api/leads/export?ids=")).data).toEqual([]);
+  });
+
   it("recusa mais de 10 mil linhas em vez de cortar em silêncio", async () => {
     await t.owner.query("insert into green.tasks (title, responsible_id, status, priority) select 'Massa ' || n, $1, 'aberta', 'baixa' from generate_series(1, 10001) n", [s.id.caio]);
     const response = await who.lia!.get("/api/tasks?exportar=1");
