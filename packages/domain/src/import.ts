@@ -161,6 +161,73 @@ export function previewRow(row: string[], line: number, today: string): PreviewR
   };
 }
 
+export interface ImportMonthTotal {
+  year: number;
+  month: number;
+  installments: number;
+  /** Comissão calculada pelos percentuais. */
+  commission: string;
+  /** O que a própria planilha informa na coluna do mês. */
+  sheet: string;
+  /** Planilha menos calculado. */
+  difference: string;
+  bonus: string;
+}
+
+export interface ImportTotals {
+  months: ImportMonthTotal[];
+  rows: number;
+  sale_value: string;
+  commission: string;
+  bonus: string;
+  expected: string;
+  /** Soma da coluna AI (total informado por linha). */
+  legacy_total: string;
+}
+
+/** G35 · conciliação: o que as linhas sem erro geram, mês a mês. Segue a mesma regra de gravação das parcelas. */
+export function importTotals(rows: PreviewRow[]): ImportTotals {
+  const months = new Map<string, { year: number; month: number; installments: number; commission: Decimal; sheet: Decimal; bonus: Decimal }>();
+  const valid = rows.filter((row) => !row.errors.length);
+  let saleValue = new Decimal(0);
+  let legacyTotal = new Decimal(0);
+  for (const row of valid) {
+    saleValue = saleValue.plus(row.sale_value ?? 0);
+    legacyTotal = legacyTotal.plus(row.legacy_total ?? 0);
+    for (const item of row.schedule) {
+      const expected = new Decimal(item.expected_amount ?? 0);
+      const legacy = item.legacy_amount ?? null;
+      if (expected.lte(0) && legacy === null) continue;
+      const year = Number(item.due_year);
+      const month = Number(item.due_month);
+      const key = `${year}-${String(month).padStart(2, "0")}`;
+      const total = months.get(key) ?? { year, month, installments: 0, commission: new Decimal(0), sheet: new Decimal(0), bonus: new Decimal(0) };
+      total.installments++;
+      if (item.commission_type === "bonus") total.bonus = total.bonus.plus(expected);
+      else {
+        total.commission = total.commission.plus(expected);
+        total.sheet = total.sheet.plus(legacy ?? 0);
+      }
+      months.set(key, total);
+    }
+  }
+  const ordered = [...months.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, total]) => total);
+  const commission = ordered.reduce((sum, m) => sum.plus(m.commission), new Decimal(0));
+  const bonus = ordered.reduce((sum, m) => sum.plus(m.bonus), new Decimal(0));
+  return {
+    months: ordered.map((m) => ({
+      year: m.year, month: m.month, installments: m.installments, commission: m.commission.toFixed(2), sheet: m.sheet.toFixed(2),
+      difference: m.sheet.minus(m.commission).toFixed(2), bonus: m.bonus.toFixed(2),
+    })),
+    rows: valid.length,
+    sale_value: saleValue.toFixed(2),
+    commission: commission.toFixed(2),
+    bonus: bonus.toFixed(2),
+    expected: commission.plus(bonus).toFixed(2),
+    legacy_total: legacyTotal.toFixed(2),
+  };
+}
+
 /** A primeira linha é o cabeçalho; linhas vazias são ignoradas mas contam na numeração. */
 export function buildPreview(rows: string[][], today: string): PreviewRow[] {
   return rows.slice(1).flatMap((row, i) => (row.every((v) => String(v ?? "").trim() === "") ? [] : [previewRow(row, i + 2, today)]));

@@ -169,23 +169,23 @@ describe("A7 · a mesma baixa não entra duas vezes", () => {
   });
 });
 
-describe("A8 · importação avisa quando a venda já existe", () => {
+describe("A8 · importação aponta quando a venda já existe", () => {
   const upload = async (content: Buffer) => {
     const body = multipart("vendidos.csv", content);
     const response = await t.app.inject({ method: "POST", url: "/api/imports/preview", payload: body.payload, headers: { authorization: `Bearer ${admin.token}`, "content-type": body.contentType } });
     return response.json();
   };
 
-  it("linha repetida e reenvio do arquivo aparecem como aviso, sem bloquear", async () => {
+  it("linha repetida e reenvio do arquivo aparecem como aviso e só confirmam com decisão (G35)", async () => {
     const row = sheetRow({ client: "Cliente Reenviado", saleDate: "10/02/2026", operator: "amil", plan: "Plano Único", value: "900,00" });
     const file = csv([HEADER, row, row]);
     const first = await upload(file);
     expect(first.rows[0].warnings.join(" ")).not.toContain("Já existe");
     expect(first.rows[1].warnings).toContain("Linha igual à 2 deste arquivo");
-    expect((await admin.post(`/api/imports/preview/${first.preview_id}/confirm`)).status).toBe(200);
+    expect((await admin.post(`/api/imports/preview/${first.preview_id}/confirm`, { repeated: "skip" })).status).toBe(200);
 
     const again = await upload(file);
     expect(again.has_errors).toBe(false);
-    expect(again.rows[0].warnings.join(" ")).toMatch(/Já existe a venda SALE-\d{4}-\d{6} deste cliente com a mesma data e valor: confirmar cria outra/);
+    expect(again.rows[0].warnings.join(" ")).toMatch(/Já existe a venda SALE-\d{4}-\d{6} deste cliente com a mesma data e valor/);
   });
 });

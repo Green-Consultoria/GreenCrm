@@ -20,7 +20,8 @@ export async function importRoutes(app: FastifyInstance, db: Database) {
   });
 
   app.post("/imports/preview/:previewId/confirm", async (request) => {
-    const report = await imports.confirmImport(db, (request.params as { previewId: string }).previewId, request.user.id);
+    const { previewId } = request.params as { previewId: string };
+    const report = await imports.confirmImport(db, previewId, request.user.id, (request.body ?? {}) as Record<string, unknown>);
     return { success: true, ...report, message: report.batch.error_rows ? "Importacao concluida com erros." : "Importacao concluida." };
   });
 

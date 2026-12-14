@@ -17,7 +17,7 @@ Cada item tem teste de regressão em `tests/integration/` (ou `tests/e2e/` quand
 | A5 | Baixa | Cotação de venda estornada não podia gerar outra venda. | Estornada libera, como cancelada. | `reg-auditoria` |
 | A6 | Baixa | Grade aceitava vigência final anterior à inicial, e uma regra podia ser movida de versão por um pedido montado. | Recusados. | `reg-auditoria` |
 | A7 | Média | A mesma baixa enviada duas vezes (ou por duas pessoas) somava duas vezes. | A tela informa o recebido que mostrou; se mudou, a baixa é recusada. | `reg-auditoria` |
-| A8 | Média | Reenviar a mesma planilha duplicava vendas e comissões sem aviso. | A prévia avisa sobre venda já existente e linha repetida. Não bloqueia. | `reg-auditoria` |
+| A8 | Média | Reenviar a mesma planilha duplicava vendas e comissões sem aviso. | A prévia aponta venda já existente, linha repetida e arquivo já importado; confirmar exige decisão registrada (G35). | `reg-auditoria`, `g35-importacao` |
 | A9 | — | Entrada malformada: 12 formatos em todas as rotas de gravação e filtros nas consultas. Nenhum erro interno nem lixo gravado. | Teste mantido. | `reg-entradas` |
 | A10 | Alta | Publicação: `/health` só testava a conexão; nada conferia login, isolamento ou cofre antes de publicar. | `/health` confere a versão do banco; `pnpm deploy:check`; `pnpm ensaio:producao`. | `reg-publicacao` |
 | A11 | Alta | `@fastify/static` com falhas de segurança publicadas. | Atualizado; `pnpm audit --prod` sem avisos. | suíte |
@@ -51,7 +51,7 @@ Cada item tem teste de regressão em `tests/integration/` (ou `tests/e2e/` quand
 | 5 | Listas sem paginação no servidor: resolvido no G39. Com 100 mil leads, reajustes e dados pendentes do administrador ainda passam da meta. | [evolucao/G39.md](evolucao/G39.md). |
 | 6 | "Sincronizar" do Meta roda dentro do pedido: formulários grandes podem estourar o tempo do provedor. | Janela de dias curta; o webhook é o caminho normal. |
 | 7 | Sem limite de requisições nas rotas autenticadas e no webhook (o login é do Supabase). | Limite na borda, se houver abuso. |
-| 8 | Planilha de até 10 MB pode expandir muito na memória. | Só quem tem permissão de importar envia. |
+| 8 | Resolvido no G35: o XLSX descompactado tem teto de 60 MB e o CSV é cortado durante a leitura. | [evolucao/G35.md](evolucao/G35.md). |
 | 9 | `/health` não enxerga o worker, e o Railway só o consulta no deploy. | Monitor externo e a tela de fila. |
 | 10 | Referências opcionais sem chave estrangeira (como no legado). | `pnpm deploy:check` aponta as perdidas. |
 | 11 | Resolvido no G34: toda baixa exige chave de operação e versão da parcela. | [evolucao/G34.md](evolucao/G34.md). |

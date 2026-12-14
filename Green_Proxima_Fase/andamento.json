@@ -275,9 +275,9 @@
     "id": "G35",
     "fase": "05",
     "nome": "Importação e conciliação",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_revisao",
+    "evidencia": "docs/evolucao/G35.md; D-076; tests/integration/g35-importacao.test.ts; tests/e2e/j08-importacao.spec.ts",
+    "proxima_acao": "Responsável pela importação aceitar a escolha obrigatória para linhas e arquivos repetidos."
   },
   {
     "id": "G36",
