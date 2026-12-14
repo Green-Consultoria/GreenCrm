@@ -286,3 +286,16 @@ describe("transferência e mudança de vínculo", () => {
     expect((await list("edu")).total).toBe(0);
   });
 });
+
+describe("G17 · exportação da carteira", () => {
+  it("pede permissão própria, respeita o recorte e deixa registro sem dado pessoal", async () => {
+    expect((await who.ana!.get("/api/leads/export")).status).toBe(403);
+    await who.admin!.post(`/api/users/${s.id.ana}/exceptions`, { kind: "permission", key: "green_crm_export", value: "1", reason: "conferência mensal" });
+    const exported = (await who.ana!.get("/api/leads/export?search=Souza")).body.data;
+    expect(ids(exported)).toEqual([s.lead.souza]);
+    expect((await who.ana!.get("/api/leads/export?search=Oficina")).body.data).toEqual([]);
+    const trail = await t.owner.one("select new_data, user_id from green.audit_logs where action='leads_exported' order by id desc limit 1");
+    expect(trail!.user_id).toBe(s.id.ana);
+    expect(JSON.parse(trail!.new_data as string)).toEqual({ total: 0, filtros: ["search"] });
+  });
+});

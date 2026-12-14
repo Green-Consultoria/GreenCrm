@@ -137,6 +137,19 @@ export async function pageLeads(db: Db, viewer: Viewer, filters: Input = {}) {
   return { data: page.map(({ sort_value: _, ...row }) => row), total, next_cursor: next, limit, sort, dir };
 }
 
+export const EXPORT_LIMIT = 10_000;
+
+/** Exportação: o mesmo recorte da lista, sem paginar, com registro de quem levou e quantas linhas. */
+export async function exportLeads(db: Db, viewer: Viewer, filters: Input = {}) {
+  const w = leadFilters(viewer, filters);
+  const rows = await db.query(`select ${LEAD_COLUMNS} ${LEAD_FROM} where not l.deleted${w.and()} order by l.id desc limit ${EXPORT_LIMIT + 1}`, w.params);
+  if (rows.length > EXPORT_LIMIT) throw new BusinessError(`A exportação passa de ${EXPORT_LIMIT} linhas. Use os filtros para reduzir o recorte.`, 422);
+  // Os valores dos filtros podem ter nome ou telefone: o registro guarda só quais foram usados.
+  const used = Object.entries(filters).filter(([, value]) => String(value ?? "") !== "").map(([key]) => key);
+  await audit(db, "lead", 0, "leads_exported", null, { total: rows.length, filtros: used }, viewer.id);
+  return rows;
+}
+
 export async function getLead(db: Db, viewer: Viewer, id: number): Promise<Row | null> {
   if (id <= 0) return null;
   const w = new Where();

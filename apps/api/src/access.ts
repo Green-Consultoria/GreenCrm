@@ -29,6 +29,7 @@ const COMMISSIONS = crm("green_crm_view_commissions", "green_crm_manage_commissi
 const GRADES = crm("green_crm_view_commissions", "green_crm_manage_commission_grades");
 const RECALCULATE = crm("green_crm_view_commissions", "green_crm_recalculate_commissions");
 const MARKETING = crm("green_crm_view_marketing");
+const EXPORT = crm("green_crm_export");
 const SETTINGS = say(crm("green_crm_manage_settings"), "Sem permissão.");
 const VAULT = crm("green_crm_view_passwords");
 const VAULT_MANAGE = crm("green_crm_view_passwords", "green_crm_manage_passwords");
@@ -45,6 +46,7 @@ const MESSAGES: Partial<Record<PermissionKey, string>> = {
   green_crm_view_commissions: "Sem permissão para ver comissões.",
   green_crm_transfer_leads: "Sem permissão para transferir oportunidades.",
   green_crm_view_marketing: "Sem permissão para ver o desempenho de campanhas.",
+  green_crm_export: "Sem permissão para exportar.",
   green_crm_manage_commission_grades: "Sem permissão para gerenciar grades de comissão.",
   green_crm_recalculate_commissions: "Sem permissão para recalcular comissões.",
   green_crm_manage_passwords: "Sem permissão para gerenciar senhas.",
@@ -81,6 +83,7 @@ export const ACCESS: Record<string, Rule> = {
   "POST /api/settings/plans": SETTINGS,
 
   "GET /api/leads": VIEW,
+  "GET /api/leads/export": EXPORT,
   "GET /api/leads/:id": VIEW,
   "GET /api/leads/:id/form": VIEW,
   "POST /api/leads": LEADS,

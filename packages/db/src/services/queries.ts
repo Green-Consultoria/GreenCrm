@@ -74,12 +74,16 @@ export async function listSales(db: Db, viewer: Viewer, filters: Filters = {}) {
             g.name as commission_grade_name, gv.version_name as commission_grade_version_name,
             coalesce(chk.total_items, 9) as implantation_checklist_total,
             coalesce(chk.completed_items, 0) as implantation_checklist_completed,
-            coalesce(chk.pending_items, 9) as implantation_checklist_pending
+            coalesce(chk.pending_items, 9) as implantation_checklist_pending,
+            nullif(trim(cu.first_name || ' ' || cu.last_name), '') as consultant_name,
+            nullif(trim(iu.first_name || ' ' || iu.last_name), '') as implantation_owner_name
        from green.sales s
        join green.clients c on c.id=s.client_id
        left join green.leads l on l.id=s.lead_id
        left join green.operators op on op.id=s.operator_id
        left join green.plans p on p.id=s.plan_id
+       left join green.profiles cu on cu.id=s.consultant_id
+       left join green.profiles iu on iu.id=s.implantation_owner_id
        left join green.commission_grades g on g.id=s.commission_grade_id
        left join green.commission_grade_versions gv on gv.id=s.commission_grade_version_id
        left join (

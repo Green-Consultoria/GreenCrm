@@ -5,6 +5,7 @@ import { body, done, param, query, saved } from "./util";
 /** R011–R026. */
 export function leadRoutes(app: FastifyInstance, db: Database) {
   app.get("/leads", async (r) => leads.pageLeads(db, r.user, query(r)));
+  app.get("/leads/export", async (r) => ({ data: await leads.exportLeads(db, r.user, query(r)) }));
   app.get("/leads/:id", async (r) => leadRecord(db, r.user, param(r)));
   app.get("/leads/:id/form", async (r) => ({ data: await leads.requireLead(db, r.user, param(r)) }));
   app.post("/leads", async (r) => {
