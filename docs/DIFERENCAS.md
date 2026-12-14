@@ -53,3 +53,6 @@ Referência: revisão em `referencia/REVISAO`. "Corrigido" = o novo se comporta 
 | D-046 | Acréscimo | Mudança de acesso aparece no próximo carregamento. | A tela aberta confere o acesso ao voltar ao foco e descarta o que tinha carregado. |
 
 Outros comportamentos herdados que pedem decisão estão em [AUDITORIA.md](AUDITORIA.md).
+| D-047 | Mudança de tela (plano de produto) | Menu em uma lista única, na ordem do plugin. | Cinco grupos por rotina, recolhível no desktop; grupo sem item permitido não aparece. |
+| D-048 | Acréscimo | Sem busca no topo; a busca da lista não considera o código do cliente. | "Ir para cliente" no topo, no mesmo alcance da lista; a busca encontra também pelo código exibido em "Cod Cliente". |
+| D-049 | Mudança de tela (plano de produto) | Sessão encerrada e saída levam à tela de login do RISE. | Sessão vencida avisa e volta ao mesmo endereço; sair volta ao início. Voltar da ficha mantém busca, página e rolagem. |

@@ -107,17 +107,17 @@
     "id": "G14",
     "fase": "02",
     "nome": "Login e sessão",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_revisao",
+    "evidencia": "docs/evolucao/G14.md",
+    "proxima_acao": "Exercitar recuperação de senha e sessão vencida na homologação Supabase."
   },
   {
     "id": "G15",
     "fase": "02",
     "nome": "Navegação por função",
-    "estado": "em_curso",
-    "evidencia": "docs/evolucao/G13-G15-G17.md",
-    "proxima_acao": "Agrupar o menu, busca autorizada e rolagem ao voltar."
+    "estado": "validado",
+    "evidencia": "docs/evolucao/G15.md",
+    "proxima_acao": ""
   },
   {
     "id": "G16",
