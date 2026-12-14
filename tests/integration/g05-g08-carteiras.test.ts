@@ -299,3 +299,16 @@ describe("G17 · exportação da carteira", () => {
     expect(JSON.parse(trail!.new_data as string)).toEqual({ total: 0, filtros: ["search"] });
   });
 });
+
+describe("G11 · transferências simultâneas", () => {
+  it("duas confirmações sobre a mesma versão: uma vale, a outra é recusada", async () => {
+    const lead = s.lead.souza;
+    const { version, lead: before } = (await who.admin!.get(`/api/leads/${lead}/transfer`)).body;
+    const targets = [s.id.caio!, s.id.duda!].filter((id) => id !== before.owner_id);
+    const results = await Promise.all(targets.map((owner) => who.admin!.post(`/api/leads/${lead}/transfer`, { owner_id: owner, reason: "Disputa", version })));
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    const moved = await t.owner.query("select to_user_id from green.lead_transfers where lead_id=$1 and reason='Disputa'", [lead]);
+    expect(moved).toHaveLength(1);
+    expect((await t.owner.one("select owner_id from green.leads where id=$1", [lead]))!.owner_id).toBe(moved[0]!.to_user_id);
+  });
+});
