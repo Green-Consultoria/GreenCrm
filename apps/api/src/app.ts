@@ -19,6 +19,7 @@ import { userRoutes } from "./routes/users";
 import { metaRoutes, webhookRoutes } from "./routes/meta";
 import { passwordRoutes } from "./routes/passwords";
 import { taskRoutes } from "./routes/tasks";
+import { triageRoutes } from "./routes/triage";
 
 export interface AppDeps {
   db: Database;
@@ -110,6 +111,7 @@ export async function buildApp({ db, config, webRoot, logger = false, logStream,
       catalogRoutes(api, db);
       leadRoutes(api, db);
       taskRoutes(api, db);
+      triageRoutes(api, db);
       commerceRoutes(api, db);
       gradeRoutes(api, db);
       managementRoutes(api, db);

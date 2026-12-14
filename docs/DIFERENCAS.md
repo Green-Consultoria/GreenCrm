@@ -65,5 +65,7 @@ Referência: revisão em `referencia/REVISAO`. "Corrigido" = o novo se comporta 
 | D-058 | Acréscimo (G17) | Colunas fixas; sem seleção. | Cada pessoa escolhe colunas e itens por página, guardados no navegador. Na lista de clientes, seleção que atravessa páginas e "Exportar selecionados" (até 500). |
 | D-059 | Mudança de tela (plano de produto) | No celular, as tabelas do RISE encolhem ou escondem colunas. | No celular, todas as listas viram cartões com seletor "Ordenar"; em tela larga, a coluna de ações fica presa à direita. |
 | D-060 | Mudança necessária (G20) | "Sincronizar" busca na Meta enquanto a tela espera. | O pedido entra na fila e o worker executa, com andamento na tela e retomada se cair. Sem o worker, o pedido fica parado e a tela avisa. |
+| D-061 | Mudança de regra (G21) | Entrada com telefone ou e-mail já cadastrado é ligada ao cliente, qualquer que seja o nome; o cadastro manual ainda troca o nome do cliente. | Nome que não combina vira cadastro separado com suspeita na triagem. Cadastro achado pela deduplicação mantém o nome gravado. |
+| D-062 | Acréscimo (G21) | Não há revisão de repetidos. | "Triagem": quem distribui decide entre pessoas diferentes e mesma pessoa (une oportunidades, contatos e vendas), ou entre outra oportunidade e repetida (arquiva a nova). |
 
 Outros comportamentos herdados que pedem decisão estão em [AUDITORIA.md](AUDITORIA.md).

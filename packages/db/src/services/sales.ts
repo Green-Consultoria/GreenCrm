@@ -8,7 +8,8 @@ import { likeTerm, Where, type Db, type Row } from "../db";
 import { BusinessError, notFound } from "../errors";
 import { audit, logChanges } from "./audit";
 import { cancelFutureInstallments, CANCELLED_SALE, generateFromGrade, listInstallments, resolveCommission, today } from "./commissions";
-import { addSystemInteraction, clientCode, findExistingClient, getLead, pageLeads } from "./leads";
+import { findExistingClient, flagClientMatches, type Incoming } from "./identity";
+import { addSystemInteraction, clientCode, getLead, pageLeads } from "./leads";
 import { COMMISSION_NOTE, listQuotes, listSales } from "./queries";
 import { clientWhere, financeWhere, guardClient, guardFinance, guardSale, requireAssignee, teamOf } from "./scope";
 import { markLeadAsSold } from "./status";
@@ -145,7 +146,7 @@ const SALE_STATUS = ["Vendida", "Implantacao pendente", "Implantada", "Cancelada
 const IMPLANTATION = ["nao_iniciada", "pendente", "em_andamento", "implantada", "cancelada"];
 const oneOf = (value: unknown, allowed: string[], fallback: string) => (allowed.includes(String(value)) ? String(value) : fallback);
 
-/** _create_quick_client: reaproveita cliente por documento, telefone ou e-mail. */
+/** _create_quick_client: reaproveita o cadastro da mesma pessoa; contato dividido vira suspeita na triagem. */
 async function quickClient(db: Db, viewer: Viewer, input: Input): Promise<number> {
   const userId = viewer.id;
   const name = String(input.quick_client_name ?? "").trim();
@@ -154,7 +155,8 @@ async function quickClient(db: Db, viewer: Viewer, input: Input): Promise<number
   const phoneOriginal = String(input.quick_client_phone ?? "").trim();
   const phone = normalizePhone(phoneOriginal);
   const email = normalizeEmail(input.quick_client_email);
-  const existing = await findExistingClient(db, viewer, document, phone, email);
+  const incoming: Incoming = { name, documentType: document.documentType, documentNumber: document.documentNumber, phone, email };
+  const existing = await findExistingClient(db, incoming, viewer);
   if (existing) return existing.id;
 
   const clientId = await db.insert("clients", {
@@ -172,6 +174,7 @@ async function quickClient(db: Db, viewer: Viewer, input: Input): Promise<number
       client_id: clientId, phone_original: phoneOriginal || null, phone_normalized: phone, email, is_primary: true, created_by: userId, updated_by: userId,
     });
   }
+  await flagClientMatches(db, incoming, { clientId, leadId: toInt(input.lead_id) || null, origin: "venda" });
   return clientId;
 }
 

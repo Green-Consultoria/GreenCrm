@@ -170,6 +170,12 @@ input, select, textarea { color-scheme: light; }
   .green-crm-table > tbody > tr:nth-child(even) > td.option { background-image: linear-gradient(rgba(32, 60, 43, 0.022), rgba(32, 60, 43, 0.022)); }
   .green-crm-table > tbody > tr:hover > td.option { background-color: var(--green-tint); }
 }
+/* Comparação lado a lado: as duas colunas de dados precisam caber inteiras, então as ações não flutuam. */
+@media (min-width: 768px) {
+  .green-crm-table.green-compare-table { min-width: 0; }
+  .green-crm-table.green-compare-table td.option, .green-crm-table.green-compare-table th.option { box-shadow: none; position: static; }
+  .green-crm-table.green-compare-table .green-col-client { min-width: 180px; }
+}
 @media (min-width: 768px) and (max-width: 1199.98px) {
   .green-crm-table td.option .green-crm-action-group { flex-wrap: wrap; width: 118px; }
 }

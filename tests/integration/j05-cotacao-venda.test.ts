@@ -115,7 +115,11 @@ describe("J05 · venda direta e checklist", () => {
     expect(res.body.message).toBe("Venda salva com sucesso.");
     const ficha = await record(leadId);
     const sale = ficha.sales[0];
-    expect(sale).toMatchObject({ sale_value: "1234.56", client_id: ficha.lead.client_id, notes: "Obs\n\nBonus informado: 50,00", sale_code: expect.stringMatching(/^SALE-\d{4}-\d{6}$/) });
+    expect(sale).toMatchObject({ sale_value: "1234.56", notes: "Obs\n\nBonus informado: 50,00", sale_code: expect.stringMatching(/^SALE-\d{4}-\d{6}$/) });
+    // G21: o nome digitado é respeitado. Telefone igual com outro nome é outro cadastro, e vai para a triagem.
+    expect(sale.client_id).not.toBe(ficha.lead.client_id);
+    const reviews = (await admin.get("/api/duplicates?tamanho=100")).body.data;
+    expect(reviews).toContainEqual(expect.objectContaining({ kind: "cliente", origin: "venda", name: "Outro Nome", lead_id: leadId }));
     expect(ficha.lead.status_title).toBe("Vendido");
     expect(ficha.interactions.map((i: any) => i.subject)).toContain("Venda criada");
 

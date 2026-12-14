@@ -192,11 +192,15 @@ describe("J11 · fila e gravação no CRM", () => {
 
   it("D-019 · formulário não renomeia nem apaga dados de cliente existente", async () => {
     const leadId = (await admin.post("/api/leads", { name: "Empresa Já Cadastrada", client_type: "PJ", document_number: "11.222.333/0001-81", phone: "11944440000", email: "contato@empresa.test" })).body.id;
-    await meta.processLead(t.workerDb, fakeLead("2100", { full_name: "Pessoa do Formulário", phone_number: "(11) 94444-0000" }), 0);
+    await meta.processLead(t.workerDb, fakeLead("2100", { full_name: "Empresa Cadastrada", phone_number: "(11) 94444-0000" }), 0);
     const record = (await admin.get(`/api/leads/${leadId}`)).body;
     expect(record.lead).toMatchObject({ client_name: "Empresa Já Cadastrada" });
     expect(record.contacts[0]).toMatchObject({ email: "contato@empresa.test", phone_normalized: "5511944440000" });
-    expect(await count("green.clients where name='Pessoa do Formulário'")).toBe(0);
+    expect(await count("green.clients where name='Empresa Cadastrada'")).toBe(0);
+    // G21: outro nome no mesmo telefone não é ligado ao cadastro da empresa.
+    await meta.processLead(t.workerDb, fakeLead("2101", { full_name: "Pessoa do Formulário", phone_number: "(11) 94444-0000" }), 0);
+    expect(await count("green.clients where name='Pessoa do Formulário'")).toBe(1);
+    expect((await admin.get(`/api/leads/${leadId}`)).body.client.name).toBe("Empresa Já Cadastrada");
   });
 });
 

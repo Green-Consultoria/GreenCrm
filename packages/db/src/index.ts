@@ -28,6 +28,8 @@ export * as teams from "./services/teams";
 export * as scope from "./services/scope";
 export * as transfers from "./services/transfers";
 export * as grants from "./services/grants";
+export * from "./services/identity";
+export * from "./services/triage";
 export * as roles from "./services/roles";
 export * from "./vault-cipher";
 export * as meta from "./services/meta";

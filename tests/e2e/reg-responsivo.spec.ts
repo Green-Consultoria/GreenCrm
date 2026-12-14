@@ -66,6 +66,9 @@ test.beforeAll(async ({ playwright }, info) => {
   const [first] = (await session.get(`/sales/${ids.sale}/commissions`)).installments;
   await ok(`/commissions/${first.id}/payment`, { received_amount: "100,00", paid_at: inDays(0), payment_method: "pix", previous_received: "0" });
 
+  // Outro nome no mesmo telefone: uma suspeita para a triagem.
+  await createLead(request, `Parente ${LONG} ${info.project.name}`, { phone: desktop ? "62999980000" : "62999980001" });
+
   // Uma oportunidade sem telefone nem e-mail alimenta "Dados pendentes".
   await createLead(request, `Sem contato ${info.project.name}`);
   await ok("/passwords", { title: LONG, category: "Operadora", system_url: `https://example.test/${"b".repeat(60)}`, login_username: "usuario.de.teste", password: "segredo-artificial" });
@@ -208,7 +211,7 @@ test("todas as telas cabem nas larguras", async ({ page }, info) => {
   await login(page);
   const lead = `/green_crm/lead/${ids.lead}`;
   const screens: [name: string, url: string][] = [
-    ["V00-meu-dia", "/green_crm/my_day"], ["V07-painel", "/green_crm"], ["V15-clientes", "/green_crm/leads"], ["V02-ficha", lead],
+    ["V00-meu-dia", "/green_crm/my_day"], ["V00-triagem", "/green_crm/triage"], ["V07-painel", "/green_crm"], ["V15-clientes", "/green_crm/leads"], ["V02-ficha", lead],
     ["V27-ficha-cliente", `${lead}?aba=client`], ["V27-ficha-contatos", `${lead}?aba=contacts`], ["V30-ficha-vidas", `${lead}?aba=lives`],
     ["V02-ficha-necessidade", `${lead}?aba=needs`], ["V02-ficha-cotacoes", `${lead}?aba=quotes`], ["V02-ficha-vendas", `${lead}?aba=sales`],
     ["V02-ficha-comissoes", `${lead}?aba=commissions`], ["V02-ficha-historico", `${lead}?aba=history`], ["V02-ficha-tarefas", `${lead}?aba=tasks`],

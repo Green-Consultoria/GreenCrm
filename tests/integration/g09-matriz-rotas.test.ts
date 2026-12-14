@@ -70,6 +70,11 @@ async function montar() {
 
   // O que a outra pessoa tem de seu, para as tentativas de ligar um registro alheio ao próprio.
   id.meuLead = (await ok(outra, "/api/leads", { name: "Lead da outra" })).id;
+  id.review = (await t.owner.one(
+    `insert into green.duplicate_reviews (kind, lead_id, client_id, other_client_id, other_lead_id, matched_on, origin)
+     values ('oportunidade', $1, $2, $2, $3, 'cliente', 'manual') returning id`,
+    [id.lead, id.client, id.descarte],
+  ))!.id as number;
   id.minhaCotacao = (await ok(outra, "/api/quotes", { lead_id: id.meuLead, operator_id: id.operator, monthly_value: "100,00" })).id;
 }
 
@@ -125,6 +130,7 @@ const CASOS: Caso[] = [
   caso("DELETE /api/tasks/:id", () => `/api/tasks/${id.task}`),
   caso("POST /api/kanban/move", () => "/api/kanban/move", () => ({ lead_id: id.descarte, status_id: id.status })),
   caso("POST /api/renewals/followup", () => "/api/renewals/followup", () => ({ lead_id: id.lead, due_at: "2030-01-10" })),
+  caso("POST /api/duplicates/:id", () => `/api/duplicates/${id.review}`, () => ({ decision: "outra_oportunidade" })),
 
   caso("POST /api/quotes", () => "/api/quotes", () => ({ id: id.quote, lead_id: id.lead, notes: "Nota Sentinela" })),
   caso("POST /api/quote-options", () => "/api/quote-options", () => ({ quote_id: id.quote, option_id: id.option, operator_id: id.operator, plan_name: "Plano Sentinela", monthly_value: "7331,13" })),
@@ -207,6 +213,8 @@ const LISTAS: [rota: string, url: () => string, body?: () => unknown][] = [
   ["GET /api/dashboard", () => "/api/dashboard"],
   ["GET /api/renewals", () => "/api/renewals"],
   ["GET /api/data-quality", () => "/api/data-quality"],
+  ["GET /api/duplicates", () => "/api/duplicates"],
+  ["GET /api/duplicates", () => "/api/duplicates?busca=Sentinela"],
   ["GET /api/ads/roi", () => "/api/ads/roi"],
   ["GET /api/passwords", () => "/api/passwords"],
   ["GET /api/passwords/options", () => "/api/passwords/options"],
@@ -230,7 +238,7 @@ const LISTAS: [rota: string, url: () => string, body?: () => unknown][] = [
 const run = (session: Session, c: Caso) =>
   c.method === "GET" ? session.get(c.url()) : c.method === "DELETE" ? session.del(c.url()) : session.post(c.url(), c.body?.() ?? {});
 
-const TABELAS = ["leads", "clients", "client_contacts", "lead_lives", "interactions", "tasks", "quotes", "quote_options", "sales", "sale_implantation_checklist", "commission_installments", "password_vault", "lead_transfers"];
+const TABELAS = ["leads", "clients", "client_contacts", "lead_lives", "interactions", "tasks", "quotes", "quote_options", "sales", "sale_implantation_checklist", "commission_installments", "password_vault", "lead_transfers", "duplicate_reviews"];
 const fotografia = async () => {
   const state: Record<string, string> = {};
   for (const table of TABELAS) state[table] = (await t.owner.one(`select md5(coalesce(string_agg(x::text, '|' order by x::text), '')) as h from green.${table} x`))!.h as string;

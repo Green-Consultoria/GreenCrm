@@ -162,6 +162,8 @@ export const ACCESS: Record<string, Rule> = {
   "GET /api/renewals": VIEW,
   "POST /api/renewals/followup": LEADS,
   "GET /api/data-quality": VIEW,
+  "GET /api/duplicates": TRANSFER,
+  "POST /api/duplicates/:id": crm("green_crm_transfer_leads", "green_crm_manage_leads"),
   "GET /api/ads/roi": MARKETING,
   "GET /api/ads/options": MARKETING,
   "GET /api/ads/:kind": MARKETING,

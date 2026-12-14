@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation } from "react-router";
-import { ChartColumn, ClipboardList, DollarSign, FileText, Lock, LogOut, Megaphone, Menu, PanelLeftClose, PanelLeftOpen, RefreshCw, Settings, Share2, UserCog, ShoppingCart, SlidersHorizontal, SquareCheck, SquareKanban, TriangleAlert, Users, type LucideIcon } from "lucide-react";
+import { ChartColumn, ClipboardList, DollarSign, FileText, Inbox, Lock, LogOut, Megaphone, Menu, PanelLeftClose, PanelLeftOpen, RefreshCw, Settings, Share2, UserCog, ShoppingCart, SlidersHorizontal, SquareCheck, SquareKanban, TriangleAlert, Users, type LucideIcon } from "lucide-react";
 import { ClientSearch } from "./client-search";
 import { useSession } from "./session";
 import { AdsPage, RoiPage } from "./pages/ads";
 import { CommissionsPage } from "./pages/commissions";
 import { DashboardPage } from "./pages/dashboard";
 import { DataQualityPage } from "./pages/data-quality";
+import { TriagePage } from "./pages/triage";
 import { GradePage, GradesPage, VersionPage } from "./pages/grades";
 import { KanbanPage } from "./pages/kanban";
 import { LeadRecordPage } from "./pages/lead-record";
@@ -73,6 +74,7 @@ export function App() {
   const groups: { title: string; items: Item[] }[] = [
     { title: "Rotina", items: [
       { to: "/green_crm/my_day", label: "Meu dia", icon: ClipboardList, show: me.abilities.viewCrm },
+      { to: "/green_crm/triage", label: "Triagem", icon: Inbox, show: me.abilities.viewCrm && me.abilities.transferLeads },
       { to: "/green_crm", label: "Dashboard", icon: ChartColumn, show: me.abilities.viewCrm },
       { to: "/green_crm/leads", label: "Leads", icon: Users, show: me.abilities.viewCrm },
       { to: "/green_crm/kanban", label: "Funil / Kanban", icon: SquareKanban, show: me.abilities.viewCrm },
@@ -102,6 +104,7 @@ export function App() {
   const blocked = (location.pathname.startsWith("/green_crm") && !me.abilities.viewCrm) || (location.pathname.startsWith("/green_meta_leads") && !me.abilities.metaView)
     || (location.pathname === "/usuarios" && !me.abilities.admin)
     // O menu só mostra o que a pessoa abre; o endereço digitado à mão recebe o mesmo aviso.
+    || (location.pathname === "/green_crm/triage" && !me.abilities.transferLeads)
     || (/^\/green_crm\/commission/.test(location.pathname) && !me.abilities.viewCommissions)
     || (location.pathname === "/green_crm/passwords" && !me.abilities.viewPasswords)
     || (/^\/green_crm\/(ad|roi)/.test(location.pathname) && !me.abilities.viewMarketing);
@@ -154,6 +157,7 @@ export function App() {
             <Route path="/sem-acesso" element={<NoAccess />} />
             <Route path="/green_crm" element={<DashboardPage />} />
             <Route path="/green_crm/my_day" element={<MyDayPage />} />
+            <Route path="/green_crm/triage" element={<TriagePage />} />
             <Route path="/green_crm/index" element={<Navigate to="/green_crm" replace />} />
             <Route path="/green_crm/import_report/:id" element={<ImportReportPage />} />
             <Route path="/usuarios" element={<UsersPage />} />

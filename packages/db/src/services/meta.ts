@@ -5,6 +5,7 @@ import { graphGet, graphUrl, MetaGraphError, type MetaEnv } from "../meta-graph"
 import { all, shownDate, type ListSql } from "../paging";
 import { getSetting } from "../users";
 import { audit } from "./audit";
+import { findExistingClient, flagClientMatches, flagRepeatedOpportunity, PLACEHOLDER_NAME, type Incoming } from "./identity";
 import { addSystemInteraction, clientCode, leadCode, type Input } from "./leads";
 import { leadWhere } from "./scope";
 import type { Viewer } from "../viewer";
@@ -169,20 +170,16 @@ export async function processLead(database: Database, lead: MetaLead, userId: nu
 
       const sourceId = await facebookSourceId(db);
       const statusId = await defaultStatusId(db);
-      const byContact = (column: "phone_normalized" | "email", value: string) =>
-        db.one(
-          `select c.* from green.clients c join green.client_contacts x on x.client_id=c.id
-            where not c.deleted and not x.deleted and x.${column}=$1 order by x.is_primary desc, x.id limit 1`,
-          [value],
-        );
-      const client = (m.phone_normalized ? await byContact("phone_normalized", m.phone_normalized) : null) ?? (m.email ? await byContact("email", m.email) : null);
+      // Sem documento, telefone e e-mail só sugerem: nome que não combina é outra pessoa (G21).
+      const incoming: Incoming = { name: m.full_name ?? "", phone: m.phone_normalized, email: m.email };
+      const client = await findExistingClient(db, incoming);
 
       let clientId: number;
       if (client) {
         clientId = client.id;
         await db.update("clients", clientId, { updated_by: userId });
       } else {
-        clientId = await db.insert("clients", { client_type: "NAO_INFORMADO", name: m.full_name ?? "Lead Facebook", status: "Ativo", created_by: userId, updated_by: userId });
+        clientId = await db.insert("clients", { client_type: "NAO_INFORMADO", name: m.full_name ?? PLACEHOLDER_NAME, status: "Ativo", created_by: userId, updated_by: userId });
         const year = (await db.one("select to_char(now(), 'YYYY') as y"))!.y as string;
         await db.update("clients", clientId, { client_code: clientCode(year, clientId) });
       }
@@ -221,6 +218,8 @@ export async function processLead(database: Database, lead: MetaLead, userId: nu
         await db.update("leads", leadId, { lead_code: leadCode(leadId) });
         await addSystemInteraction(db, leadId, "Lead capturado via Facebook Lead Ads", notes, userId);
         await audit(db, "lead", leadId, "created_meta", null, { source: SOURCE_TITLE, campaign_id: m.facebook_campaign_id }, userId);
+        if (client) await flagRepeatedOpportunity(db, { clientId, leadId, origin: "meta" });
+        else await flagClientMatches(db, incoming, { clientId, leadId, origin: "meta" });
       }
 
       await saveRaw(db, raw, { ...rawRow(m, existing ? "linked" : "created", null), green_client_id: clientId, green_lead_id: leadId });

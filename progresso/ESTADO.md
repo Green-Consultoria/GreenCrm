@@ -30,11 +30,13 @@ como regressão.
 
 ## Próxima ação
 
-G21 em andamento (triagem de repetidos): migração 0011, services/identity.ts e triage.ts, tela /green_crm/triage,
-testes g21-triagem e identidade. Falta ligar a entrada da Meta (processLead), rodar e documentar.
-Depois G22 e G23, sem ligar distribuição automática nem expediente real antes de validar parâmetros.
+G22 (fila e rodízio acionado por quem distribui) e G23 (expediente, feriados, prazo do primeiro contato), na
+mesma fatia: migração 0012. Arquivos novos: domain/business-time.ts, services/distribution.ts. Sem atribuição
+automática na entrada: depende de validar parâmetros.
 
-G20 feito e em revisão (docs/evolucao/G20.md): vitest 341, navegador 107 aprovados e 1 pulado.
+G20 e G21 feitos e em revisão (docs/evolucao/G20.md, G21.md). G21: vitest 353; navegador 111 aprovados e
+1 pulado (o teste do menu foi ajustado e refeito à parte). `node conferir.mjs`: R 129/129, V 51/54, D 29/29,
+J 12/12.
 
 ## Decisões reversíveis da fase 3
 1. Alcance por domínio (carteira, vendas, financeiro): nenhum, próprios, equipes gerenciadas, todos. Cargo,

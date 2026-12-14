@@ -163,9 +163,9 @@
     "id": "G21",
     "fase": "03",
     "nome": "Triagem de duplicidade",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_revisao",
+    "evidencia": "docs/evolucao/G21.md",
+    "proxima_acao": "Validar com a operação a regra de nomes compatíveis usando exemplos reais, em ambiente de homologação."
   },
   {
     "id": "G22",

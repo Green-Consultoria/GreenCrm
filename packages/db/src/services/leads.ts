@@ -5,7 +5,8 @@ import { BusinessError, notFound } from "../errors";
 import type { Viewer } from "../viewer";
 import { audit, logChanges } from "./audit";
 import { statusIdByTitle } from "./catalog";
-import { clientWhere, guardClient, leadWhere, requireAssignee, sharedBeyond, teamOf } from "./scope";
+import { findExistingClient, flagClientMatches, flagRepeatedOpportunity, PLACEHOLDER_NAME, type Incoming } from "./identity";
+import { guardClient, leadWhere, requireAssignee, sharedBeyond, teamOf } from "./scope";
 import { checkTransition, getStatus, transitionLead } from "./status";
 
 export type Input = Record<string, unknown>;
@@ -193,32 +194,6 @@ export async function requireLead(db: Db, viewer: Viewer, id: number, { lock = f
   return lead;
 }
 
-/**
- * Deduplica por documento, telefone ou e-mail, só entre os cadastros que a pessoa enxerga: ligar a um cadastro
- * de fora revelaria os dados dele e deixaria alterá-los. O repetido fica para a triagem.
- */
-export async function findExistingClient(db: Db, viewer: Viewer, document: ReturnType<typeof normalizeDocument>, phone: string | null, email: string | null): Promise<Row | null> {
-  if (document.documentNumber) {
-    const w = new Where();
-    const type = w.param(document.documentType);
-    const number = w.param(document.documentNumber);
-    w.add(clientWhere(w, viewer));
-    const row = await db.one(`select c.* from green.clients c where c.document_type=${type} and c.document_number=${number} and not c.deleted${w.and()} order by c.id limit 1`, w.params);
-    if (row) return row;
-  }
-  const byContact = (column: "phone_normalized" | "email", value: string) => {
-    const w = new Where();
-    const key = w.param(value);
-    w.add(clientWhere(w, viewer));
-    return db.one(
-      `select c.* from green.clients c join green.client_contacts x on x.client_id=c.id
-        where not c.deleted and not x.deleted and x.${column}=${key}${w.and()} order by x.is_primary desc, x.id limit 1`,
-      w.params,
-    );
-  };
-  return (phone ? await byContact("phone_normalized", phone) : null) ?? (email ? await byContact("email", email) : null);
-}
-
 export const clientCode = (year: string, id: number) => `CLI-${year}-${String(id).padStart(6, "0")}`;
 export const leadCode = (id: number) => `GREEN-${String(id).padStart(6, "0")}`;
 
@@ -241,6 +216,7 @@ export async function saveLead(database: Db, viewer: Viewer, input: Input): Prom
     const year = (await db.one("select to_char(now(), 'YYYY') as y"))!.y as string;
 
     const explicitClient = toInt(input.client_id);
+    const incoming: Incoming = { name, documentType: document.documentType, documentNumber: document.documentNumber, phone, email };
     let existing: Row | null = null;
     if (explicitClient) {
       // O cadastro da própria oportunidade sempre vale; outro precisa estar no alcance.
@@ -249,7 +225,7 @@ export async function saveLead(database: Db, viewer: Viewer, input: Input): Prom
         : await guardClient(db, viewer, explicitClient);
       if (!existing) throw new BusinessError("Cliente inválido.");
     } else {
-      existing = await findExistingClient(db, viewer, document, phone, email);
+      existing = await findExistingClient(db, incoming, viewer);
     }
     let clientId: number = explicitClient || existing?.id || 0;
     // D-002: cliente localizado por deduplicação (não editado) não tem dados apagados por campos vazios.
@@ -258,7 +234,8 @@ export async function saveLead(database: Db, viewer: Viewer, input: Input): Prom
     const legalName = text(input.legal_name);
     const clientData: Row = {
       client_type: ["PF", "PJ", "NAO_INFORMADO"].includes(String(input.client_type)) ? input.client_type : "NAO_INFORMADO",
-      name,
+      // Cadastro achado pela deduplicação mantém o nome: corrigir identidade é edição explícita.
+      name: matched && existing!.name !== PLACEHOLDER_NAME ? undefined : name,
       legal_name: matched && !legalName ? undefined : legalName,
       document_type: matched && !document.documentNumber ? undefined : document.documentType,
       document_number: matched && !document.documentNumber ? undefined : document.documentNumber || null,
@@ -350,6 +327,9 @@ export async function saveLead(database: Db, viewer: Viewer, input: Input): Prom
       });
       await db.update("leads", leadId, { lead_code: leadCode(leadId) });
       await audit(db, "lead", leadId, "created", null, { lead_code: leadCode(leadId), status_id: statusId, temperature }, userId);
+      // Quem escolheu o cliente já decidiu; o que o sistema deduziu passa pela triagem (G21).
+      if (!existing) await flagClientMatches(db, incoming, { clientId, leadId, origin: "manual" });
+      else if (matched) await flagRepeatedOpportunity(db, { clientId, leadId, origin: "manual" });
     }
     return leadId;
   });
