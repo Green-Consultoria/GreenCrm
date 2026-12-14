@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { ads, dashboard, listResponse, notFound, quality, renewals, type Database } from "@green/db";
+import { ads, dashboard, listResponse, notFound, quality, renewals, scope, type Database } from "@green/db";
 import { body, done, param, query, saved } from "./util";
 
 /** R001–R008 (painel, reajustes, pendências) e R097–R107 (anúncios). Permissões em ../access.ts. */
@@ -14,11 +14,12 @@ export function managementRoutes(app: FastifyInstance, db: Database) {
 
   app.get("/data-quality", async (r) => {
     const days = quality.pendingDays(query(r).pending_days);
-    const summary = await quality.qualitySummary(db, r.user, days);
+    const responsible = query(r).responsible_id;
+    const summary = await quality.qualitySummary(db, r.user, days, responsible);
     // Sem busca, o total da lista é a soma dos quadros: não precisa contar de novo.
     const total = String(query(r).busca ?? "").trim() ? undefined : summary.clients + summary.leads + summary.sales + summary.commissions;
-    const result = await listResponse(db, r.user, "data_quality", quality.qualityList(r.user, days), query(r), quality.qualityRow, total);
-    return { ...result, summary, pending_days: days };
+    const result = await listResponse(db, r.user, "data_quality", quality.qualityList(r.user, days, responsible), query(r), quality.qualityRow, total);
+    return { ...result, summary, pending_days: days, members: await scope.assignableMembers(db, r.user) };
   });
 
   const kind = (request: FastifyRequest) => ads.adKind((request.params as { kind: string }).kind);

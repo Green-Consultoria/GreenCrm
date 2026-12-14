@@ -18,7 +18,7 @@ export function ArchiveModal({ leadId, onClose }: { leadId: number; onClose: () 
   };
 
   return (
-    <Modal title="Excluir cliente?" size="md" onClose={onClose}>
+    <Modal title="Excluir oportunidade?" size="md" onClose={onClose}>
       <div className="modal-body">
         <Loading query={impact}>
           {(data) => (

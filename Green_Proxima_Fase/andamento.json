@@ -203,9 +203,9 @@
     "id": "G26",
     "fase": "03",
     "nome": "Qualidade cadastral",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_revisao",
+    "evidencia": "docs/evolucao/G26.md; D-067; tests/integration/g26-qualidade.test.ts; tests/e2e/j23-qualidade.spec.ts",
+    "proxima_acao": "Medir a lista com volume grande junto dos demais itens de desempenho."
   },
   {
     "id": "G27",
