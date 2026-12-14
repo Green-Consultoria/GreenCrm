@@ -75,6 +75,7 @@ GET;/api/sales/:id/checklist;VIEW;sales.ler;Consultor e equipe da venda. Checkli
 POST;/api/sales/preview-commission;VIEW_COMMISSIONS;commissions.ler;Via venda e autorização financeira. Preservar consultor histórico e acesso à venda;g09-matriz-rotas
 POST;/api/sales;SALES;sales.gravar;Criar e editar: alcance da venda. Cliente, oportunidade, cotação e opção conferidos como pais. Trocar grade com parcelas exige recalcular. Consultor precisa ser atribuível;g09-matriz-rotas
 POST;/api/sales/:id/cancel;SALES;sales.cancelar;Consultor e equipe da venda. Checklist herda venda;g09-matriz-rotas
+GET;/api/sales/:id/cancel-impact;SALES;sales.cancelar;Consultor e equipe da venda. Checklist herda venda;g09-matriz-rotas
 POST;/api/sales/:id/reopen-implantation;SALES;sales.editar;Consultor e equipe da venda. Motivo obrigatório e auditoria;g09-matriz-rotas
 POST;/api/checklist/:id;SALES;sales.gravar;Consultor e equipe da venda. Checklist herda venda;g09-matriz-rotas
 POST;/api/sales/:id/recalculate;RECALCULATE;sales.recalcular;Consultor e equipe da venda. Checklist herda venda;g09-matriz-rotas

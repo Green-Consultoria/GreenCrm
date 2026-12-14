@@ -84,6 +84,7 @@ export function saleList(viewer: Viewer, filters: Filters = {}): ListSql {
             coalesce(chk.completed_items, 0) as implantation_checklist_completed,
             coalesce(chk.pending_items, 9) as implantation_checklist_pending,
             nx.title as next_item_title, nx.due_date as next_item_due, nx.assignee as next_item_assignee,
+            (select coalesce(sum(ci.version), 0) || '.' || count(*) from green.commission_installments ci where ci.sale_id=s.id) as agenda_version,
             nullif(trim(cu.first_name || ' ' || cu.last_name), '') as consultant_name,
             nullif(trim(iu.first_name || ' ' || iu.last_name), '') as implantation_owner_name
        from green.sales s

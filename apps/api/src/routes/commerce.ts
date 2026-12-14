@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { commissions, implantation, listResponse, notFound, queries, quotes, sales, scope, type Database } from "@green/db";
+import { commissions, implantation, listResponse, notFound, operations, queries, quotes, sales, scope, type Database } from "@green/db";
 import { can, toInt } from "@green/domain";
 import { body, done, param, query, saved } from "./util";
 
@@ -44,7 +44,8 @@ export function commerceRoutes(app: FastifyInstance, db: Database) {
   });
   app.post("/sales/:id/cancel", async (r) => done(await sales.cancelSale(db, r.user, param(r))));
   app.post("/sales/preview-commission", async (r) => ({ success: true, ...(await sales.previewCommission(db, body(r))) }));
-  app.post("/sales/:id/recalculate", async (r) => done(await sales.recalculateCommission(db, r.user, param(r))));
+  app.post("/sales/:id/recalculate", async (r) => done((await sales.recalculateCommission(db, r.user, param(r), body(r))).message));
+  app.get("/sales/:id/cancel-impact", async (r) => sales.cancelImpact(db, r.user, param(r)));
   app.get("/sales/:id/checklist", async (r) => implantation.checklist(db, r.user, param(r)));
   app.post("/checklist/:id", async (r) => {
     const { saleId, message } = await implantation.updateChecklistItem(db, r.user, param(r), body(r));
@@ -61,7 +62,11 @@ export function commerceRoutes(app: FastifyInstance, db: Database) {
   app.get("/commissions/summary", async (r) => ({ success: true, data: await commissions.totals(db, r.user, query(r)) }));
   app.get("/sales/:id/commissions", async (r) => {
     const sale = await scope.guardFinance(db, r.user, param(r));
-    return { sale: await sales.getSale(db, r.user, sale.id), installments: await commissions.listInstallments(db, r.user, { sale_id: sale.id }) };
+    return {
+      sale: await sales.getSale(db, r.user, sale.id),
+      installments: await commissions.listInstallments(db, r.user, { sale_id: sale.id }),
+      agenda_version: await operations.agendaVersion(db, sale.id),
+    };
   });
   app.post("/commissions/generate", async (r) => done(await commissions.generateManual(db, r.user, body(r))));
   app.get("/commissions/:id", async (r) => {
@@ -69,17 +74,11 @@ export function commerceRoutes(app: FastifyInstance, db: Database) {
     if (!detail) throw notFound("Parcela inválida.");
     return detail;
   });
-  app.post("/commissions/:id/payment", async (r) => {
-    await commissions.registerPayment(db, r.user, { ...body(r), id: param(r) });
-    return done("Baixa registrada.");
+  app.post("/commissions/:id/payment", async (r) => done((await commissions.registerPayment(db, r.user, { ...body(r), id: param(r) })).message));
+  app.post("/commissions/:id/cancel", async (r) => done((await commissions.cancelInstallment(db, r.user, param(r), body(r))).message));
+  app.post("/commissions/:id/reverse", async (r) => done((await commissions.reverseInstallment(db, r.user, param(r), body(r))).message));
+  app.post("/commissions/adjustment", async (r) => {
+    const outcome = await commissions.createAdjustment(db, r.user, body(r));
+    return saved(outcome.id!, outcome.message);
   });
-  app.post("/commissions/:id/cancel", async (r) => {
-    await commissions.cancelInstallment(db, r.user, param(r), body(r).notes);
-    return done("Comissao cancelada.");
-  });
-  app.post("/commissions/:id/reverse", async (r) => {
-    await commissions.reverseInstallment(db, r.user, param(r), body(r).notes);
-    return done("Comissão estornada.");
-  });
-  app.post("/commissions/adjustment", async (r) => saved(await commissions.createAdjustment(db, r.user, body(r)), "Ajuste manual registrado."));
 }

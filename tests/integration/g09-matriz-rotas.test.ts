@@ -2,6 +2,7 @@
  * G09: a superfície inteira, rota por rota. Duas pessoas com todas as permissões e alcance "próprios": o que
  * muda entre elas é só de quem é o registro. A dona consegue; a outra não vê, não grava e nada muda no banco.
  */
+import { naAgenda, naParcela } from "../support/financeiro";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { teams } from "@green/db";
@@ -112,6 +113,7 @@ const CASOS: Caso[] = [
   caso("GET /api/sales/form", () => `/api/sales/form?id=${id.sale}`),
   caso("GET /api/sales/form", () => `/api/sales/form?lead_id=${id.lead}`),
   caso("GET /api/sales/:id/checklist", () => `/api/sales/${id.sale}/checklist`),
+  caso("GET /api/sales/:id/cancel-impact", () => `/api/sales/${id.sale}/cancel-impact`),
   caso("GET /api/commissions/:id", () => `/api/commissions/${id.baixa}`),
   caso("GET /api/sales/:id/commissions", () => `/api/sales/${id.sale}/commissions`),
   caso("GET /api/passwords/:id", () => `/api/passwords/${id.vault}`),
@@ -152,12 +154,12 @@ const CASOS: Caso[] = [
   // A venda da dona não está implantada: para ela a regra de negócio recusa, já dentro do alcance.
   caso("POST /api/sales/:id/reopen-implantation", () => `/api/sales/${id.sale}/reopen-implantation`, () => ({ reason: "Sentinela" }), { dona: 409 }),
   // Sem grade escolhida o recálculo para na regra de negócio, já dentro do alcance.
-  caso("POST /api/sales/:id/recalculate", () => `/api/sales/${id.sale}/recalculate`, undefined, { dona: 400 }),
+  caso("POST /api/sales/:id/recalculate", () => `/api/sales/${id.sale}/recalculate`, () => naAgenda(t.owner, id.sale!), { dona: 400 }),
   caso("POST /api/commissions/generate", () => "/api/commissions/generate", () => ({ sale_id: id.sale, schedule: [{ expected_amount: "913.57", due_month: 1, due_year: 2030 }, { expected_amount: "913.57", due_month: 1, due_year: 2030 }, { expected_amount: "913.57", due_month: 1, due_year: 2030 }] })),
-  caso("POST /api/commissions/adjustment", () => "/api/commissions/adjustment", () => ({ sale_id: id.sale, amount: "913,57", notes: "Ajuste Sentinela" })),
-  caso("POST /api/commissions/:id/payment", () => `/api/commissions/${id.baixa}/payment`, () => ({ received_amount: "913,57", paid_at: "2026-03-10" })),
-  caso("POST /api/commissions/:id/cancel", () => `/api/commissions/${id.cancelar}/cancel`),
-  caso("POST /api/commissions/:id/reverse", () => `/api/commissions/${id.estornar}/reverse`, () => ({ notes: "Estorno Sentinela" })),
+  caso("POST /api/commissions/adjustment", () => "/api/commissions/adjustment", async () => ({ sale_id: id.sale, amount: "913,57", notes: "Ajuste Sentinela", ...(await naAgenda(t.owner, id.sale!)) })),
+  caso("POST /api/commissions/:id/payment", () => `/api/commissions/${id.baixa}/payment`, async () => ({ received_amount: "913,57", paid_at: "2026-03-10", ...(await naParcela(t.owner, id.baixa!)) })),
+  caso("POST /api/commissions/:id/cancel", () => `/api/commissions/${id.cancelar}/cancel`, () => naParcela(t.owner, id.cancelar!)),
+  caso("POST /api/commissions/:id/reverse", () => `/api/commissions/${id.estornar}/reverse`, async () => ({ notes: "Estorno Sentinela", ...(await naParcela(t.owner, id.estornar!)) })),
   caso("POST /api/sales/:id/cancel", () => `/api/sales/${id.sale}/cancel`),
 
   caso("POST /api/passwords", () => "/api/passwords", () => ({ id: id.vault, title: "Cofre Sentinela" })),
@@ -250,10 +252,10 @@ const LISTAS: [rota: string, url: () => string, body?: () => unknown][] = [
   ["GET /api/meta/leads", () => "/api/meta/leads?busca=Sentinela"],
 ];
 
-const run = (session: Session, c: Caso) =>
-  c.method === "GET" ? session.get(c.url()) : c.method === "DELETE" ? session.del(c.url()) : session.post(c.url(), c.body?.() ?? {});
+const run = async (session: Session, c: Caso) =>
+  c.method === "GET" ? session.get(c.url()) : c.method === "DELETE" ? session.del(c.url()) : session.post(c.url(), (await c.body?.()) ?? {});
 
-const TABELAS = ["leads", "clients", "client_contacts", "lead_lives", "interactions", "tasks", "quotes", "quote_options", "sales", "sale_implantation_checklist", "commission_installments", "password_vault", "lead_transfers", "duplicate_reviews", "team_members"];
+const TABELAS = ["leads", "clients", "client_contacts", "lead_lives", "interactions", "tasks", "quotes", "quote_options", "sales", "sale_implantation_checklist", "commission_installments", "financial_operations", "password_vault", "lead_transfers", "duplicate_reviews", "team_members"];
 const fotografia = async () => {
   const state: Record<string, string> = {};
   for (const table of TABELAS) state[table] = (await t.owner.one(`select md5(coalesce(string_agg(x::text, '|' order by x::text), '')) as h from green.${table} x`))!.h as string;

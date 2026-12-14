@@ -1,6 +1,7 @@
 /** G32 · grades: simulação sem gravar, versão e regra explicadas, limites de vigência, arredondamento e regra congelada. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestApp, PASSWORD, type Session, type TestApp } from "../support/app";
+import { naAgenda } from "../support/financeiro";
 import { seedScenario, type Scenario } from "../support/cenario";
 
 let t: TestApp;
@@ -135,7 +136,7 @@ describe("G32 · a regra da venda fica congelada", () => {
     const sale = await sell(grade);
     const newer = (await admin.post("/api/grade-versions", { grade_id: grade, version_name: "B", valid_from: "2026-03-01" })).body.id as number;
     await addRule(newer, ["2"]);
-    const res = await admin.post(`/api/sales/${sale}/recalculate`);
+    const res = await admin.post(`/api/sales/${sale}/recalculate`, await naAgenda(t.owner, sale));
     expect(res.body.message).toContain('A versão da grade mudou de "A" para "B".');
     expect((await agenda(sale)).map((r) => r.expected_amount)).toEqual(["2000.00"]);
     expect((await admin.get(`/api/sales/${sale}`)).body.commission_rule.version_name).toBe("B");

@@ -54,7 +54,7 @@ Cada item tem teste de regressão em `tests/integration/` (ou `tests/e2e/` quand
 | 8 | Planilha de até 10 MB pode expandir muito na memória. | Só quem tem permissão de importar envia. |
 | 9 | `/health` não enxerga o worker, e o Railway só o consulta no deploy. | Monitor externo e a tela de fila. |
 | 10 | Referências opcionais sem chave estrangeira (como no legado). | `pnpm deploy:check` aponta as perdidas. |
-| 11 | Baixa enviada por integração sem o recebido visto continua somando sempre. | Hoje só a tela lança baixas. |
+| 11 | Resolvido no G34: toda baixa exige chave de operação e versão da parcela. | [evolucao/G34.md](evolucao/G34.md). |
 | 12 | O build depende do site do SheetJS; `pnpm add`/`update` apagam o hash do lockfile. | O teste acusa a falta do hash. |
 | 13 | Backup e restauração nunca ensaiados; perder `VAULT_KEYS` perde as senhas. | Itens de operação em [DEPLOY.md](DEPLOY.md). |
 

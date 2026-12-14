@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, CircleCheck, CirclePlus, CircleX, DollarSign, Eye, List, Pencil, RefreshCw, Repeat, Search, Upload } from "lucide-react";
 import { addMonths, checklistProgress, CHECKLIST_STATUSES, competence, formatDate, formatMoney, IMPLANTATION_STATUSES, MONTH_NAMES, modalRatesFromMultiplier, parseMoney, SALE_STATUSES } from "@green/domain";
-import { api, post, qs } from "../api";
+import { api, newKey, post, qs } from "../api";
 import { useAbilities, useSession } from "../session";
 import { DataTable, useServerList, type Column } from "../table";
 import { ImportModal } from "./import-modal";
@@ -145,8 +145,21 @@ export function SaleSummary({ client, lives, value, responsible, origin }: { cli
   );
 }
 
-/** Identifica um preenchimento: enviar o mesmo duas vezes registra uma venda só. */
-const newRequestId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+/** G34: o que o cancelamento faz, lido antes de confirmar. */
+function CancelImpact({ saleId }: { saleId: number }) {
+  const impact = useFresh<{ renewal_tasks: number; commissions: null | { future: { count: number; amount: string }; overdue: { count: number; amount: string }; received: string } }>(`/sales/${saleId}/cancel-impact`);
+  if (!impact.data) return <span className="text-off">{impact.error ? (impact.error as Error).message : "Conferindo o impacto…"}</span>;
+  const { commissions, renewal_tasks } = impact.data;
+  return (
+    <ul className="mb-0" data-testid="cancel-impact">
+      <li>A venda passa a Cancelada, sai das carteiras ativas e a implantação fica cancelada.</li>
+      {commissions && <li>{commissions.future.count} parcela(s) futura(s) cancelada(s), encerrando {formatMoney(commissions.future.amount)} de saldo.</li>}
+      {commissions && commissions.overdue.count > 0 && <li>{commissions.overdue.count} parcela(s) vencida(s) em aberto ({formatMoney(commissions.overdue.amount)}) continua(m) para conferência.</li>}
+      {commissions && <li>{formatMoney(commissions.received)} já recebidos continuam registrados. Nenhum estorno é criado.</li>}
+      {renewal_tasks > 0 && <li>{renewal_tasks} retorno(s) de reajuste em aberto cancelado(s).</li>}
+    </ul>
+  );
+}
 
 export function SaleModal({ id, leadId, onClose }: { id?: number; leadId?: number; onClose: () => void }) {
   const lookups = useLookups();
@@ -169,7 +182,7 @@ function SaleForm({ title, data, leadId, lookups, onClose }: { title: string; da
   const [lead, setLead] = useState<LeadHit | null>(leadHit(data.lead));
   const [client, setClient] = useState<ClientHit | null>(clientHit(data.client));
   const [preview, setPreview] = useState<any>(null);
-  const [requestId] = useState(newRequestId);
+  const [requestId] = useState(newKey);
   const f = useFields({
     operator_id: sale.operator_id ?? "",
     consultant_id: sale.consultant_id ?? me.user.id,
@@ -287,6 +300,9 @@ function SaleForm({ title, data, leadId, lookups, onClose }: { title: string; da
       <Field label="Multiplicador manual" col={6}>{input("total_commission_multiplier", { placeholder: "Use só sem grade" })}</Field>
       </>)}
       <Field label="Status" col={6}><select className="form-select" {...f.bind("status")}><Options blank={false} items={[[opened.live, live], ["Cancelada", "Cancelada"], ["Estornada", "Estornada"]].map(([id, shown]) => ({ id: id!, label: SALE_STATUSES[shown as keyof typeof SALE_STATUSES]?.label ?? shown! }))} /></select></Field>
+      {!!sale.id && !["Cancelada", "Estornada"].includes(sale.status) && ["Cancelada", "Estornada"].includes(f.values.status) && (
+        <div className="col-12"><div className="alert alert-warning"><CancelImpact saleId={sale.id} /></div></div>
+      )}
       <Field label="Implantacao" col={6} hint="Definida pelo checklist de implantação.">
         <input className="form-control" readOnly value={IMPLANTATION_STATUSES[implantation as keyof typeof IMPLANTATION_STATUSES]?.label ?? implantation} />
       </Field>
@@ -446,11 +462,11 @@ export function SalesPage() {
           {!!s.commission_grade_id && me.abilities.recalculateCommissions && (
             <IconButton
               title="Recalcular comissão (preserva recebidas)"
-              onClick={() => action(() => post(`/sales/${s.id}/recalculate`), { title: "Recalcular as comissões desta venda? Parcelas previstas serão substituídas; recebidas são preservadas.", label: "Recalcular" })}
+              onClick={() => action(() => post(`/sales/${s.id}/recalculate`, { operation_key: newKey(), agenda_version: s.agenda_version }), { title: "Recalcular as comissões desta venda? Parcelas previstas serão substituídas; recebidas são preservadas.", label: "Recalcular" })}
             ><RefreshCw size={16} /></IconButton>
           )}
           {me.abilities.manageSales && s.status !== "Cancelada" && (
-            <IconButton title="Cancelar venda" onClick={() => action(() => post(`/sales/${s.id}/cancel`), { title: "Cancelar venda?", label: "Cancelar venda" })}><CircleX size={16} /></IconButton>
+            <IconButton title="Cancelar venda" onClick={() => action(() => post(`/sales/${s.id}/cancel`), { title: "Cancelar venda?", label: "Cancelar venda", body: <CancelImpact saleId={s.id} /> })}><CircleX size={16} /></IconButton>
           )}
         </div>
       ),

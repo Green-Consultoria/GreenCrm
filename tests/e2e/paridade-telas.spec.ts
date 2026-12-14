@@ -236,6 +236,8 @@ test("R057 R058 R059 R062 · V13 V25 · comissões e baixa", async ({ page }) =>
   await expectColumns(main(page), ["Competência", "Cliente", "Venda", "Operadora", "Consultor", "Plano", "Valor venda", "Tipo", "Parcela", "%", "Esperado", "Recebido", "Diferença", "Status", "Pagamento"]);
   await expectLabels(main(page), ["Comissão prevista", "Comissão recebida", "Comissão em aberto", "Comissão vencida", "Diferença esperada x recebida", "Estornos"]);
   await expectFields(main(page), ["Somente vencidas", "Somente divergentes"]);
+  // A lista tem 25 por página e os testes dividem o banco: a parcela deste cliente é buscada pelo filtro.
+  await main(page).getByRole("textbox", { name: "Cliente", exact: true }).fill(leadName);
   await button(main(page).getByRole("row").filter({ hasText: leadName }).first(), "Dar baixa").click();
   await expectLabels(dialog(page), ["Valor desta baixa", "Pago em", "Forma", "Notas"]);
 });

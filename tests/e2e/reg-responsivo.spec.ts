@@ -64,7 +64,7 @@ test.beforeAll(async ({ playwright }, info) => {
   })).id;
   // Uma parcela paga e outra em aberto: a lista mostra tanto a baixa quanto o estorno.
   const [first] = (await session.get(`/sales/${ids.sale}/commissions`)).installments;
-  await ok(`/commissions/${first.id}/payment`, { received_amount: "100,00", paid_at: inDays(0), payment_method: "pix", previous_received: "0" });
+  await ok(`/commissions/${first.id}/payment`, { received_amount: "100,00", paid_at: inDays(0), payment_method: "pix", operation_key: `responsivo-${first.id}`, version: first.version });
 
   // Uma equipe com rodízio, para o painel aparecer na fila.
   const people = (await session.get("/users")).data;

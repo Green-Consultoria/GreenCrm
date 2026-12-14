@@ -7,9 +7,10 @@ import {
 import { likeTerm, Where, type Db, type Row } from "../db";
 import { BusinessError, notFound } from "../errors";
 import { audit, logChanges } from "./audit";
-import { appliedRule, cancelFutureInstallments, CANCELLED_SALE, criterionLabel, generateFromGrade, listInstallments, resolutionNotes, resolveCommission, today } from "./commissions";
+import { appliedRule, cancelFutureInstallments, cancellationImpact, CANCELLED_SALE, criterionLabel, generateFromGrade, listInstallments, resolutionNotes, resolveCommission, today } from "./commissions";
 import { getRule } from "./grades";
 import { findExistingClient, flagClientMatches, type Incoming } from "./identity";
+import { agendaVersion, checkAgenda, once, type Outcome } from "./operations";
 import { addSystemInteraction, clientCode, getLead, pageLeads } from "./leads";
 import { checklist, ensureChecklist, isImplanted, syncImplantation } from "./implantation";
 import { COMMISSION_NOTE, listQuotes, listSales } from "./queries";
@@ -107,6 +108,8 @@ export async function saleForm(db: Db, viewer: Viewer, input: Input) {
   const clientId = toInt(sale?.client_id);
   return {
     sale,
+    // G34: o recálculo confere que as parcelas continuam como a tela as viu.
+    agenda_version: id && can(viewer, "green_crm_view_commissions") ? await agendaVersion(db, id) : null,
     lead: linkedLead ? await getLead(db, viewer, linkedLead) : null,
     client: clientId ? await db.one(`${CLIENT_SELECT} where not c.deleted and c.id=$1`, [clientId]) : null,
   };
@@ -473,16 +476,32 @@ export async function previewCommission(db: Db, input: Input) {
   };
 }
 
-export async function recalculateCommission(database: Db, viewer: Viewer, id: number): Promise<string> {
+export async function recalculateCommission(database: Db, viewer: Viewer, id: number, input: Input): Promise<Outcome> {
   const userId = viewer.id;
   return database.tx(async (db) => {
-    const sale = await guardFinance(db, viewer, id);
-    if (!sale.commission_grade_id) throw new BusinessError("Esta venda não tem grade de comissão definida.");
-    const result = await generateFromGrade(db, id, sale.commission_grade_id, userId);
-    await db.exec("insert into green.audit_logs (entity_type, entity_id, action, new_data, user_id) values ('sale',$1,'commission_recalculated',$2,$3)",
-      [id, JSON.stringify(result), userId]);
-    return result.status === "ok"
-      ? `${result.count} parcela(s) recalculada(s). Parcelas já recebidas foram preservadas.${result.details}`
-      : "Recalculado, mas nenhuma regra compatível foi encontrada. Configure manualmente.";
+    const sale = await guardFinance(db, viewer, id, { lock: true });
+    return once(db, viewer, input, "recalculate", id, async () => {
+      if (!sale.commission_grade_id) throw new BusinessError("Esta venda não tem grade de comissão definida.");
+      await checkAgenda(db, id, input);
+      const result = await generateFromGrade(db, id, sale.commission_grade_id, userId);
+      await db.exec("insert into green.audit_logs (entity_type, entity_id, action, new_data, user_id) values ('sale',$1,'commission_recalculated',$2,$3)",
+        [id, JSON.stringify(result), userId]);
+      return {
+        message: result.status === "ok"
+          ? `${result.count} parcela(s) recalculada(s). Parcelas já recebidas foram preservadas.${result.details}`
+          : "Recalculado, mas nenhuma regra compatível foi encontrada. Configure manualmente.",
+      };
+    });
   });
+}
+
+/** G34: o que muda se a venda for cancelada, para conferir antes de confirmar. Nada é gravado. */
+export async function cancelImpact(db: Db, viewer: Viewer, id: number) {
+  await guardSale(db, viewer, id, { message: "Venda invalida." });
+  const tasks = await db.one(
+    "select count(*)::int as n from green.tasks where sale_id=$1 and purpose='renovacao' and not deleted and status in ('aberta','em_andamento')",
+    [id],
+  );
+  const finance = can(viewer, "green_crm_view_commissions") && !!(await db.one(...financeProbe(viewer, id)));
+  return { renewal_tasks: tasks!.n as number, commissions: finance ? await cancellationImpact(db, id) : null };
 }

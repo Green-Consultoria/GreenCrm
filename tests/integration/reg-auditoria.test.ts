@@ -1,4 +1,5 @@
 /** Regressão dos achados da auditoria técnica (docs/AUDITORIA.md). */
+import { naParcela } from "../support/financeiro";
 import { createHmac, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createUser, meta } from "@green/db";
@@ -157,13 +158,14 @@ describe("A7 · a mesma baixa não entra duas vezes", () => {
     const saleId = (await admin.post("/api/sales", { lead_id: lead.id, client_id: lead.clientId, sale_date: "2026-01-15", sale_value: "1000", operator_id: amil, commission_grade_id: gradeId })).body.id;
     const [part] = (await admin.get(`/api/commissions?sale_id=${saleId}`)).body.data;
 
-    const payment = { received_amount: "400", paid_at: "2026-02-10T10:00", previous_received: part.received_amount };
-    const results = await Promise.all([1, 2].map(() => admin.post(`/api/commissions/${part.id}/payment`, payment)));
+    const seen = await naParcela(t.owner, part.id);
+    const payment = { received_amount: "400", paid_at: "2026-02-10T10:00", version: seen.version };
+    const results = await Promise.all([1, 2].map((n) => admin.post(`/api/commissions/${part.id}/payment`, { ...payment, operation_key: `${seen.operation_key}-${n}` })));
     expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
-    expect(results.find((r) => r.status === 409)!.body.message).toBe("Esta parcela mudou: já constam R$ 400,00 recebidos. Feche a janela e confira antes de lançar.");
+    expect(results.find((r) => r.status === 409)!.body.message).toContain("Esta parcela mudou: já constam R$ 400,00 recebidos");
     expect((await t.owner.one("select received_amount as v from green.commission_installments where id=$1", [part.id]))!.v).toBe("400.00");
-    // Sem o valor visto (integrações), o comportamento anterior continua: soma.
-    expect((await admin.post(`/api/commissions/${part.id}/payment`, { received_amount: "100", paid_at: "2026-02-11T10:00" })).status).toBe(200);
+    // Sem chave nem versão não há baixa: nenhum caminho soma às cegas (G34).
+    expect((await admin.post(`/api/commissions/${part.id}/payment`, { received_amount: "100", paid_at: "2026-02-11T10:00" })).status).toBe(422);
   });
 });
 

@@ -41,6 +41,9 @@ export async function api<T = any>(path: string, options: { method?: string; bod
 export const post = <T = any>(path: string, body: unknown = {}) => api<T>(path, { method: "POST", body });
 export const del = <T = any>(path: string) => api<T>(path, { method: "DELETE" });
 
+/** Chave de um envio: repetir o mesmo envio não faz a operação duas vezes. Vale também fora de HTTPS. */
+export const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+
 export function qs(params: Record<string, unknown>): string {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) if (value !== undefined && value !== null && value !== "") search.set(key, String(value));

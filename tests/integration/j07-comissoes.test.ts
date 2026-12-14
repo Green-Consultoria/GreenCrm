@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestApp, type Session, type TestApp } from "../support/app";
+import { naAgenda, naParcela } from "../support/financeiro";
 
 let t: TestApp;
 let admin: Session;
@@ -22,6 +23,8 @@ afterAll(async () => t.close());
 
 const installments = async (): Promise<any[]> =>
   (await admin.get(`/api/commissions?sale_id=${saleId}`)).body.data.sort((a: any, b: any) => a.id - b.id);
+const pay = async (id: number, body: Record<string, unknown>) => admin.post(`/api/commissions/${id}/payment`, { ...body, ...(await naParcela(t.owner, id)) });
+const recalculate = async (session = admin) => session.post(`/api/sales/${saleId}/recalculate`, await naAgenda(t.owner, saleId));
 const summary = async (query = "") => (await admin.get(`/api/commissions/summary?sale_id=${saleId}${query}`)).body.data;
 
 describe("J07 · baixas, recálculo, ajuste, estorno e cancelamento", () => {
@@ -34,13 +37,13 @@ describe("J07 · baixas, recálculo, ajuste, estorno e cancelamento", () => {
 
   it("baixa parcial, depois total, e excedente vira Divergente", async () => {
     const [first, second] = await installments();
-    expect((await admin.post(`/api/commissions/${first.id}/payment`, { received_amount: "0", paid_at: "2026-02-01T10:00" })).body.message).toBe("Valor recebido deve ser maior que zero.");
-    expect((await admin.post(`/api/commissions/${first.id}/payment`, { received_amount: "200", paid_at: "" })).body.message).toBe("Informe a data de pagamento.");
-    await admin.post(`/api/commissions/${first.id}/payment`, { received_amount: "200,00", paid_at: "2026-02-01T10:00", payment_method: "Pix" });
+    expect((await pay(first.id, { received_amount: "0", paid_at: "2026-02-01T10:00" })).body.message).toBe("Valor recebido deve ser maior que zero.");
+    expect((await pay(first.id, { received_amount: "200", paid_at: "" })).body.message).toBe("Informe a data de pagamento.");
+    await pay(first.id, { received_amount: "200,00", paid_at: "2026-02-01T10:00", payment_method: "Pix" });
     expect((await installments())[0]).toMatchObject({ status: "Parcial", received_amount: "200.00", difference_amount: "-300.00", paid_at: "2026-02-01 10:00:00" });
-    await admin.post(`/api/commissions/${first.id}/payment`, { received_amount: "300", paid_at: "2026-02-02" });
+    await pay(first.id, { received_amount: "300", paid_at: "2026-02-02" });
     expect((await installments())[0]).toMatchObject({ status: "Recebido", received_amount: "500.00" });
-    await admin.post(`/api/commissions/${second.id}/payment`, { received_amount: "600", paid_at: "2026-03-01" });
+    await pay(second.id, { received_amount: "600", paid_at: "2026-03-01" });
     expect((await installments())[1].status).toBe("Divergente");
 
     expect(await summary()).toMatchObject({
@@ -53,39 +56,44 @@ describe("J07 · baixas, recálculo, ajuste, estorno e cancelamento", () => {
     );
   });
 
-  it("duas baixas simultâneas somam os dois valores", async () => {
+  it("duas baixas sobre a mesma visão: a segunda recebe conflito e entra depois de atualizar (G34)", async () => {
     const third = (await installments())[2];
-    await Promise.all([1, 2].map(() => admin.post(`/api/commissions/${third.id}/payment`, { received_amount: "50", paid_at: "2026-03-02" })));
+    const seen = await naParcela(t.owner, third.id);
+    const results = await Promise.all([1, 2].map((n) =>
+      admin.post(`/api/commissions/${third.id}/payment`, { ...seen, operation_key: `${seen.operation_key}-${n}`, received_amount: "50", paid_at: "2026-03-02" })));
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    await pay(third.id, { received_amount: "50", paid_at: "2026-03-02" });
     expect((await installments())[2]).toMatchObject({ received_amount: "100.00", status: "Parcial" });
   });
 
   it("recalcular exige permissão estrita e preserva o que já foi recebido", async () => {
     const staff = await t.login({ email: "semrecalculo@example.test", permissions: { green_crm_view_commissions: "1" } });
-    const denied = await staff.post(`/api/sales/${saleId}/recalculate`);
+    const denied = await recalculate(staff);
     expect(denied.status).toBe(403);
     expect(denied.body.message).toBe("Sem permissão para recalcular comissões.");
 
     const before = await installments();
-    const res = await admin.post(`/api/sales/${saleId}/recalculate`);
+    const res = await recalculate();
     expect(res.body.message).toBe("1 parcela(s) recalculada(s). Parcelas já recebidas foram preservadas. 2 já recebida(s) ou estornada(s) mantida(s) sem duplicar.");
     // Nada é recriado ao lado das recebidas: a agenda continua com as mesmas três linhas (D-007 corrigida).
     expect(await installments()).toEqual(before);
-    await admin.post(`/api/sales/${saleId}/recalculate`);
+    await recalculate();
     expect(await installments()).toEqual(before);
     expect((await summary()).expected_amount_total).toBe("1500.00");
   });
 
   it("ajuste manual, estorno e cancelamento fecham com os totais", async () => {
     expect((await admin.post("/api/commissions/adjustment", { sale_id: saleId, amount: "-100" })).body.message).toBe("A justificativa do ajuste é obrigatória.");
-    const adjustment = (await admin.post("/api/commissions/adjustment", { sale_id: saleId, amount: "-100", notes: "desconto", due_month: "4", due_year: "2026" })).body.id;
+    const adjustment = (await admin.post("/api/commissions/adjustment", { sale_id: saleId, amount: "-100", notes: "desconto", due_month: "4", due_year: "2026", ...(await naAgenda(t.owner, saleId)) })).body.id;
     const rows = await installments();
     expect(rows.find((i) => i.id === adjustment)).toMatchObject({ commission_type: "ajuste", expected_amount: "-100.00", due_date: "2026-04-10", installment_label: "Ajuste manual", installment_no: 4 });
 
-    expect((await admin.post(`/api/commissions/${rows[1].id}/cancel`)).body.message).toContain("não pode ser cancelada");
+    const act = async (id: number, action: string, body: Record<string, unknown> = {}) => admin.post(`/api/commissions/${id}/${action}`, { ...body, ...(await naParcela(t.owner, id)) });
+    expect((await act(rows[1].id, "cancel")).body.message).toContain("não pode ser cancelada");
     expect((await admin.post(`/api/commissions/${rows[0].id}/reverse`, {})).body.message).toBe("Informe a justificativa do estorno.");
-    await admin.post(`/api/commissions/${rows[0].id}/reverse`, { notes: "cancelamento do cliente" });
+    await act(rows[0].id, "reverse", { notes: "cancelamento do cliente" });
     // Cancelar a parcial encerra o saldo de 400: os 100 recebidos continuam contando.
-    expect((await admin.post(`/api/commissions/${rows[2].id}/cancel`)).status).toBe(200);
+    expect((await act(rows[2].id, "cancel")).status).toBe(200);
     expect((await admin.post("/api/commissions/999999/cancel")).status).toBe(404);
 
     // Contam: Divergente 500/600, parcial cancelada 100/100 e ajuste -100/0.

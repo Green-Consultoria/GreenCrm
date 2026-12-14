@@ -8,6 +8,7 @@ import { Where, type Db, type Row } from "../db";
 import { BusinessError, notFound } from "../errors";
 import { all, shownDate, type ListSql } from "../paging";
 import { audit } from "./audit";
+import { checkAgenda, once, seenVersion, type Outcome } from "./operations";
 import { EXPECTED_VALUE, money, OPEN, OPEN_VALUE, OVERDUE, RECEIVED_VALUE } from "./commission-sql";
 import { activeVersionForDate, findMatchingRule, ruleInstallments } from "./grades";
 import { addSystemInteraction } from "./leads";
@@ -234,13 +235,27 @@ export async function generateForSale(db: Db, saleId: number, schedule: Schedule
  * o que venceu fica para conferência e devoluções lançadas (valores negativos) não são apagadas.
  * Nenhum estorno é criado.
  */
-export async function cancelFutureInstallments(db: Db, saleId: number, userId: number): Promise<{ cancelled: number; overdueKept: number }> {
-  const rows = await db.query(
+const pendingOfSale = (db: Db, saleId: number, lock = false) =>
+  db.query(
     `select i.id, i.status, i.expected_amount, i.received_amount, ${OVERDUE} is true as overdue from green.commission_installments i
       where i.sale_id=$1 and not i.deleted and ${OPEN} and i.commission_type <> 'estorno' and i.expected_amount >= 0
-      order by i.id for update`,
+      order by i.id${lock ? " for update" : ""}`,
     [saleId],
   );
+
+/** G34: o que o cancelamento da venda faria com as comissões, sem gravar. */
+export async function cancellationImpact(db: Db, saleId: number) {
+  const rows = await pendingOfSale(db, saleId);
+  const balance = (list: Row[]) => ({
+    count: list.length,
+    amount: list.reduce((sum, r) => sum.plus(r.expected_amount).minus(r.received_amount), new Decimal(0)).toFixed(2),
+  });
+  const received = await db.one(`select ${money(RECEIVED_VALUE)} as v from green.commission_installments i where i.sale_id=$1 and not i.deleted`, [saleId]);
+  return { future: balance(rows.filter((r) => !r.overdue)), overdue: balance(rows.filter((r) => r.overdue)), received: received!.v as string };
+}
+
+export async function cancelFutureInstallments(db: Db, saleId: number, userId: number): Promise<{ cancelled: number; overdueKept: number }> {
+  const rows = await pendingOfSale(db, saleId, true);
   const future = rows.filter((r) => !r.overdue);
   const overdueKept = rows.length - future.length;
   if (future.length) {
@@ -535,7 +550,11 @@ async function lockInstallment(db: Db, viewer: Viewer, id: number): Promise<Row 
   return row;
 }
 
-export async function registerPayment(database: Db, viewer: Viewer, input: Input): Promise<void> {
+/** A tela mostrou outra situação: conflito, sem somar nem sobrescrever. */
+const stale = (row: Row) =>
+  new BusinessError(`Esta parcela mudou: já constam R$ ${formatNumber(row.received_amount)} recebidos e a situação é "${row.status}". Feche a janela e confira antes de continuar.`, 409);
+
+export async function registerPayment(database: Db, viewer: Viewer, input: Input): Promise<Outcome> {
   const userId = viewer.id;
   const id = toInt(input.id);
   const amount = parseMoney(input.received_amount);
@@ -543,66 +562,76 @@ export async function registerPayment(database: Db, viewer: Viewer, input: Input
   const paidAt = parseDateTimeInput(input.paid_at);
   if (!paidAt) throw new BusinessError("Informe a data de pagamento.");
 
-  await database.tx(async (db) => {
+  return database.tx(async (db) => {
     // A trava evita que duas baixas simultâneas percam um dos valores.
     const row = await lockInstallment(db, viewer, id);
-    if (!row || ["Cancelado", "Estornado"].includes(row.status)) throw new BusinessError("Nao foi possivel registrar a baixa.");
-    // Outra pessoa (ou um envio repetido) já lançou uma baixa: somar de novo duplicaria o recebimento.
-    const seen = parseMoney(input.previous_received);
-    if (seen !== null && !new Decimal(row.received_amount).eq(seen)) {
-      throw new BusinessError(`Esta parcela mudou: já constam R$ ${formatNumber(row.received_amount)} recebidos. Feche a janela e confira antes de lançar.`, 409);
-    }
-    const before = await getInstallment(db, viewer, id);
-    const total = new Decimal(row.received_amount).plus(round(amount));
-    await db.update("commission_installments", id, {
-      received_amount: total.toFixed(2),
-      paid_at: paidAt,
-      // Campo em branco não apaga o que já estava registrado.
-      payment_method: text(input.payment_method) ?? undefined,
-      notes: text(input.notes) ?? undefined,
-      status: paymentStatus(total, row.expected_amount),
-      updated_by: userId,
+    if (!row) throw new BusinessError("Nao foi possivel registrar a baixa.");
+    return once(db, viewer, input, "payment", id, async () => {
+      if (["Cancelado", "Estornado"].includes(row.status)) throw new BusinessError("Nao foi possivel registrar a baixa.");
+      // Outra pessoa já lançou algo nesta parcela: somar por cima duplicaria o recebimento.
+      if (seenVersion(input) !== row.version) throw stale(row);
+      const before = await getInstallment(db, viewer, id);
+      const total = new Decimal(row.received_amount).plus(round(amount));
+      await db.update("commission_installments", id, {
+        received_amount: total.toFixed(2),
+        paid_at: paidAt,
+        // Campo em branco não apaga o que já estava registrado.
+        payment_method: text(input.payment_method) ?? undefined,
+        notes: text(input.notes) ?? undefined,
+        status: paymentStatus(total, row.expected_amount),
+        updated_by: userId,
+      });
+      const after = await getInstallment(db, viewer, id);
+      await audit(db, "commission", id, "commission_paid", before, after, userId);
+      if (after?.lead_id) {
+        await addSystemInteraction(db, after.lead_id, "Baixa de comissão",
+          `Baixa de comissão registrada. Recebido: R$ ${formatNumber(after.received_amount)}. Esperado: R$ ${formatNumber(after.expected_amount)}.`, userId);
+      }
+      return { message: "Baixa registrada." };
     });
-    const after = await getInstallment(db, viewer, id);
-    await audit(db, "commission", id, "commission_paid", before, after, userId);
-    if (after?.lead_id) {
-      await addSystemInteraction(db, after.lead_id, "Baixa de comissão",
-        `Baixa de comissão registrada. Recebido: R$ ${formatNumber(after.received_amount)}. Esperado: R$ ${formatNumber(after.expected_amount)}.`, userId);
-    }
   });
 }
 
-export async function cancelInstallment(database: Db, viewer: Viewer, id: number, notes: unknown): Promise<void> {
+export async function cancelInstallment(database: Db, viewer: Viewer, id: number, input: Input): Promise<Outcome> {
   const userId = viewer.id;
-  await database.tx(async (db) => {
+  return database.tx(async (db) => {
     const row = await lockInstallment(db, viewer, id);
     if (!row) throw notFound("Parcela inválida.");
-    if (row.status === "Cancelado") return;
-    if (["Recebido", "Divergente", "Estornado"].includes(row.status)) {
-      throw new BusinessError("Parcela já recebida ou estornada não pode ser cancelada. Se o valor foi devolvido, use o estorno.");
-    }
-    // O PHP gravava observação vazia ao cancelar pela lista; aqui a existente é mantida.
-    // Numa parcial, só o saldo deixa de ser esperado: o que entrou continua contando.
-    await db.update("commission_installments", id, { status: "Cancelado", notes: text(notes) ?? undefined, updated_by: userId });
-    await audit(db, "commission", id, "commission_cancelled", { status: row.status, expected_amount: row.expected_amount, received_amount: row.received_amount }, null, userId);
+    return once(db, viewer, input, "cancel", id, async () => {
+      const outcome = { message: "Comissao cancelada." };
+      if (row.status === "Cancelado") return outcome;
+      if (["Recebido", "Divergente", "Estornado"].includes(row.status)) {
+        throw new BusinessError("Parcela já recebida ou estornada não pode ser cancelada. Se o valor foi devolvido, use o estorno.");
+      }
+      if (seenVersion(input) !== row.version) throw stale(row);
+      // O PHP gravava observação vazia ao cancelar pela lista; aqui a existente é mantida.
+      // Numa parcial, só o saldo deixa de ser esperado: o que entrou continua contando.
+      await db.update("commission_installments", id, { status: "Cancelado", notes: text(input.notes) ?? undefined, updated_by: userId });
+      await audit(db, "commission", id, "commission_cancelled", { status: row.status, expected_amount: row.expected_amount, received_amount: row.received_amount }, null, userId);
+      return outcome;
+    });
   });
 }
 
-export async function reverseInstallment(database: Db, viewer: Viewer, id: number, notesInput: unknown): Promise<void> {
+export async function reverseInstallment(database: Db, viewer: Viewer, id: number, input: Input): Promise<Outcome> {
   const userId = viewer.id;
-  const notes = String(notesInput ?? "").trim();
+  const notes = String(input.notes ?? "").trim();
   if (!notes) throw new BusinessError("Informe a justificativa do estorno.");
-  await database.tx(async (db) => {
+  return database.tx(async (db) => {
     const row = await lockInstallment(db, viewer, id);
     if (!row) throw new BusinessError("Parcela inválida.");
-    if (row.status === "Estornado") throw new BusinessError("Parcela já estornada.");
-    const before = await getInstallment(db, viewer, id);
-    await db.update("commission_installments", id, { status: "Estornado", notes, updated_by: userId });
-    await audit(db, "commission", id, "commission_reversed", before, await getInstallment(db, viewer, id), userId);
+    return once(db, viewer, input, "reverse", id, async () => {
+      if (row.status === "Estornado") throw new BusinessError("Parcela já estornada.");
+      if (seenVersion(input) !== row.version) throw stale(row);
+      const before = await getInstallment(db, viewer, id);
+      await db.update("commission_installments", id, { status: "Estornado", notes, updated_by: userId });
+      await audit(db, "commission", id, "commission_reversed", before, await getInstallment(db, viewer, id), userId);
+      return { message: "Comissão estornada." };
+    });
   });
 }
 
-export async function createAdjustment(database: Db, viewer: Viewer, input: Input): Promise<number> {
+export async function createAdjustment(database: Db, viewer: Viewer, input: Input): Promise<Outcome> {
   const userId = viewer.id;
   const saleId = toInt(input.sale_id);
   const amount = parseMoney(input.amount);
@@ -611,27 +640,30 @@ export async function createAdjustment(database: Db, viewer: Viewer, input: Inpu
   if (!notes) throw new BusinessError("A justificativa do ajuste é obrigatória.");
   return database.tx(async (db) => {
     const sale = await guardFinance(db, viewer, saleId, { lock: true, message: "Não foi possível criar o ajuste." });
-    const now = competence(await today(db));
-    const month = toInt(input.due_month) || now.due_month;
-    const year = toInt(input.due_year) || now.due_year;
-    if (month < 1 || month > 12 || year < 2000 || year > 9999) throw new BusinessError("Competência inválida.");
-    const last = await db.one("select coalesce(max(installment_no), 0) as n from green.commission_installments where sale_id=$1 and not deleted", [saleId]);
-    const id = await db.insert("commission_installments", {
-      sale_id: saleId,
-      installment_no: Number(last!.n) + 1,
-      installment_label: ADJUSTMENT_LABEL,
-      commission_type: "ajuste",
-      due_month: month,
-      due_year: year,
-      due_date: `${year}-${String(month).padStart(2, "0")}-10`,
-      base_amount: sale.sale_value,
-      expected_amount: round(amount).toFixed(2),
-      status: "Previsto",
-      notes,
-      created_by: userId,
-      updated_by: userId,
+    return once(db, viewer, input, "adjustment", saleId, async () => {
+      await checkAgenda(db, saleId, input);
+      const now = competence(await today(db));
+      const month = toInt(input.due_month) || now.due_month;
+      const year = toInt(input.due_year) || now.due_year;
+      if (month < 1 || month > 12 || year < 2000 || year > 9999) throw new BusinessError("Competência inválida.");
+      const last = await db.one("select coalesce(max(installment_no), 0) as n from green.commission_installments where sale_id=$1 and not deleted", [saleId]);
+      const id = await db.insert("commission_installments", {
+        sale_id: saleId,
+        installment_no: Number(last!.n) + 1,
+        installment_label: ADJUSTMENT_LABEL,
+        commission_type: "ajuste",
+        due_month: month,
+        due_year: year,
+        due_date: `${year}-${String(month).padStart(2, "0")}-10`,
+        base_amount: sale.sale_value,
+        expected_amount: round(amount).toFixed(2),
+        status: "Previsto",
+        notes,
+        created_by: userId,
+        updated_by: userId,
+      });
+      await audit(db, "commission", id, "commission_adjustment_created", null, { sale_id: saleId, amount: round(amount).toFixed(2), notes }, userId);
+      return { message: "Ajuste manual registrado.", id };
     });
-    await audit(db, "commission", id, "commission_adjustment_created", null, { sale_id: saleId, amount: round(amount).toFixed(2), notes }, userId);
-    return id;
   });
 }

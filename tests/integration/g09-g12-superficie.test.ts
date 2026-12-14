@@ -1,4 +1,5 @@
 /** F02, F14, F16 e a conferência dos vínculos entre pai e filho (G09). */
+import { naParcela } from "../support/financeiro";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PASSWORD, createTestApp, type Session, type TestApp } from "../support/app";
 import { seedScenario, type Scenario } from "../support/cenario";
@@ -139,7 +140,7 @@ describe("F16: consultora sem financeiro não recebe comissões nem dados de ter
     await ok(who.admin!, "/api/commissions/generate", { sale_id: saleId, schedule: [{ expected_amount: "913.57", due_month: 1, due_year: 2030 }] });
     const installment = (await t.owner.one("select id from green.commission_installments where sale_id=$1", [saleId]))!.id as number;
     // A baixa escreve o valor no histórico da oportunidade.
-    await ok(who.admin!, `/api/commissions/${installment}/payment`, { received_amount: "913,57", paid_at: "2026-03-10" });
+    await ok(who.admin!, `/api/commissions/${installment}/payment`, { received_amount: "913,57", paid_at: "2026-03-10", ...(await naParcela(t.owner, installment)) });
 
     const quoteId = await quote(s.lead.souza!);
     const urls = [

@@ -267,9 +267,9 @@
     "id": "G34",
     "fase": "05",
     "nome": "Baixa e reversão",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_revisao",
+    "evidencia": "docs/evolucao/G34.md; D-075; tests/integration/g34-operacoes.test.ts; tests/e2e/j31-operacoes.spec.ts",
+    "proxima_acao": "Financeiro aceitar que a segunda baixa sobre a mesma tela passa a ser recusada."
   },
   {
     "id": "G35",

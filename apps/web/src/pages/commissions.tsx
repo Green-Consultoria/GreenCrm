@@ -4,7 +4,7 @@ import { Link, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Activity, Calculator, Clock, CircleCheck, CircleX, DollarSign, Eye, Gift, RotateCcw, SquareCheck, TriangleAlert, Wrench, type LucideIcon } from "lucide-react";
 import { COMMISSION_STATUSES, formatDate, formatMoney, formatNumber, MONTH_NAMES } from "@green/domain";
-import { post, qs } from "../api";
+import { newKey, post, qs } from "../api";
 import { useAbilities } from "../session";
 import { DataTable, useServerList, type Column } from "../table";
 import { Badge, Field, FormModal, Grid, IconButton, Modal, moneyInput, Options, Page, SimpleTable, useAction, useApi, useFields, useFresh, useLookups, useModal } from "../ui";
@@ -52,8 +52,9 @@ function PaymentModal({ installment, onClose }: { installment: any; onClose: () 
   now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
   const f = useFields({ received_amount: moneyInput(open || expected), paid_at: now.toISOString().slice(0, 16) });
   const queryClient = useQueryClient();
+  const [key] = useState(newKey);
   const save = () =>
-    post(`/commissions/${installment.id}/payment`, { ...f.values, previous_received: installment.received_amount }).catch(async (error) => {
+    post(`/commissions/${installment.id}/payment`, { ...f.values, operation_key: key, version: installment.version }).catch(async (error) => {
       await queryClient.invalidateQueries();
       throw error;
     });
@@ -73,10 +74,12 @@ function PaymentModal({ installment, onClose }: { installment: any; onClose: () 
   );
 }
 
-function ReverseModal({ id, onClose }: { id: number; onClose: () => void }) {
+function ReverseModal({ installment, onClose }: { installment: any; onClose: () => void }) {
   const f = useFields({});
+  const [key] = useState(newKey);
+  const save = () => post(`/commissions/${installment.id}/reverse`, { ...f.values, operation_key: key, version: installment.version });
   return (
-    <FormModal title="Estornar" submitLabel="Estornar" size="md" onClose={onClose} onSubmit={() => post(`/commissions/${id}/reverse`, f.values)}>
+    <FormModal title="Estornar" submitLabel="Estornar" size="md" onClose={onClose} onSubmit={save}>
       <Field label="Justificativa do estorno (obrigatória)"><textarea className="form-control" rows={3} required autoFocus {...f.bind("notes")} /></Field>
     </FormModal>
   );
@@ -194,10 +197,10 @@ export function CommissionsPage() {
             <IconButton title="Dar baixa" onClick={() => modal((close) => <PaymentModal installment={c} onClose={close} />)}><CircleCheck size={16} /></IconButton>
           )}
           {may.manageCommissions && ["Previsto", "A receber", "Parcial"].includes(c.status) && (
-            <IconButton title="Cancelar" onClick={() => action(() => post(`/commissions/${c.id}/cancel`, {}), { title: "Cancelar esta parcela de comissão?", label: "Cancelar parcela" })}><CircleX size={16} /></IconButton>
+            <IconButton title="Cancelar" onClick={() => action(() => post(`/commissions/${c.id}/cancel`, { operation_key: newKey(), version: c.version }), { title: "Cancelar esta parcela de comissão?", label: "Cancelar parcela" })}><CircleX size={16} /></IconButton>
           )}
           {may.manageCommissions && ["Recebido", "Parcial", "Divergente"].includes(c.status) && (
-            <IconButton title="Estornar" onClick={() => modal((close) => <ReverseModal id={c.id} onClose={close} />)}><RotateCcw size={16} /></IconButton>
+            <IconButton title="Estornar" onClick={() => modal((close) => <ReverseModal installment={c} onClose={close} />)}><RotateCcw size={16} /></IconButton>
           )}
         </div>
       ),

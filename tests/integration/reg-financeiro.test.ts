@@ -1,6 +1,7 @@
 /** Regressão das correções D-007 (recálculo), D-008 (cancelamento) e D-016 (painel e ROI). */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestApp, type Session, type TestApp } from "../support/app";
+import { naAgenda, naParcela } from "../support/financeiro";
 
 let t: TestApp;
 let admin: Session;
@@ -40,7 +41,9 @@ async function newSale(name: string, { date, value = "1000", operator = amil }: 
 const rows = async (saleId: number): Promise<any[]> =>
   (await admin.get(`/api/commissions?sale_id=${saleId}`)).body.data.sort((a: any, b: any) => a.installment_no - b.installment_no || a.id - b.id);
 const summary = async (query: string) => (await admin.get(`/api/commissions/summary?${query}`)).body.data;
-const pay = (id: number, amount: string) => admin.post(`/api/commissions/${id}/payment`, { received_amount: amount, paid_at: "2026-03-02T10:00", payment_method: "Pix", notes: "baixa" });
+const act = async (id: number, action: string, body: Record<string, unknown> = {}) => admin.post(`/api/commissions/${id}/${action}`, { ...body, ...(await naParcela(t.owner, id)) });
+const pay = (id: number, amount: string) => act(id, "payment", { received_amount: amount, paid_at: "2026-03-02T10:00", payment_method: "Pix", notes: "baixa" });
+const recalculate = async (saleId: number) => admin.post(`/api/sales/${saleId}/recalculate`, await naAgenda(t.owner, saleId));
 const view = (list: any[]) => list.map((r) => [r.installment_no, r.status, r.expected_amount, r.received_amount]);
 
 describe("D-007 · recálculo concilia a agenda sem duplicar", () => {
@@ -52,7 +55,7 @@ describe("D-007 · recálculo concilia a agenda sem duplicar", () => {
 
     const edited = await admin.post("/api/sales", { ...sale.input, sale_value: "2000" });
     expect(edited.body.message).toBe("Venda salva com sucesso. O valor da venda mudou: use Recalcular comissão para atualizar as parcelas.");
-    const result = await admin.post(`/api/sales/${sale.id}/recalculate`);
+    const result = await recalculate(sale.id);
     expect(result.body.message).toContain("1 já recebida(s) ou estornada(s) mantida(s) sem duplicar.");
     expect(result.body.message).toContain("O novo cálculo difere em R$ 1.000,00");
 
@@ -65,7 +68,7 @@ describe("D-007 · recálculo concilia a agenda sem duplicar", () => {
     expect(after[1]).toMatchObject({ id: second.id, paid_at: "2026-03-02 10:00:00", payment_method: "Pix", notes: "baixa" });
     expect(await summary(`sale_id=${sale.id}`)).toMatchObject({ expected_amount_total: "5000.00", received_amount_total: "1400.00", open_amount_total: "3600.00" });
 
-    await Promise.all([admin.post(`/api/sales/${sale.id}/recalculate`), admin.post(`/api/sales/${sale.id}/recalculate`)]);
+    await Promise.all([recalculate(sale.id), recalculate(sale.id)]);
     expect(await rows(sale.id)).toEqual(after);
     expect((await t.owner.one("select count(*) as n from green.commission_installments where sale_id=$1", [sale.id]))!.n).toBe(3);
   });
@@ -76,7 +79,7 @@ describe("D-007 · recálculo concilia a agenda sem duplicar", () => {
     await pay(first.id, "300");
     await pay(second.id, "600");
     await admin.post("/api/sales", { ...sale.input, sale_value: "300" });
-    await admin.post(`/api/sales/${sale.id}/recalculate`);
+    await recalculate(sale.id);
     expect(view(await rows(sale.id))).toEqual([
       [1, "Recebido", "300.00", "300.00"],
       [2, "Divergente", "300.00", "600.00"],
@@ -88,7 +91,7 @@ describe("D-007 · recálculo concilia a agenda sem duplicar", () => {
     const sale = await newSale("Recalculo Agenda");
     const [first, , third] = await rows(sale.id);
     await pay(first.id, "1000");
-    await admin.post(`/api/commissions/${first.id}/reverse`, { notes: "estorno da operadora" });
+    await act(first.id, "reverse", { notes: "estorno da operadora" });
     await pay(third.id, "250");
     const generated = await admin.post("/api/commissions/generate", {
       sale_id: sale.id,
@@ -111,7 +114,7 @@ describe("D-007 · recálculo concilia a agenda sem duplicar", () => {
     // Como o PHP fazia: outra parcela 1 prevista ao lado da recebida.
     await t.owner.query("insert into green.commission_installments (sale_id, installment_no, commission_type, due_month, due_year, due_date, expected_amount) values ($1,1,'comissao',1,2031,'2031-01-10',1000)", [sale.id]);
     expect((await summary(`sale_id=${sale.id}`)).expected_amount_total).toBe("4000.00");
-    await admin.post(`/api/sales/${sale.id}/recalculate`);
+    await recalculate(sale.id);
     expect((await summary(`sale_id=${sale.id}`)).expected_amount_total).toBe("3000.00");
   });
 });
@@ -139,7 +142,7 @@ describe("D-008 · cancelar a venda encerra o saldo futuro", () => {
     expect((await admin.post(`/api/sales/${sale.id}/cancel`)).body.message).toBe("Venda cancelada com sucesso. 1 vencida(s) em aberto mantida(s) para conferência.");
     expect(await rows(sale.id)).toEqual(after);
     expect((await pay(open.id, "1")).status).toBe(400);
-    expect((await admin.post(`/api/sales/${sale.id}/recalculate`)).body.message).toContain("cancelada ou estornada");
+    expect((await recalculate(sale.id)).body.message).toContain("cancelada ou estornada");
     const audit = await t.owner.one("select count(*)::int as n from green.audit_logs where entity_type='sale' and entity_id=$1 and action='commissions_cancelled_with_sale'", [sale.id]);
     expect(audit!.n).toBe(1);
     expect(overdue.id).toBeGreaterThan(0);
@@ -150,14 +153,14 @@ describe("D-008 · cancelar a venda encerra o saldo futuro", () => {
     const saved = await admin.post("/api/sales", { ...sale.input, status: "Estornada" });
     expect(saved.body.message).toBe("Venda salva com sucesso. 3 parcela(s) futura(s) cancelada(s).");
     // Um ajuste lançado depois é uma operação explícita e continua valendo nas próximas edições.
-    await admin.post("/api/commissions/adjustment", { sale_id: sale.id, amount: "-50", notes: "devolução combinada" });
+    await admin.post("/api/commissions/adjustment", { sale_id: sale.id, amount: "-50", notes: "devolução combinada", ...(await naAgenda(t.owner, sale.id)) });
     expect((await admin.post("/api/sales", { ...sale.input, status: "Estornada", notes: "x" })).body.message).toBe("Venda salva com sucesso.");
     expect((await rows(sale.id)).filter((r) => r.commission_type === "ajuste")[0].status).toBe("Previsto");
 
     const back = await admin.post("/api/sales", { ...sale.input, status: "Vendida" });
     expect(back.body.message).toContain("Venda reativada");
     expect((await rows(sale.id)).filter((r) => r.commission_type === "comissao").map((r) => r.status)).toEqual(["Cancelado", "Cancelado", "Cancelado"]);
-    await admin.post(`/api/sales/${sale.id}/recalculate`);
+    await recalculate(sale.id);
     expect((await rows(sale.id)).filter((r) => r.status === "Previsto" && r.commission_type === "comissao")).toHaveLength(3);
   });
 
@@ -165,7 +168,7 @@ describe("D-008 · cancelar a venda encerra o saldo futuro", () => {
     const sale = await newSale("Observação");
     const [first] = await rows(sale.id);
     await pay(first.id, "100");
-    await admin.post(`/api/commissions/${first.id}/payment`, { received_amount: "100", paid_at: "2026-03-03" });
+    await act(first.id, "payment", { received_amount: "100", paid_at: "2026-03-03" });
     expect((await rows(sale.id))[0]).toMatchObject({ notes: "baixa", payment_method: "Pix", received_amount: "200.00" });
   });
 });
@@ -243,7 +246,7 @@ describe("D-016 · painel e ROI conciliam com os registros", () => {
     const campaign = (await admin.post("/api/ads/campaign", { name: "Nove", external_id: "CAMP-9", sales_count: "7", spend: "100" })).body.id;
     const [first, second] = await rows(sale.id);
     await pay(first.id, "1000");
-    await admin.post(`/api/commissions/${second.id}/cancel`);
+    await act(second.id, "cancel");
 
     const roi = (await admin.get("/api/ads/roi")).body.data.find((r: any) => r.sale_id === sale.id);
     expect(roi).toMatchObject({ expected_commission: "2000.00", received_commission: "1000.00" });
