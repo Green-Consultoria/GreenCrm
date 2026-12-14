@@ -248,6 +248,13 @@ input, select, textarea { color-scheme: light; }
 .green-quote-option-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-top: 16px; }
 .green-quote-option-card { background: var(--bg-card); border: 1px solid var(--border-soft); border-radius: var(--radius-md); padding: 16px; }
 .green-quote-option-card h4 { font-size: 15px; }
+.green-quote-tools { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+.green-option-switch { display: none; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 768px) {
+  .green-option-switch { display: flex; width: 100%; }
+  .green-quote-option-grid > .green-quote-option-card:not(.is-current) { display: none; }
+  .green-revision-row { flex-direction: column; gap: 2px; }
+}
 .green-quote-option-card.is-selected { border-color: var(--green-primary); box-shadow: 0 0 0 2px rgba(45, 78, 35, 0.22); }
 .green-option-row { border-top: 1px solid var(--border-soft); display: flex; gap: 10px; justify-content: space-between; padding: 8px 0; }
 .green-option-row span:first-child { font-weight: 600; }

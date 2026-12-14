@@ -10,6 +10,14 @@ import { DataTable, useServerList, type Column } from "../table";
 import { Badge, Field, FormModal, IconButton, Loading, Modal, moneyInput, Options, Page, useAction, useApi, useFields, useFresh, useLookups, useModal, useToast, type Lookups, offered } from "../ui";
 
 const STATUS_OPTIONS = Object.keys(QUOTE_STATUSES).map((id) => ({ id, label: id }));
+/** Ordens de comparação; "preço" é a padrão. */
+const OPTION_SORTS: [string, string, (a: any, b: any) => number][] = [
+  ["price", "Preço", (a, b) => Number(a.monthly_value ?? Infinity) - Number(b.monthly_value ?? Infinity)],
+  ["operator", "Operadora", (a, b) => String(a.operator_name ?? "").localeCompare(String(b.operator_name ?? ""), "pt-BR")],
+  ["plan", "Plano", (a, b) => optionPlan(a).localeCompare(optionPlan(b), "pt-BR")],
+  ["validity", "Vigência do plano", (a, b) => String(a.plan_valid_until ?? "9999").localeCompare(String(b.plan_valid_until ?? "9999"))],
+];
+const optionPlan = (o: any) => String(o.plan_registered_name || o.plan_name || "");
 const badge = (status: string) => <Badge className={QUOTE_STATUSES[status as keyof typeof QUOTE_STATUSES] ?? "bg-secondary"}>{status}</Badge>;
 const OPTION_FIELDS = [
   "operator_id", "plan_id", "plan_name", "monthly_value", "lives_qty", "product_type", "accommodation", "highlight_label",
@@ -124,7 +132,7 @@ function AcceptModal({ id, onClose }: { id: number; onClose: () => void }) {
 function AcceptForm({ quote, options, onClose }: { quote: any; options: any[]; onClose: () => void }) {
   const [chosen, setChosen] = useState<number>(quote.selected_option_id ?? (options.length === 1 ? options[0].id : 0));
   return (
-    <FormModal title="Marcar cotação como aceita" submitLabel="Confirmar aceite" size="md" onClose={onClose} onSubmit={() => post(`/quotes/${quote.id}/accept`, { option_id: chosen || "" })}>
+    <FormModal title="Marcar cotação como aceita" submitLabel="Confirmar aceite" size="md" onClose={onClose} onSubmit={() => post(`/quotes/${quote.id}/accept`, { option_id: chosen || "", version: quote.version })}>
       <fieldset className="col-12">
         <legend className="fs-6">Qual opção o cliente aceitou?</legend>
         {options.map((o) => (
@@ -179,7 +187,7 @@ export function QuotesPage() {
         <div className="green-crm-action-group">
           <Link className="btn btn-default btn-sm" title="Abrir comparador" aria-label="Abrir comparador" to={`/green_crm/quote/${q.id}`}><Columns2 size={16} /></Link>
           {may.manageSales && <IconButton title="Editar" onClick={() => modal((close) => <QuoteModal id={q.id} onClose={close} />)}><Pencil size={16} /></IconButton>}
-          {may.manageSales && q.status !== "Aceita" && <IconButton title="Enviar" onClick={() => action(() => post(`/quotes/${q.id}/send`))}><Send size={16} /></IconButton>}
+          {may.manageSales && q.status !== "Aceita" && <IconButton title="Marcar como enviada" onClick={() => action(() => post(`/quotes/${q.id}/send`))}><Send size={16} /></IconButton>}
           {may.manageSales && q.status !== "Aceita" && <IconButton title="Aceitar" onClick={() => modal((close) => <AcceptModal id={q.id} onClose={close} />)}><CircleCheck size={16} /></IconButton>}
           {may.manageSales && q.status === "Aceita" && (
             <IconButton title="Converter opção selecionada em venda" onClick={() => convert(q.id)}><ShoppingCart size={16} /></IconButton>
@@ -213,7 +221,9 @@ export function QuotesPage() {
 
 export function QuotePage() {
   const id = Number(useParams().id);
-  const data = useApi<{ quote: any; lead: any; options: any[] }>(`/quotes/${id}`);
+  const data = useApi<{ quote: any; lead: any; options: any[]; revisions: any[] }>(`/quotes/${id}`);
+  const [sort, setSort] = useState("price");
+  const [shown, setShown] = useState<number | null>(null);
   const may = useAbilities();
   const modal = useModal();
   const action = useAction();
@@ -221,7 +231,7 @@ export function QuotePage() {
 
   return (
     <Loading query={data}>
-      {({ quote, lead, options }) => {
+      {({ quote, lead, options, revisions }) => {
         if (!quote) return <div className="alert alert-warning">Cotação não encontrada.</div>;
         const info: [string, React.ReactNode][] = [
           ["Cliente", quote.client_name],
@@ -230,7 +240,13 @@ export function QuotePage() {
           ["Válida até", formatDate(quote.valid_until)],
           ["Valor pago atual", formatMoney(quote.current_paid_value)],
           ["Plano atual do cliente", [lead?.operator_name, lead?.current_plan_name].filter(Boolean).join(" - ") || "-"],
+          ["Versão", quote.version],
+          ["Enviada ao cliente", quote.sent_version ? `Versão ${quote.sent_version}${quote.version > quote.sent_version ? " · alterada depois do envio" : ""}` : "Não marcada"],
+          ...(quote.accepted_version ? [["Aceite", `Versão ${quote.accepted_version}`] as [string, React.ReactNode]] : []),
         ];
+        const ordered = [...options].sort(OPTION_SORTS.find(([key]) => key === sort)![2]);
+        // No celular aparece uma opção por vez: a escolhida para ver, a aceita ou a primeira.
+        const current = ordered.find((o) => o.id === shown)?.id ?? ordered.find((o) => o.is_selected)?.id ?? ordered[0]?.id;
         const difference = (value: unknown, suffix = "") => (value === null || value === undefined ? "-" : `${formatNumber(value as string)}${suffix}`);
 
         return (
@@ -259,9 +275,27 @@ export function QuotePage() {
                 {info.map(([label, value]) => <div key={label} className="green-lead-field"><span>{label}</span><strong>{value}</strong></div>)}
               </div>
               <p className="mt-3"><strong>Observações da cotação</strong><br /><span className="green-pre">{quote.notes || "-"}</span></p>
+              {may.manageSales && <p className="text-off small">O sistema não envia a cotação: marque como enviada depois de mandá-la ao cliente.</p>}
+              {options.length > 1 && (
+                <div className="green-quote-tools">
+                  <label className="d-flex align-items-center gap-2">
+                    Ordenar por
+                    <select className="form-select w-auto" value={sort} onChange={(e) => setSort(e.target.value)}>
+                      {OPTION_SORTS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                    </select>
+                  </label>
+                  <div className="green-option-switch" role="group" aria-label="Opção exibida">
+                    {ordered.map((o) => (
+                      <button key={o.id} type="button" className={`btn btn-sm ${o.id === current ? "btn-primary" : "btn-default"}`} aria-pressed={o.id === current} onClick={() => setShown(o.id)}>
+                        {optionName(o)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <div className="green-quote-option-grid">
-                {options.map((o) => (
-                  <article key={o.id} className={`green-quote-option-card ${o.is_selected ? "is-selected" : ""}`}>
+                {ordered.map((o) => (
+                  <article key={o.id} className={`green-quote-option-card ${o.is_selected ? "is-selected" : ""} ${o.id === current ? "is-current" : ""}`}>
                     <header>
                       <h4>{optionName(o)}</h4>
                       <div>
@@ -271,6 +305,7 @@ export function QuotePage() {
                     </header>
                     {[
                       ["Valor mensal", formatMoney(o.monthly_value)],
+                      ["Vigência do plano", o.plan_valid_until ? `até ${formatDate(o.plan_valid_until)}` : "-"],
                       ["Diferença (R$)", difference(o.economy_amount)],
                       ["Diferença (%)", difference(o.economy_percent, "%")],
                       ["Tipo de produto", o.product_type || "-"],
@@ -290,6 +325,19 @@ export function QuotePage() {
                 ))}
                 {!options.length && <div className="text-off">Nenhuma opção cadastrada para comparar.</div>}
               </div>
+              {!!revisions.length && (
+                <section className="green-crm-section-panel mt-3" aria-label="Revisões">
+                  <h4>Revisões</h4>
+                  <ul className="list-unstyled mb-0">
+                    {revisions.map((r) => (
+                      <li key={r.id} className="green-option-row green-revision-row">
+                        <span>Versão {r.version} · {r.change}</span>
+                        <span>{[r.detail, formatDate(r.created_at, true), r.user_name].filter(Boolean).join(" · ")}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
             </div>
           </Page>
         );

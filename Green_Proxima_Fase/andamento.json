@@ -219,9 +219,9 @@
     "id": "G28",
     "fase": "04",
     "nome": "Comparador de cotações",
-    "estado": "em_curso",
-    "evidencia": "D-036; tests/e2e/j12-equipe.spec.ts",
-    "proxima_acao": "Três opções lado a lado e versão aceita registrada."
+    "estado": "em_revisao",
+    "evidencia": "docs/evolucao/G28.md; D-069; tests/integration/g28-comparador.test.ts; tests/e2e/j25-comparador.spec.ts",
+    "proxima_acao": "Revisão visual do comparador com a operação."
   },
   {
     "id": "G29",

@@ -1,6 +1,6 @@
 /** Porte de Green_quotes (R045–R056). */
 import { Decimal } from "decimal.js";
-import { parseDate, parseMoney, QUOTE_STATUSES, round, text, toInt } from "@green/domain";
+import { formatMoney, parseDate, parseMoney, QUOTE_STATUSES, round, text, toInt } from "@green/domain";
 import type { Db, Row } from "../db";
 import { BusinessError, notFound } from "../errors";
 import type { Viewer } from "../viewer";
@@ -28,7 +28,7 @@ async function requireQuote(db: Db, viewer: Viewer, id: number): Promise<Row> {
 
 export const listOptions = (db: Db, quoteId: number) =>
   db.query(
-    `select o.*, op.name as operator_name, p.name as plan_registered_name, p.accommodation as plan_accommodation
+    `select o.*, op.name as operator_name, p.name as plan_registered_name, p.accommodation as plan_accommodation, p.valid_until as plan_valid_until
        from green.quote_options o
        left join green.operators op on op.id=o.operator_id and not op.deleted
        left join green.plans p on p.id=o.plan_id and not p.deleted
@@ -62,12 +62,52 @@ const editable = (quote: Row) => {
   if (quote.status === "Aceita") throw new BusinessError(FROZEN, 409);
 };
 
+/** "Operadora - plano" e valor, como aparecem no histórico da cotação. */
+async function describeOption(db: Db, id: number): Promise<{ name: string; value: string }> {
+  const row = await db.one(
+    `select op.name as operator_name, coalesce(p.name, o.plan_name) as plan_name, o.monthly_value
+       from green.quote_options o left join green.operators op on op.id=o.operator_id left join green.plans p on p.id=o.plan_id where o.id=$1`,
+    [id],
+  );
+  return { name: [row?.operator_name, row?.plan_name].filter(Boolean).join(" - ") || "Opção", value: formatMoney(row?.monthly_value) };
+}
+
+const record = (db: Db, quoteId: number, action: string, version: number, change: string, detail: string, userId: number, extra: Row = {}) =>
+  audit(db, "quote", quoteId, action, null, { version, change, detail, ...extra }, userId);
+
+/** G28: toda mudança de conteúdo vira uma versão nova, com o que mudou. */
+async function revise(db: Db, quoteId: number, change: string, detail: string, userId: number): Promise<void> {
+  const row = (await db.one("update green.quotes set version=version+1, updated_by=$2, updated_at=now() where id=$1 returning version", [quoteId, userId]))!;
+  await record(db, quoteId, "quote_revised", row.version, change, detail, userId);
+}
+
+const REVISIONS = ["quote_revised", "quote_marked_sent", "quote_accepted"];
+
+async function revisions(db: Db, quoteId: number) {
+  const rows = await db.query(
+    `select a.id, a.new_data, a.created_at, nullif(trim(u.first_name || ' ' || u.last_name), '') as user_name
+       from green.audit_logs a left join green.profiles u on u.id=a.user_id
+      where a.entity_type='quote' and a.entity_id=$1 and a.action = any($2) and not a.deleted order by a.id desc`,
+    [quoteId, REVISIONS],
+  );
+  return rows.map(({ new_data, ...row }) => {
+    const { version, change, detail } = JSON.parse(new_data as string) as Row;
+    return { ...row, version, change, detail };
+  });
+}
+
 /** Comparador (V de quote/:id). */
 export async function quoteComparison(db: Db, viewer: Viewer, id: number) {
   const quote = await getQuote(db, viewer, id);
-  if (!quote) return { quote: null, lead: null, options: [] };
-  return { quote, lead: await getLead(db, viewer, quote.lead_id), options: await listOptions(db, id) };
+  if (!quote) return { quote: null, lead: null, options: [], revisions: [] };
+  return { quote, lead: await getLead(db, viewer, quote.lead_id), options: await listOptions(db, id), revisions: await revisions(db, id) };
 }
+
+/** Banco e formulário escrevem número de formas diferentes: "800.00" e "800" são o mesmo valor. */
+const same = (a: unknown, b: unknown) => {
+  const [x, y] = [a ?? "", b ?? ""].map(String);
+  return x === y || (x !== "" && y !== "" && Number(x) === Number(y));
+};
 
 const hasOption = (input: Input) => !!(toInt(input.operator_id) || toInt(input.plan_id) || text(input.plan_name) || text(input.monthly_value));
 
@@ -109,12 +149,19 @@ export async function saveQuote(database: Db, viewer: Viewer, input: Input): Pro
       const year = (await today(db)).slice(0, 4);
       await db.update("quotes", saveId, { quote_code: `QUOTE-${year}-${String(saveId).padStart(6, "0")}` });
     }
-    if (hasOption(input)) await writeOption(db, viewer, saveId, input);
+    const written = hasOption(input) ? await writeOption(db, viewer, saveId, input) : null;
+    if (old) {
+      if (written?.change) await revise(db, saveId, written.change, written.detail, userId);
+      else if ((old.valid_until ?? null) !== (data.valid_until ?? null) || (old.notes ?? null) !== (data.notes ?? null)) {
+        await revise(db, saveId, "Dados alterados", "Validade ou observações", userId);
+      }
+    }
     return saveId;
   });
 }
 
-async function writeOption(db: Db, viewer: Viewer, quoteId: number, input: Input): Promise<number> {
+/** Grava a opção e diz o que mudou; quem chama decide se isso é uma revisão. */
+async function writeOption(db: Db, viewer: Viewer, quoteId: number, input: Input): Promise<{ id: number; change: string; detail: string }> {
   const userId = viewer.id;
   const quote = await requireQuote(db, viewer, quoteId);
   editable(quote);
@@ -155,24 +202,38 @@ async function writeOption(db: Db, viewer: Viewer, quoteId: number, input: Input
     deleted: false,
   };
   const id = toInt(input.option_id);
-  if (!id) return db.insert("quote_options", { ...data, created_by: userId });
+  if (!id) {
+    const created = await db.insert("quote_options", { ...data, created_by: userId });
+    const added = await describeOption(db, created);
+    return { id: created, change: "Opção adicionada", detail: `${added.name}: ${added.value}` };
+  }
   const current = await rawOption(db, id);
   if (!current || current.quote_id !== quoteId) throw new BusinessError("Opcao invalida.");
+  if (Object.entries(data).every(([key, value]) => key === "updated_by" || same(current[key], value))) return { id, change: "", detail: "" };
+  const before = await describeOption(db, id);
   await db.update("quote_options", id, data);
-  return id;
+  const now = await describeOption(db, id);
+  return { id, change: "Opção alterada", detail: before.value === now.value ? `${now.name}: ${now.value}` : `${now.name}: ${before.value} para ${now.value}` };
 }
 
 export async function saveOption(database: Db, viewer: Viewer, input: Input): Promise<number> {
   const quoteId = toInt(input.quote_id);
-  return database.tx((db) => writeOption(db, viewer, quoteId, input));
+  return database.tx(async (db) => {
+    await lockQuote(db, quoteId);
+    const written = await writeOption(db, viewer, quoteId, input);
+    if (written.change) await revise(db, quoteId, written.change, written.detail, viewer.id);
+    return written.id;
+  });
 }
 
 export async function deleteOption(database: Db, viewer: Viewer, id: number): Promise<void> {
   await database.tx(async (db) => {
     const { option, quote } = await requireOption(db, viewer, id);
     editable(quote);
+    const gone = await describeOption(db, id);
     await db.update("quote_options", id, { deleted: true, is_selected: false, updated_by: viewer.id });
     if (option.is_selected) await db.update("quotes", option.quote_id, { selected_option_id: null });
+    await revise(db, quote.id, "Opção excluída", `${gone.name}: ${gone.value}`, viewer.id);
   });
 }
 
@@ -193,17 +254,21 @@ export async function selectOption(database: Db, viewer: Viewer, id: number): Pr
   });
 }
 
+/** Só registra que a pessoa enviou por fora: o sistema não envia nada. */
 export async function markAsSent(database: Db, viewer: Viewer, id: number): Promise<void> {
   await database.tx(async (db) => {
+    await lockQuote(db, id);
     const quote = await requireQuote(db, viewer, id);
     editable(quote);
-    await db.update("quotes", id, { status: "Enviada", updated_by: viewer.id });
+    await db.update("quotes", id, { status: "Enviada", sent_version: quote.version, updated_by: viewer.id });
+    await record(db, id, "quote_marked_sent", quote.version, "Marcada como enviada", "", viewer.id);
   });
 }
 
 const lockQuote = (db: Db, id: number) => db.one("select id from green.quotes where id=$1 and not deleted for update", [id]);
 
-export async function acceptQuote(database: Db, viewer: Viewer, id: number, postedOptionId: number): Promise<void> {
+/** `seenVersion` é a versão que a pessoa tinha na tela ao confirmar. */
+export async function acceptQuote(database: Db, viewer: Viewer, id: number, postedOptionId: number, seenVersion = 0): Promise<void> {
   const userId = viewer.id;
   await database.tx(async (db) => {
     await lockQuote(db, id);
@@ -214,18 +279,22 @@ export async function acceptQuote(database: Db, viewer: Viewer, id: number, post
       if (!postedOptionId || postedOptionId === quote.selected_option_id) return;
       throw new BusinessError(FROZEN, 409);
     }
+    if (seenVersion && seenVersion !== quote.version) throw new BusinessError("A cotação mudou enquanto a janela estava aberta. Confira e confirme de novo.", 409);
     const options = await listOptions(db, id);
     const optionId = postedOptionId || quote.selected_option_id || (options.length === 1 ? options[0]!.id : 0);
     if (!optionId && options.length > 1) throw new BusinessError("Há mais de uma opção: escolha qual foi aceita.", 422, { require_option: true });
     if (!optionId || !(await applySelection(db, optionId, id))) throw new BusinessError("Opcao invalida.");
-    await db.update("quotes", id, { status: "Aceita", updated_by: userId });
+    await db.update("quotes", id, { status: "Aceita", accepted_version: quote.version, updated_by: userId });
+    const chosen = await describeOption(db, optionId);
+    await record(db, id, "quote_accepted", quote.version, "Aceita", `${chosen.name}: ${chosen.value}`, userId, { option_id: optionId });
 
     // Oportunidade já vendida não volta no funil por causa de uma nova cotação.
     const lead = await requireLead(db, viewer, quote.lead_id, { lock: true });
     const statusId = (await statusIdByTitle(db, "Proposta aceita")) ?? (await statusIdByTitle(db, "Negociacao"));
     const current = lead.status_id ? await getStatus(db, lead.status_id) : null;
     if (statusId && !(current && isWonStatus(current)) && !(await hasActiveSale(db, lead.id))) await transitionLead(db, lead, statusId, "", userId);
-    await addSystemInteraction(db, quote.lead_id, "Cotação aceita", "Cotação marcada como aceita. A venda ainda precisa ser criada.", userId);
+    const label = `${quote.quote_code || `Cotação #${id}`} (versão ${quote.version}) marcada como aceita: ${chosen.name}, ${chosen.value}.`;
+    await addSystemInteraction(db, quote.lead_id, "Cotação aceita", `${label} A venda ainda precisa ser criada.`, userId);
   });
 }
 

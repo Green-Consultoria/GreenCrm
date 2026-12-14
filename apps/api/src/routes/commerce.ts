@@ -24,7 +24,7 @@ export function commerceRoutes(app: FastifyInstance, db: Database) {
     return done("Proposta marcada como enviada.");
   });
   app.post("/quotes/:id/accept", async (r) => {
-    await quotes.acceptQuote(db, r.user, param(r), toInt(body(r).option_id));
+    await quotes.acceptQuote(db, r.user, param(r), toInt(body(r).option_id), toInt(body(r).version));
     return done("Cotação aceita. Converta a opção selecionada em venda.");
   });
   app.post("/quotes/:id/convert", async (r) =>
