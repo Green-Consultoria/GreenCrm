@@ -1,0 +1,6 @@
+Método;Rota;Quem chama;Proteção;Teste
+GET;/health;Provedor de hospedagem;Sem dados: só o estado do banco e das migrações;g09-matriz-rotas
+GET;/api/config;Tela de entrada;Só o modo de autenticação e a chave publicável;g09-matriz-rotas
+POST;/api/auth/local-login;Tela de entrada (apenas AUTH_MODE=local);Limite de 20 tentativas por minuto, mensagem única para erro;g09-matriz-rotas
+GET;/green_meta_leads/webhook;Meta, verificação;Token de verificação comparado em tempo constante;j11-meta
+POST;/green_meta_leads/webhook;Meta, eventos;Assinatura HMAC sobre os bytes originais, limite de 2 MB, só a página configurada;j11-meta
