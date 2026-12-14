@@ -4,9 +4,9 @@ import { Link, useNavigate, useParams } from "react-router";
 import { ArrowLeft, Check, CircleCheck, CirclePlus, Columns2, Pencil, Send, ShoppingCart, Trash2 } from "lucide-react";
 import { formatDate, formatMoney, formatNumber, QUOTE_STATUSES } from "@green/domain";
 import { useQueryClient } from "@tanstack/react-query";
-import { ApiError, del, post, qs } from "../api";
+import { ApiError, del, post } from "../api";
 import { useAbilities } from "../session";
-import { DataTable, type Column } from "../table";
+import { DataTable, useServerList, type Column } from "../table";
 import {
   Badge, Field, FormModal, IconButton, Loading, Modal, moneyInput, Options, Page, useAction, useApi, useFields, useFresh, useLookups, useModal, useToast,
   type Lookups,
@@ -167,14 +167,14 @@ export function QuotesPage() {
   const action = useAction();
   const convert = useConvert();
   const [status, setStatus] = useState("");
-  const list = useApi<{ data: any[] }>(`/quotes${qs({ status })}`);
+  const list = useServerList("/quotes", { status });
 
   const columns: Column<any>[] = [
-    { title: "Código", value: (q) => q.quote_code || `#${q.id}`, sort: (q) => q.id, cell: (q) => <Link to={`/green_crm/quote/${q.id}`}>{q.quote_code || `#${q.id}`}</Link> },
-    { title: "Cliente", value: (q) => q.client_name },
-    { title: "Lead", value: (q) => q.lead_code || `GREEN-${q.lead_id}`, cell: (q) => <Link to={`/green_crm/lead/${q.lead_id}`}>{q.lead_code || `GREEN-${q.lead_id}`}</Link> },
-    { title: "Status", value: (q) => q.status, cell: (q) => badge(q.status) },
-    { title: "Válida até", value: (q) => formatDate(q.valid_until), sort: (q) => q.valid_until ?? "" },
+    { title: "Código", field: "code", value: (q) => q.quote_code || `#${q.id}`, sort: (q) => q.id, cell: (q) => <Link to={`/green_crm/quote/${q.id}`}>{q.quote_code || `#${q.id}`}</Link> },
+    { title: "Cliente", field: "client_name", value: (q) => q.client_name },
+    { title: "Lead", field: "lead_code", value: (q) => q.lead_code || `GREEN-${q.lead_id}`, cell: (q) => <Link to={`/green_crm/lead/${q.lead_id}`}>{q.lead_code || `GREEN-${q.lead_id}`}</Link> },
+    { title: "Status", field: "status", value: (q) => q.status, cell: (q) => badge(q.status) },
+    { title: "Válida até", field: "valid_until", value: (q) => formatDate(q.valid_until), sort: (q) => q.valid_until ?? "" },
     {
       title: "Ações",
       className: "option",
@@ -201,8 +201,7 @@ export function QuotesPage() {
       <div className="green-crm-content-panel">
         <DataTable
           columns={columns}
-          rows={list.data?.data} error={list.error}
-          onRefresh={() => list.refetch()}
+          server={list}
           tableClass="green-table-quotes"
           toolbar={
             <select className="form-select w-auto" aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>

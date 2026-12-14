@@ -3,34 +3,42 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { Check, CirclePlus, Pencil, Search, Trash2 } from "lucide-react";
 import { formatDate, PRIORITIES, TASK_STATUSES } from "@green/domain";
-import { del, post, qs } from "../api";
+import { api, del, post, qs } from "../api";
+import { SearchBox, type SearchItem } from "../search-box";
 import { useSession } from "../session";
-import { DataTable, type Column } from "../table";
+import { DataTable, useServerList, type Column } from "../table";
 import { Badge, dateTimeInput, Field, FormModal, IconButton, Modal, Options, Page, useAction, useApi, useFields, useFresh, useModal } from "../ui";
 
 const options = (record: Record<string, { label: string }>) => Object.entries(record).map(([id, v]) => ({ id, label: v.label }));
 const OPEN = ["aberta", "em_andamento"];
 
 export function TaskModal({ id, onClose }: { id?: number; onClose: () => void }) {
-  const meta = useApi<{ members: any[]; leads: any[] }>("/tasks/options");
+  const meta = useApi<{ members: any[] }>("/tasks/options");
   const task = useFresh<{ data: any }>(`/tasks/${id}`, !!id);
   if (!meta.data || (id && !task.data)) return <Modal title="Tarefa" onClose={onClose}><div className="modal-body text-off">Carregando…</div></Modal>;
   return <TaskForm task={task.data?.data} meta={meta.data} onClose={onClose} />;
 }
 
-function TaskForm({ task, meta, onClose }: { task?: any; meta: { members: any[]; leads: any[] }; onClose: () => void }) {
+const findLeads = async (q: string) =>
+  (await api<{ leads: { id: number; label: string }[] }>(`/tasks/options${qs({ q })}`)).leads.map((l) => ({ id: l.id, text: l.label }));
+
+function TaskForm({ task, meta, onClose }: { task?: any; meta: { members: any[] }; onClose: () => void }) {
   const { me } = useSession();
   const f = useFields(task ? { ...task, due_date: dateTimeInput(task.due_date) } : { priority: "media", responsible_id: me.user.id });
+  const [lead, setLead] = useState<SearchItem | null>(task?.lead_id ? { id: task.lead_id, text: task.lead_label ?? `Oportunidade ${task.lead_id}` } : null);
   return (
     <FormModal
       title={task ? "Editar tarefa" : "Nova tarefa"}
       onClose={onClose}
       onSubmit={() => {
         const v = f.values;
-        return post("/tasks", { id: task?.id, lead_id: v.lead_id, title: v.title, description: v.description, due_date: v.due_date, priority: v.priority, responsible_id: v.responsible_id, status: v.status, notes: v.notes });
+        return post("/tasks", { id: task?.id, lead_id: lead?.id ?? "", title: v.title, description: v.description, due_date: v.due_date, priority: v.priority, responsible_id: v.responsible_id, status: v.status, notes: v.notes });
       }}
     >
-      <Field label="Lead"><select className="form-select" {...f.bind("lead_id")}><Options items={meta.leads} /></select></Field>
+      <div className="col-12 mb-3">
+        <span className="d-block mb-1">Lead</span>
+        <SearchBox label="Lead" find={findLeads} selected={lead} onSelect={setLead} />
+      </div>
       <Field label="Título"><input className="form-control" required {...f.bind("title")} /></Field>
       <Field label="Descrição"><textarea className="form-control" rows={2} {...f.bind("description")} /></Field>
       <Field label="Vencimento" col={6}><input className="form-control" type="datetime-local" {...f.bind("due_date")} /></Field>
@@ -49,17 +57,17 @@ export function TasksPage() {
   const meta = useApi<{ members: any[] }>("/tasks/options");
   const filters = useFields({});
   const [applied, setApplied] = useState<Record<string, unknown>>({});
-  const list = useApi<{ data: any[] }>(`/tasks${qs(applied)}`);
+  const list = useServerList("/tasks", applied);
   const overdue = (t: any) => !!t.due_date && OPEN.includes(t.status) && new Date(t.due_date.replace(" ", "T")).getTime() < Date.now();
 
   const columns: Column<any>[] = [
-    { title: "Título", value: (t) => t.title },
-    { title: "Cliente", value: (t) => t.client_name || "-" },
-    { title: "Lead", value: (t) => (t.lead_id ? t.lead_code || `GREEN-${t.lead_id}` : "-"), cell: (t) => (t.lead_id ? <Link to={`/green_crm/lead/${t.lead_id}`}>{t.lead_code || `GREEN-${t.lead_id}`}</Link> : "-") },
-    { title: "Prioridade", className: "text-center", value: (t) => PRIORITIES[t.priority as keyof typeof PRIORITIES]?.label, cell: (t) => <Badge className={PRIORITIES[t.priority as keyof typeof PRIORITIES]?.badge ?? "bg-secondary"}>{PRIORITIES[t.priority as keyof typeof PRIORITIES]?.label ?? "-"}</Badge> },
-    { title: "Status", className: "text-center", value: (t) => TASK_STATUSES[t.status as keyof typeof TASK_STATUSES]?.label, cell: (t) => <Badge className={TASK_STATUSES[t.status as keyof typeof TASK_STATUSES]?.badge ?? "bg-secondary"}>{TASK_STATUSES[t.status as keyof typeof TASK_STATUSES]?.label ?? t.status}</Badge> },
-    { title: "Responsável", value: (t) => t.responsible_name || "-" },
-    { title: "Vencimento", value: (t) => formatDate(t.due_date, true), sort: (t) => t.due_date ?? "", cell: (t) => <span className={overdue(t) ? "text-danger" : ""}>{formatDate(t.due_date, true)}</span> },
+    { title: "Título", field: "title", value: (t) => t.title },
+    { title: "Cliente", field: "client_name", value: (t) => t.client_name || "-" },
+    { title: "Lead", field: "lead_code", value: (t) => (t.lead_id ? t.lead_code || `GREEN-${t.lead_id}` : "-"), cell: (t) => (t.lead_id ? <Link to={`/green_crm/lead/${t.lead_id}`}>{t.lead_code || `GREEN-${t.lead_id}`}</Link> : "-") },
+    { title: "Prioridade", field: "priority", className: "text-center", value: (t) => PRIORITIES[t.priority as keyof typeof PRIORITIES]?.label, cell: (t) => <Badge className={PRIORITIES[t.priority as keyof typeof PRIORITIES]?.badge ?? "bg-secondary"}>{PRIORITIES[t.priority as keyof typeof PRIORITIES]?.label ?? "-"}</Badge> },
+    { title: "Status", field: "status", className: "text-center", value: (t) => TASK_STATUSES[t.status as keyof typeof TASK_STATUSES]?.label, cell: (t) => <Badge className={TASK_STATUSES[t.status as keyof typeof TASK_STATUSES]?.badge ?? "bg-secondary"}>{TASK_STATUSES[t.status as keyof typeof TASK_STATUSES]?.label ?? t.status}</Badge> },
+    { title: "Responsável", field: "responsible_name", value: (t) => t.responsible_name || "-" },
+    { title: "Vencimento", field: "due_date", value: (t) => formatDate(t.due_date, true), sort: (t) => t.due_date ?? "", cell: (t) => <span className={overdue(t) ? "text-danger" : ""}>{formatDate(t.due_date, true)}</span> },
     {
       title: "Ações",
       className: "option",
@@ -91,7 +99,7 @@ export function TasksPage() {
             <button type="button" className="btn btn-default" onClick={() => { filters.set({ responsible_id: "", status: "", priority: "", due_filter: "", search: "" }); setApplied({}); }}>Limpar</button>
           </div>
         </form>
-        <DataTable columns={columns} rows={list.data?.data} error={list.error} onRefresh={() => list.refetch()} />
+        <DataTable columns={columns} server={list} />
       </div>
     </Page>
   );

@@ -27,6 +27,8 @@ const LEAD_FROM = `from green.leads l
   left join green.sources so on so.id=l.source_id and not so.deleted
   left join green.operators op on op.id=l.current_operator_id and not op.deleted
   left join green.profiles u on u.id=l.owner_id and not u.deleted`;
+/** Só o que os filtros consultam: contar não precisa montar contato, etapa nem responsável. */
+const LEAD_COUNT_FROM = "from green.leads l join green.clients c on c.id=l.client_id";
 
 /** Filtros da tela somados ao alcance de quem pede. */
 function leadFilters(viewer: Viewer, filters: Input): Where {
@@ -67,11 +69,6 @@ function leadFilters(viewer: Viewer, filters: Input): Where {
   return w;
 }
 
-export async function listLeads(db: Db, viewer: Viewer, filters: Input = {}) {
-  const w = leadFilters(viewer, filters);
-  return db.query(`select ${LEAD_COLUMNS} ${LEAD_FROM} where not l.deleted${w.and()} order by l.id desc`, w.params);
-}
-
 /** Colunas pelas quais a lista pode ser ordenada: a expressão e o tipo com que o cursor volta. */
 export const LEAD_SORTS = {
   id: ["l.id", "int"],
@@ -105,14 +102,14 @@ function decodeCursor(value: unknown, sort: string, dir: string): Cursor | null 
 }
 
 /** Lista paginada: o total e a página respeitam o mesmo recorte; vazios vão para o fim; o id desempata. */
-export async function pageLeads(db: Db, viewer: Viewer, filters: Input = {}) {
+export async function pageLeads(db: Db, viewer: Viewer, filters: Input = {}, max = MAX_PAGE) {
   const sort = Object.hasOwn(LEAD_SORTS, String(filters.sort)) ? (String(filters.sort) as keyof typeof LEAD_SORTS) : "id";
   const dir = filters.dir === "asc" ? "asc" : "desc";
-  const limit = Math.min(Math.max(toInt(filters.limit) || PAGE_SIZE, 1), MAX_PAGE);
+  const limit = Math.min(Math.max(toInt(filters.limit) || PAGE_SIZE, 1), max);
   const [expr, type] = LEAD_SORTS[sort];
 
   const counting = leadFilters(viewer, filters);
-  const total = (await db.one(`select count(*) as total ${LEAD_FROM} where not l.deleted${counting.and()}`, counting.params))!.total as number;
+  const total = (await db.one(`select count(*) as total ${LEAD_COUNT_FROM} where not l.deleted${counting.and()}`, counting.params))!.total as number;
 
   const w = leadFilters(viewer, filters);
   const cursor = decodeCursor(filters.cursor, sort, dir);

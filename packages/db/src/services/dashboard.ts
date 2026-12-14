@@ -13,7 +13,8 @@ import { Where, type Db } from "../db";
 import { EXPECTED_VALUE, money, OPEN, RECEIVED_VALUE } from "./commission-sql";
 import { COMMISSION_FROM, commissionScope, totals } from "./commissions";
 import type { Input } from "./leads";
-import { listRenewals } from "./renewals";
+import { paged } from "../paging";
+import { renewalList } from "./renewals";
 import { leadWhere, saleWhere, taskWhere } from "./scope";
 import type { Viewer } from "../viewer";
 
@@ -136,7 +137,8 @@ export async function dashboard(db: Db, viewer: Viewer, input: Input) {
     mw.params,
   ))!;
 
-  const renewals = await listRenewals(db, viewer, { ...f, fidelity_days: 90 });
+  // Contagem e os oito primeiros saem do banco: o painel não carrega a fila inteira.
+  const renewals = await paged(db, renewalList(viewer, { ...f, fidelity_days: 90 }), { tamanho: 8 });
 
   const funnel = leadScope();
   const funnel_by_status = await db.query(
@@ -229,7 +231,7 @@ export async function dashboard(db: Db, viewer: Viewer, input: Input) {
       commission_open: commission?.open_amount_total ?? null,
       commission_overdue: commission?.overdue_amount_total ?? null,
       commission_difference: commission?.difference_amount_total ?? null,
-      upcoming_renewals: renewals.length,
+      upcoming_renewals: renewals.total,
       overdue_tasks: overdueCount.total,
       // Leads do recorte que viraram venda: nunca passa de 100% nem conta venda sem lead.
       conversion_rate: counts.total_leads > 0 ? Math.round((counts.leads_convertidos / counts.total_leads) * 10000) / 100 : 0,
@@ -242,7 +244,7 @@ export async function dashboard(db: Db, viewer: Viewer, input: Input) {
       commission_by_partner,
       commission_by_operator,
       pending_implantations,
-      upcoming_renewals: renewals.slice(0, 8),
+      upcoming_renewals: renewals.data,
       overdue_tasks,
     },
   };

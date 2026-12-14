@@ -1,12 +1,12 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { ads, dashboard, notFound, quality, renewals, type Database } from "@green/db";
+import { ads, dashboard, listResponse, notFound, quality, renewals, type Database } from "@green/db";
 import { body, done, param, query, saved } from "./util";
 
 /** R001–R008 (painel, reajustes, pendências) e R097–R107 (anúncios). Permissões em ../access.ts. */
 export function managementRoutes(app: FastifyInstance, db: Database) {
   app.get("/dashboard", async (r) => dashboard(db, r.user, query(r)));
 
-  app.get("/renewals", async (r) => ({ data: await renewals.listRenewals(db, r.user, query(r)) }));
+  app.get("/renewals", async (r) => listResponse(db, r.user, "renewal", renewals.renewalList(r.user, query(r)), query(r)));
   app.post("/renewals/followup", async (r) => {
     const { id, created } = await renewals.createRenewalFollowup(db, r.user, body(r));
     return saved(id, created ? "Follow-up de reajuste criado." : "Já existe um follow-up de reajuste aberto para esta oportunidade.", { created });
@@ -14,8 +14,9 @@ export function managementRoutes(app: FastifyInstance, db: Database) {
 
   app.get("/data-quality", async (r) => {
     const days = quality.pendingDays(query(r).pending_days);
-    const data = await quality.dataQuality(db, r.user, days);
-    return { data, summary: quality.summarize(data), pending_days: days };
+    const list = quality.qualityList(r.user, days);
+    const result = await listResponse(db, r.user, "data_quality", list, query(r), quality.qualityRow);
+    return { ...result, summary: await quality.qualitySummary(db, list), pending_days: days };
   });
 
   const kind = (request: FastifyRequest) => ads.adKind((request.params as { kind: string }).kind);

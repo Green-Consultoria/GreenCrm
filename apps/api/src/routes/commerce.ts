@@ -1,12 +1,12 @@
 import type { FastifyInstance } from "fastify";
-import { commissions, notFound, queries, quotes, sales, scope, type Database } from "@green/db";
+import { commissions, listResponse, notFound, queries, quotes, sales, scope, type Database } from "@green/db";
 import { can, toInt } from "@green/domain";
 import { body, done, param, query, saved } from "./util";
 
 /** R027–R029, R034–R066. Permissões em ../access.ts. */
 export function commerceRoutes(app: FastifyInstance, db: Database) {
   // Cotações
-  app.get("/quotes", async (r) => ({ data: await queries.listQuotes(db, r.user, { status: query(r).status }) }));
+  app.get("/quotes", async (r) => listResponse(db, r.user, "quote", queries.quoteList(r.user, { status: query(r).status }), query(r)));
   app.get("/quotes/:id", async (r) => quotes.quoteComparison(db, r.user, param(r)));
   app.post("/quotes", async (r) => saved(await quotes.saveQuote(db, r.user, body(r)), "Cotacao salva."));
   app.get("/quote-options/:id", async (r) => ({ data: await quotes.getOption(db, r.user, param(r)) }));
@@ -31,7 +31,7 @@ export function commerceRoutes(app: FastifyInstance, db: Database) {
     saved(await quotes.convertToSale(db, r.user, param(r)), "Venda criada. Implantação pendente; a comissão aguarda a escolha da grade."));
 
   // Vendas
-  app.get("/sales", async (r) => ({ data: await queries.listSales(db, r.user, query(r)) }));
+  app.get("/sales", async (r) => listResponse(db, r.user, "sale", queries.saleList(r.user, query(r)), query(r), (sale) => queries.redactSale(r.user, sale)));
   app.get("/sales/:id", async (r) => sales.saleRecord(db, r.user, param(r)));
   app.get("/sales/form", async (r) => sales.saleForm(db, r.user, query(r)));
   app.route({ method: ["GET", "POST"], url: "/sales/search-leads", handler: async (r) => sales.searchLeads(db, r.user, body(r).q || query(r).q) });
@@ -51,7 +51,7 @@ export function commerceRoutes(app: FastifyInstance, db: Database) {
   });
 
   // Comissões
-  app.get("/commissions", async (r) => ({ data: await commissions.listInstallments(db, r.user, query(r)) }));
+  app.get("/commissions", async (r) => listResponse(db, r.user, "commission", commissions.installmentList(r.user, query(r)), query(r)));
   app.get("/commissions/summary", async (r) => ({ success: true, data: await commissions.totals(db, r.user, query(r)) }));
   app.get("/sales/:id/commissions", async (r) => {
     const sale = await scope.guardFinance(db, r.user, param(r));

@@ -215,6 +215,13 @@ input, select, textarea { color-scheme: light; }
 .green-kanban-meta-row strong { font-weight: 600; overflow-wrap: anywhere; text-align: right; }
 .green-kanban-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
 .green-kanban-actions .btn { height: 30px; min-width: 32px; padding: 4px 8px; }
+.green-kanban-move { margin-top: 8px; }
+.green-kanban-search { width: 240px; }
+/* Enquanto o novo recorte não chega, o anterior fica esmaecido. */
+[aria-busy="true"] { opacity: 0.6; }
+@media (max-width: 768px) { .green-kanban-search { width: 100%; } }
+/* Além da primeira leva, cartão fora da tela não é desenhado: a coluna longa continua leve. */
+.green-kanban-card:nth-of-type(n+16) { content-visibility: auto; contain-intrinsic-size: auto 300px; }
 .green-kanban-empty { border: 1px dashed var(--border-strong); border-radius: 8px; padding: 16px; text-align: center; }
 
 /* ---- Comparador de cotações ---- */

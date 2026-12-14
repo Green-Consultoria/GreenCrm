@@ -1,12 +1,13 @@
 /** Consultas compartilhadas entre ficha, listagens e painel (get_details dos modelos). */
 import { can, text, toInt } from "@green/domain";
 import { Where, type Db, type Row } from "../db";
+import { all, shownDate, type ListSql } from "../paging";
 import type { Viewer } from "../viewer";
 import { financeWhere, leadWhere, saleWhere } from "./scope";
 
 export type Filters = Record<string, unknown>;
 
-export function listQuotes(db: Db, viewer: Viewer, filters: Filters = {}) {
+export function quoteList(viewer: Viewer, filters: Filters = {}): ListSql {
   const w = new Where();
   w.add(leadWhere(w, viewer));
   for (const [field, column] of [["id", "q.id"], ["lead_id", "q.lead_id"]] as const) {
@@ -15,8 +16,8 @@ export function listQuotes(db: Db, viewer: Viewer, filters: Filters = {}) {
   }
   const status = text(filters.status);
   if (status) w.add(`q.status=${w.param(status)}`);
-  return db.query(
-    `select q.*, c.name as client_name, l.lead_code, l.current_paid_value, l.current_plan_name, l.owner_id, l.client_id, l.deleted as lead_archived,
+  return {
+    sql: `select q.*, c.name as client_name, l.lead_code, l.current_paid_value, l.current_plan_name, l.owner_id, l.client_id, l.deleted as lead_archived,
             o.plan_name as selected_plan_name, o.monthly_value as selected_monthly_value, o.is_selected,
             op.name as selected_operator_name, p.name as selected_registered_plan_name
        from green.quotes q
@@ -25,10 +26,16 @@ export function listQuotes(db: Db, viewer: Viewer, filters: Filters = {}) {
        left join green.quote_options o on o.id=q.selected_option_id and not o.deleted
        left join green.operators op on op.id=o.operator_id and not op.deleted
        left join green.plans p on p.id=o.plan_id and not p.deleted
-      where not q.deleted${w.and()} order by q.id desc`,
-    w.params,
-  );
+      where not q.deleted${w.and()}`,
+    params: w.params,
+    order: "x.id desc",
+    tiebreak: "x.id desc",
+    search: ["x.quote_code", "'#' || x.id", "x.client_name", "x.lead_code", "'GREEN-' || x.lead_id", "x.status", shownDate("x.valid_until")],
+    sorts: { code: "x.id", client_name: "green.fold(x.client_name)", lead_code: "x.lead_code", status: "x.status", valid_until: "x.valid_until" },
+  };
 }
+
+export const listQuotes = (db: Db, viewer: Viewer, filters: Filters = {}) => all(db, quoteList(viewer, filters));
 
 const COMMISSION_FIELDS = [
   "total_commission_multiplier", "bonus_amount", "legacy_total", "commission_status",
@@ -41,7 +48,7 @@ export const COMMISSION_NOTE = /^(Multiplicador de comissao total informado|Bonu
  * Sem permissão de ver comissões, a venda sai sem os campos e sem as observações que os repetem. Quem não
  * acessa a carteira (financeiro, implantação) recebe o necessário da venda, sem as observações comerciais.
  */
-function redactSale(viewer: Viewer, sale: Row): Row {
+export function redactSale(viewer: Viewer, sale: Row): Row {
   if (viewer.scopes.carteira === "none") sale = { ...sale, notes: null };
   if (can(viewer, "green_crm_view_commissions")) return sale;
   const clean = Object.fromEntries(Object.entries(sale).filter(([key]) => !COMMISSION_FIELDS.includes(key)));
@@ -49,7 +56,8 @@ function redactSale(viewer: Viewer, sale: Row): Row {
   return clean;
 }
 
-export async function listSales(db: Db, viewer: Viewer, filters: Filters = {}) {
+/** As observações e a grade ficam fora da busca e da ordenação: a redação acontece depois da consulta. */
+export function saleList(viewer: Viewer, filters: Filters = {}): ListSql {
   const w = new Where();
   w.add(saleWhere(w, viewer));
   for (const field of ["id", "lead_id", "client_id", "operator_id", "plan_id", "consultant_id"]) {
@@ -69,8 +77,8 @@ export async function listSales(db: Db, viewer: Viewer, filters: Filters = {}) {
     const term = w.param(search);
     w.add(`green.contains(s.sale_code,${term}) or green.contains(c.name,${term}) or green.contains(l.lead_code,${term}) or green.contains(s.contract_number,${term})`);
   }
-  const rows = await db.query(
-    `select s.*, c.name as client_name, l.lead_code, op.name as operator_name, p.name as plan_registered_name,
+  return {
+    sql: `select s.*, c.name as client_name, l.lead_code, op.name as operator_name, p.name as plan_registered_name,
             g.name as commission_grade_name, gv.version_name as commission_grade_version_name,
             coalesce(chk.total_items, 9) as implantation_checklist_total,
             coalesce(chk.completed_items, 0) as implantation_checklist_completed,
@@ -92,10 +100,26 @@ export async function listSales(db: Db, viewer: Viewer, filters: Filters = {}) {
                 count(*) filter (where status='pendente') as pending_items
            from green.sale_implantation_checklist where not deleted group by sale_id
        ) chk on chk.sale_id=s.id
-      where not s.deleted${w.and()} order by s.sale_date desc, s.id desc`,
-    w.params,
-  );
-  return rows.map((sale) => redactSale(viewer, sale));
+      where not s.deleted${w.and()}`,
+    params: w.params,
+    order: "x.sale_date desc, x.id desc",
+    tiebreak: "x.id desc",
+    search: [
+      "x.sale_code", "x.id", "x.client_name", "x.lead_code", "'GREEN-' || x.lead_id", "x.operator_name", "x.plan_registered_name", "x.plan_name",
+      shownDate("x.sale_date"), "x.sale_value", shownDate("x.implantation_date"), shownDate("x.fidelity_until"),
+      "x.status", "replace(x.implantation_status, '_', ' ')", "x.contract_number",
+    ],
+    sorts: {
+      code: "x.id", client_name: "green.fold(x.client_name)", lead_code: "x.lead_code", operator_name: "green.fold(x.operator_name)",
+      plan: "green.fold(coalesce(x.plan_registered_name, x.plan_name))", sale_date: "x.sale_date", sale_value: "x.sale_value",
+      implantation_date: "x.implantation_date", fidelity_until: "x.fidelity_until", status: "x.status",
+      implantation_status: "x.implantation_status", checklist: "x.implantation_checklist_completed", contract_number: "x.contract_number",
+    },
+  };
+}
+
+export async function listSales(db: Db, viewer: Viewer, filters: Filters = {}) {
+  return (await all(db, saleList(viewer, filters))).map((sale) => redactSale(viewer, sale));
 }
 
 export function commissionsByLead(db: Db, viewer: Viewer, leadId: number) {

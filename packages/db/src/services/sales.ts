@@ -8,7 +8,7 @@ import { Where, type Db, type Row } from "../db";
 import { BusinessError, notFound } from "../errors";
 import { audit, logChanges } from "./audit";
 import { cancelFutureInstallments, CANCELLED_SALE, generateFromGrade, listInstallments, resolveCommission, today } from "./commissions";
-import { addSystemInteraction, clientCode, findExistingClient, getLead, listLeads } from "./leads";
+import { addSystemInteraction, clientCode, findExistingClient, getLead, pageLeads } from "./leads";
 import { COMMISSION_NOTE, listQuotes, listSales } from "./queries";
 import { clientWhere, financeWhere, guardClient, guardFinance, guardSale, requireAssignee, teamOf } from "./scope";
 import { markLeadAsSold } from "./status";
@@ -21,8 +21,10 @@ export const getSale = async (db: Db, viewer: Viewer, id: number): Promise<Row |
 
 // ---- Buscas do formulário (GET/POST) ----
 
+const SEARCH_HITS = 30;
+
 export async function searchLeads(db: Db, viewer: Viewer, term: unknown) {
-  const rows = await listLeads(db, viewer, { search: String(term ?? "").trim() });
+  const { data: rows } = await pageLeads(db, viewer, { search: String(term ?? "").trim(), limit: SEARCH_HITS });
   return rows.map((l) => {
     const phone = l.phone_normalized || l.phone_original;
     return {
@@ -53,7 +55,7 @@ export async function searchClients(db: Db, viewer: Viewer, term: unknown) {
     const numbers = w.param(digits(search) || search);
     w.add(`green.contains(c.name,${name}) or green.contains(ct.email,${name}) or green.contains(c.document_number,${numbers}) or green.contains(ct.phone_normalized,${numbers})`);
   }
-  const rows = await db.query(`${CLIENT_SELECT} where not c.deleted${w.and()} order by green.fold(c.name), c.id`, w.params);
+  const rows = await db.query(`${CLIENT_SELECT} where not c.deleted${w.and()} order by green.fold(c.name), c.id limit ${SEARCH_HITS}`, w.params);
   return rows.map((c) => {
     const phone = c.phone_normalized || c.phone_original;
     return { id: c.id as number, text: [c.name, c.document_number, phone].filter(Boolean).join(" - "), document_number: c.document_number, phone: phone ?? null, email: c.email ?? null };

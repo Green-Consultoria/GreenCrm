@@ -119,6 +119,8 @@ test("R007 R008 · V14 · dados pendentes", async ({ page }) => {
 
 test("R009 R010 · V08 · funil", async ({ page }) => {
   await open(page, "/green_crm/kanban", /Funil/);
+  // Cada coluna mostra os primeiros cartões; a busca alcança qualquer um.
+  await main(page).getByRole("searchbox", { name: "Buscar no funil" }).fill(leadName);
   await expectLabels(main(page), ["Novo", "Em atendimento", "Cotação enviada", "Negociação", "Vendido", "Perdido", leadName]);
   await expect(button(main(page), /Novo lead/)).toBeVisible();
   await expect(main(page).getByRole("link", { name: "Lista" })).toBeVisible();

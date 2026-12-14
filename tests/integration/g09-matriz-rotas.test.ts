@@ -213,6 +213,17 @@ const LISTAS: [rota: string, url: () => string, body?: () => unknown][] = [
   ["GET /api/meta/leads", () => "/api/meta/leads"],
   ["GET /api/meta/leads/:id", () => "/api/meta/leads/999999"],
   ["GET /api/me", () => "/api/me"],
+  // G39: a busca da tabela, a busca do funil e a coluna sozinha passam pelo mesmo recorte.
+  ["GET /api/tasks", () => "/api/tasks?busca=Sentinela"],
+  ["GET /api/tasks/options", () => "/api/tasks/options?q=Sentinela"],
+  ["GET /api/kanban", () => "/api/kanban?search=Sentinela"],
+  ["GET /api/kanban", () => `/api/kanban?status_id=${id.status}&limite=100`],
+  ["GET /api/quotes", () => "/api/quotes?busca=Sentinela"],
+  ["GET /api/sales", () => "/api/sales?busca=Sentinela"],
+  ["GET /api/commissions", () => "/api/commissions?busca=Sentinela"],
+  ["GET /api/renewals", () => "/api/renewals?busca=Sentinela"],
+  ["GET /api/data-quality", () => "/api/data-quality?busca=Sentinela"],
+  ["GET /api/meta/leads", () => "/api/meta/leads?busca=Sentinela"],
 ];
 
 const run = (session: Session, c: Caso) =>

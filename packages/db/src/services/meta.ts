@@ -2,6 +2,7 @@
 import { can, mapMetaLead, META_ID, metaNotes, parseDate, toInt, type MappedLead, type MetaLead, type WebhookEvent } from "@green/domain";
 import { Where, type Database, type Db, type Row } from "../db";
 import { graphGet, graphUrl, MetaGraphError, type MetaEnv } from "../meta-graph";
+import { all, shownDate, type ListSql } from "../paging";
 import { getSetting } from "../users";
 import { audit } from "./audit";
 import { addSystemInteraction, clientCode, leadCode, type Input } from "./leads";
@@ -329,7 +330,7 @@ function rawView(w: Where, viewer: Viewer) {
   return { columns, visible, personal };
 }
 
-export function listRaw(db: Db, viewer: Viewer, filters: Input = {}) {
+export function rawList(viewer: Viewer, filters: Input = {}): ListSql {
   const w = new Where();
   const view = rawView(w, viewer);
   for (const field of ["process_status", "facebook_form_id", "campaign_name"] as const) {
@@ -347,8 +348,22 @@ export function listRaw(db: Db, viewer: Viewer, filters: Input = {}) {
     const personal = ["full_name", "email", "phone_normalized"].map((c) => `green.contains(r.${c},${p})`).join(" or ");
     w.add(`green.contains(r.campaign_name,${p}) or ((${view.personal}) and (${personal}))`);
   }
-  return db.query(`select ${view.columns} from green.meta_raw_leads r where not r.deleted${w.and()} order by r.id desc`, w.params);
+  // A busca e a ordenação da tabela olham o resultado, já com o que está oculto em branco.
+  return {
+    sql: `select ${view.columns} from green.meta_raw_leads r where not r.deleted${w.and()}`,
+    params: w.params,
+    order: "x.id desc",
+    tiebreak: "x.id desc",
+    search: ["x.full_name", "x.phone_original", "x.phone_normalized", "x.email", "x.region", "x.campaign_name", "x.form_name", "x.facebook_form_id", "x.process_status", shownDate("coalesce(x.facebook_created_time, x.imported_at)")],
+    sorts: {
+      captured: "coalesce(x.facebook_created_time, x.imported_at)", full_name: "green.fold(x.full_name)", phone: "x.phone_normalized",
+      email: "lower(x.email)", region: "green.fold(x.region)", campaign_name: "green.fold(x.campaign_name)",
+      form_name: "green.fold(x.form_name)", process_status: "x.process_status",
+    },
+  };
 }
+
+export const listRaw = (db: Db, viewer: Viewer, filters: Input = {}) => all(db, rawList(viewer, filters));
 
 export function getRaw(db: Db, viewer: Viewer, id: number) {
   const w = new Where();

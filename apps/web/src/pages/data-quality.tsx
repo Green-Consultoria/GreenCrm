@@ -1,9 +1,8 @@
 /** lista_data_quality.php. */
 import { Link, useSearchParams } from "react-router";
 import { DollarSign, Eye, ShoppingCart, Target, Users } from "lucide-react";
-import { qs } from "../api";
-import { DataTable, type Column } from "../table";
-import { Badge, IconButton, Page, useApi, useModal } from "../ui";
+import { DataTable, useServerList, type Column } from "../table";
+import { Badge, IconButton, Page, useModal } from "../ui";
 import { KpiCard } from "./dashboard";
 import { SaleModal } from "./sales";
 
@@ -15,7 +14,7 @@ const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export function DataQualityPage() {
   const modal = useModal();
   const [params] = useSearchParams();
-  const list = useApi<{ data: any[]; summary: Record<string, number>; pending_days: number }>(`/data-quality${qs({ pending_days: params.get("pending_days") })}`);
+  const list = useServerList<any, { summary: Record<string, number>; pending_days: number }>("/data-quality", { pending_days: params.get("pending_days") });
 
   const openLead = (id: number, title = "Abrir lead") => <Link to={`/green_crm/lead/${id}`} className="btn btn-sm btn-default" title={title} aria-label={title}><Eye size={16} /></Link>;
   const openSale = (id: number, title = "Abrir venda") => (
@@ -30,16 +29,16 @@ export function DataQualityPage() {
   };
 
   const columns: Column<any>[] = [
-    { title: "Tipo", value: (r) => r.type, cell: (r) => <Badge className={TYPE_BADGE[r.type_key]!}>{r.type}</Badge> },
-    { title: "Registro", value: (r) => r.record_label },
-    { title: "Cliente", value: (r) => r.client_name },
-    { title: "Problema", value: (r) => r.problem },
-    { title: "Gravidade", value: (r) => capitalize(r.severity), sort: (r) => SEVERITY_ORDER[r.severity]!, cell: (r) => <Badge className={SEVERITY_BADGE[r.severity]!}>{capitalize(r.severity)}</Badge> },
-    { title: "Acao sugerida", value: (r) => r.suggested_action },
+    { title: "Tipo", field: "type", value: (r) => r.type, cell: (r) => <Badge className={TYPE_BADGE[r.type_key]!}>{r.type}</Badge> },
+    { title: "Registro", field: "record_label", value: (r) => r.record_label },
+    { title: "Cliente", field: "client_name", value: (r) => r.client_name },
+    { title: "Problema", field: "problem", value: (r) => r.problem },
+    { title: "Gravidade", field: "severity", value: (r) => capitalize(r.severity), sort: (r) => SEVERITY_ORDER[r.severity]!, cell: (r) => <Badge className={SEVERITY_BADGE[r.severity]!}>{capitalize(r.severity)}</Badge> },
+    { title: "Acao sugerida", field: "suggested_action", value: (r) => r.suggested_action },
     { title: "Ações", className: "option", cell: actions },
   ];
 
-  const summary = list.data?.summary;
+  const summary = list.query.data?.summary;
   return (
     <Page title="Dados Pendentes">
       <div className="green-crm-content-panel">
@@ -49,8 +48,8 @@ export function DataQualityPage() {
           <KpiCard col="col-md-3 col-sm-6" label="Vendas com pendencia" value={summary?.sales ?? "-"} icon={ShoppingCart} color="warning" />
           <KpiCard col="col-md-3 col-sm-6" label="Comissoes divergentes" value={summary?.commissions ?? "-"} icon={DollarSign} color="danger" />
         </div>
-        {list.data && <div className="text-off mb-3">Implantacao pendente antiga: mais de {list.data.pending_days} dias.</div>}
-        <DataTable columns={columns} rows={list.data?.data} rowKey={(r) => `${r.type_key}-${r.record_id}-${r.problem}`} error={list.error} onRefresh={() => list.refetch()} exportName="dados-pendentes" />
+        {list.query.data && <div className="text-off mb-3">Implantacao pendente antiga: mais de {list.query.data.pending_days} dias.</div>}
+        <DataTable columns={columns} server={list} rowKey={(r) => `${r.type_key}-${r.record_id}-${r.problem}`} exportName="dados-pendentes" />
       </div>
     </Page>
   );

@@ -2,11 +2,12 @@
 import { parseDate, parseTaskDue, text, toInt } from "@green/domain";
 import { Where, type Db, type Row } from "../db";
 import { BusinessError, notFound } from "../errors";
+import { all, shownDate, type ListSql } from "../paging";
 import type { Viewer } from "../viewer";
 import { audit } from "./audit";
-import { getLead, listLeads, requireLead, settleFollowup, validPriority, type Input } from "./leads";
+import { getLead, pageLeads, requireLead, settleFollowup, validPriority, type Input } from "./leads";
 import { listStatuses } from "./catalog";
-import { leadWhere, requireAssignee, taskWhere } from "./scope";
+import { requireAssignee, taskWhere } from "./scope";
 import { isLostStatus, isWonStatus, transitionLead } from "./status";
 
 export { isLostStatus, isWonStatus };
@@ -22,15 +23,15 @@ export const listLeadTasks = (db: Db, leadId: number) =>
     [leadId],
   );
 
-/** Todos os leads do alcance: com o corte em 500 do legado, salvar a tarefa de um lead antigo desfazia o vínculo. */
-export function leadOptions(db: Db, viewer: Viewer) {
-  const w = new Where();
-  w.add(leadWhere(w, viewer));
-  return db.query(
-    `select l.id, coalesce(nullif(l.lead_code, ''), 'GREEN-' || l.id) || ' - ' || c.name as label
-       from green.leads l join green.clients c on c.id=l.client_id where not l.deleted${w.and()} order by l.id desc`,
-    w.params,
-  );
+export const LEAD_OPTIONS = 30;
+
+/**
+ * Os mais recentes ou os que batem com a busca: a carteira não vai inteira para o formulário, e qualquer
+ * oportunidade do alcance continua alcançável pelo nome ou pelo código.
+ */
+export async function leadOptions(db: Db, viewer: Viewer, term: unknown = "") {
+  const page = await pageLeads(db, viewer, { search: String(term ?? "").trim(), limit: LEAD_OPTIONS });
+  return page.data.map((l) => ({ id: l.id as number, label: `${l.lead_code || `GREEN-${l.id}`} - ${l.client_name}` }));
 }
 
 export async function getTask(db: Db, viewer: Viewer, id: number): Promise<Row | null> {
@@ -38,10 +39,16 @@ export async function getTask(db: Db, viewer: Viewer, id: number): Promise<Row |
   const w = new Where();
   const key = w.param(id);
   w.add(taskWhere(w, viewer));
-  return db.one(`select t.* from green.tasks t where t.id=${key} and not t.deleted${w.and()}`, w.params);
+  // O rótulo da oportunidade acompanha a tarefa, para a edição não perder o vínculo.
+  return db.one(
+    `select t.*, (select coalesce(nullif(l.lead_code, ''), 'GREEN-' || l.id) || ' - ' || c.name
+                    from green.leads l join green.clients c on c.id=l.client_id where l.id=t.lead_id and not l.deleted) as lead_label
+       from green.tasks t where t.id=${key} and not t.deleted${w.and()}`,
+    w.params,
+  );
 }
 
-export async function listTasks(db: Db, viewer: Viewer, filters: Input = {}) {
+export function taskList(viewer: Viewer, filters: Input = {}): ListSql {
   const w = new Where();
   w.add(taskWhere(w, viewer));
   for (const [field, column] of [["responsible_id", "t.responsible_id"], ["lead_id", "t.lead_id"]] as const) {
@@ -62,17 +69,26 @@ export async function listTasks(db: Db, viewer: Viewer, filters: Input = {}) {
     const term = w.param(search);
     w.add(`green.contains(t.title,${term}) or green.contains(t.description,${term}) or green.contains(c.name,${term}) or green.contains(l.lead_code,${term})`);
   }
-  return db.query(
-    `select t.*, l.lead_code, c.name as client_name, ${RESPONSIBLE}
+  return {
+    sql: `select t.*, l.lead_code, c.name as client_name, ${RESPONSIBLE}
        from green.tasks t
        left join green.leads l on l.id=t.lead_id and not l.deleted
        left join green.clients c on c.id=coalesce(t.client_id, l.client_id) and not c.deleted
        left join green.profiles u on u.id=t.responsible_id and not u.deleted
-      where not t.deleted${w.and()}
-      order by case when ${OPEN} then 0 else 1 end, (t.due_date is null), t.due_date, t.id desc`,
-    w.params,
-  );
+      where not t.deleted${w.and()}`,
+    params: w.params,
+    order: "case when x.status in ('aberta','em_andamento') then 0 else 1 end, (x.due_date is null), x.due_date, x.id desc",
+    tiebreak: "x.id desc",
+    search: ["x.title", "x.client_name", "x.lead_code", "'GREEN-' || x.lead_id", "x.priority", "replace(x.status, '_', ' ')", "x.responsible_name", shownDate("x.due_date")],
+    sorts: {
+      title: "green.fold(x.title)", client_name: "green.fold(x.client_name)", lead_code: "x.lead_code",
+      priority: "case x.priority when 'alta' then 1 when 'media' then 2 else 3 end", status: "x.status",
+      responsible_name: "green.fold(x.responsible_name)", due_date: "x.due_date",
+    },
+  };
 }
+
+export const listTasks = (db: Db, viewer: Viewer, filters: Input = {}) => all(db, taskList(viewer, filters));
 
 const validStatus = (s: unknown) => (["aberta", "em_andamento", "concluida", "cancelada"].includes(String(s)) ? String(s) : "aberta");
 
@@ -141,14 +157,25 @@ export async function deleteTask(database: Db, viewer: Viewer, id: number): Prom
 
 // ---- Funil ----
 
-export async function kanban(db: Db, viewer: Viewer) {
+export const KANBAN_PAGE = 15;
+export const KANBAN_MAX = 300;
+
+/**
+ * R009: cada coluna traz os primeiros cartões e o total; quem quer mais pede só aquela coluna (status_id e
+ * limite). A busca, a mesma da lista de leads, alcança qualquer cartão sem carregar a coluna inteira.
+ */
+export async function kanban(db: Db, viewer: Viewer, input: Input = {}) {
+  const column = async (statusId: number, limit: number) => {
+    const page = await pageLeads(db, viewer, { status_id: statusId, limit, search: input.search }, KANBAN_MAX);
+    return { leads: page.data, total: page.total };
+  };
+  const only = toInt(input.status_id);
+  if (only) return column(only, toInt(input.limite) || KANBAN_PAGE);
   const statuses = await listStatuses(db);
-  const leads = await listLeads(db, viewer);
   return {
-    columns: statuses.map((s) => ({
-      id: s.id, title: s.title, isWon: isWonStatus(s), isLost: isLostStatus(s),
-      leads: leads.filter((l) => l.status_id === s.id),
-    })),
+    columns: await Promise.all(statuses.map(async (s) => ({
+      id: s.id, title: s.title, isWon: isWonStatus(s), isLost: isLostStatus(s), ...(await column(s.id, KANBAN_PAGE)),
+    }))),
   };
 }
 

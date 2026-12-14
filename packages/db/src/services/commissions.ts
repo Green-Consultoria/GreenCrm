@@ -6,6 +6,7 @@ import {
 } from "@green/domain";
 import { Where, type Db, type Row } from "../db";
 import { BusinessError, notFound } from "../errors";
+import { all, shownDate, type ListSql } from "../paging";
 import { audit } from "./audit";
 import { EXPECTED_VALUE, money, OPEN, OPEN_VALUE, OVERDUE, RECEIVED_VALUE } from "./commission-sql";
 import { activeVersionForDate, findMatchingRule, ruleInstallments } from "./grades";
@@ -325,21 +326,35 @@ function commissionFilters(viewer: Viewer, filters: Input) {
   return w;
 }
 
-export function listInstallments(db: Db, viewer: Viewer, filters: Input = {}) {
+export function installmentList(viewer: Viewer, filters: Input = {}): ListSql {
   const w = commissionFilters(viewer, filters);
-  return db.query(
-    `select i.*, (${RECEIVED_VALUE} - ${EXPECTED_VALUE})::numeric(14,2) as difference_amount, s.sale_code, s.sale_value, s.plan_name, s.lead_id, s.consultant_id,
+  return {
+    sql: `select i.*, (${RECEIVED_VALUE} - ${EXPECTED_VALUE})::numeric(14,2) as difference_amount, s.sale_code, s.sale_value, s.plan_name, s.lead_id, s.consultant_id,
             c.name as client_name, o.name as operator_name, nullif(trim(u.first_name || ' ' || u.last_name), '') as consultant_name
        from green.commission_installments i
        join green.sales s on s.id=i.sale_id and not s.deleted
        join green.clients c on c.id=s.client_id
        left join green.operators o on o.id=s.operator_id
        left join green.profiles u on u.id=s.consultant_id and not u.deleted
-      where not i.deleted${w.and()}
-      order by i.due_year desc, i.due_month desc, i.installment_no, i.id`,
-    w.params,
-  );
+      where not i.deleted${w.and()}`,
+    params: w.params,
+    order: "x.due_year desc, x.due_month desc, x.installment_no, x.id",
+    tiebreak: "x.id",
+    search: [
+      "lpad(x.due_month::text, 2, '0') || '/' || x.due_year", "x.client_name", "x.sale_code", "x.operator_name", "x.consultant_name",
+      "x.plan_name", "x.commission_type", "x.status", "x.expected_amount", "x.received_amount", shownDate("x.paid_at"),
+    ],
+    sorts: {
+      competence: "x.due_year * 100 + x.due_month", client_name: "green.fold(x.client_name)", sale_code: "x.sale_code",
+      operator_name: "green.fold(x.operator_name)", consultant_name: "green.fold(x.consultant_name)", plan_name: "green.fold(x.plan_name)",
+      sale_value: "x.sale_value", commission_type: "x.commission_type", installment_no: "x.installment_no", commission_rate: "x.commission_rate",
+      expected_amount: "x.expected_amount", received_amount: "x.received_amount", difference_amount: "x.difference_amount",
+      status: "x.status", paid_at: "x.paid_at",
+    },
+  };
 }
+
+export const listInstallments = (db: Db, viewer: Viewer, filters: Input = {}) => all(db, installmentList(viewer, filters));
 
 export const getInstallment = async (db: Db, viewer: Viewer, id: number): Promise<Row | null> =>
   id > 0 ? ((await listInstallments(db, viewer, { id }))[0] ?? null) : null;

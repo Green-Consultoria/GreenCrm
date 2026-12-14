@@ -111,9 +111,13 @@ describe("A4 · a tarefa oferece todos os leads", () => {
       `with c as (insert into green.clients (name) select 'Volume ' || n from generate_series(1, 501) n returning id)
        insert into green.leads (client_id) select id from c`,
     );
-    const options = (await admin.get("/api/tasks/options")).body.leads;
-    expect(options.length).toBeGreaterThan(501);
-    expect(options.find((o: any) => o.id === oldest.id).label).toMatch(/^GREEN-\d{6} - Lead Mais Antigo$/);
+    // A carteira não vai inteira: os mais recentes, e qualquer outro pela busca.
+    expect((await admin.get("/api/tasks/options")).body.leads).toHaveLength(30);
+    const [found] = (await admin.get("/api/tasks/options?q=Mais Antigo")).body.leads;
+    expect(found).toEqual({ id: oldest.id, label: expect.stringMatching(/^GREEN-\d{6} - Lead Mais Antigo$/) });
+    // E a tarefa já ligada a ele chega com o rótulo, para a edição não desfazer o vínculo.
+    const task = (await admin.post("/api/tasks", { title: "Ligar", lead_id: oldest.id })).body.id;
+    expect((await admin.get(`/api/tasks/${task}`)).body.data.lead_label).toBe(found.label);
   });
 });
 

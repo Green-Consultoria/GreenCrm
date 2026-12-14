@@ -1,26 +1,14 @@
 /** Porte de Green_data_quality_model (R007–R008). */
 import { can, toInt } from "@green/domain";
-import { Where, type Db } from "../db";
+import { Where, type Db, type Row } from "../db";
+import type { ListSql } from "../paging";
 import type { Viewer } from "../viewer";
 import { OVERDUE } from "./commission-sql";
 import { clientWhere, financeWhere, leadWhere, saleWhere } from "./scope";
 
 export type QualityType = "client" | "lead" | "sale" | "commission";
 
-export interface QualityRow {
-  type_key: QualityType;
-  type: string;
-  record_id: number;
-  record_label: string;
-  client_name: string;
-  lead_id: number | null;
-  sale_id: number | null;
-  problem: string;
-  severity: "alta" | "media" | "baixa";
-  suggested_action: string;
-}
-
-type Check = [condition: string, problem: string, severity: QualityRow["severity"], action: string];
+type Check = [condition: string, problem: string, severity: "alta" | "media" | "baixa", action: string];
 
 export const pendingDays = (value: unknown) => Math.max(1, Math.min(365, toInt(value) || 30));
 
@@ -69,49 +57,71 @@ const COMMISSION_CHECKS: Check[] = [
   ["i.status not in ('Cancelado','Estornado') and i.received_amount > 0 and round(i.received_amount - i.expected_amount, 2) <> 0", "divergencia entre recebido e esperado", "alta", "Conciliar diferenca da comissao"],
 ];
 
-export async function dataQuality(db: Db, viewer: Viewer, days: unknown = 30): Promise<QualityRow[]> {
-  type Sql = (condition: string, w: Where) => string;
-  const groups: [QualityType, string, Check[], Sql][] = [
-    ["client", "Cliente", CLIENT_CHECKS, (cond, w) =>
-      `select c.id as record_id, 'Cliente #' || c.id as record_label, c.name as client_name,
-              (select min(l.id) from green.leads l where l.client_id=c.id and not l.deleted and (${leadWhere(w, viewer)})) as lead_id,
-              (select min(s.id) from green.sales s where s.client_id=c.id and not s.deleted and (${saleWhere(w, viewer)})) as sale_id
-         from green.clients c where not c.deleted and (${clientWhere(w, viewer)}) and (${cond}) order by c.id`],
-    ["lead", "Lead", LEAD_CHECKS, (cond, w) =>
-      `select l.id as record_id, coalesce(l.lead_code, 'LEAD-' || l.id) as record_label, c.name as client_name, l.id as lead_id, null::int as sale_id
-         from green.leads l join green.clients c on c.id=l.client_id and not c.deleted
-        where not l.deleted and (${leadWhere(w, viewer)}) and (${cond}) order by l.id`],
-    ["sale", "Venda", saleChecks(pendingDays(days)), (cond, w) =>
-      `select s.id as record_id, coalesce(s.sale_code, 'SALE-' || s.id) as record_label, c.name as client_name, s.lead_id, s.id as sale_id
-         from green.sales s join green.clients c on c.id=s.client_id and not c.deleted
-        where not s.deleted and s.status not in ('Cancelada','Estornada') and (${saleWhere(w, viewer)}) and (${cond}) order by s.id`],
-    ["commission", "Comissao", COMMISSION_CHECKS, (cond, w) =>
-      `select i.id as record_id, 'Comissao #' || i.id as record_label, c.name as client_name, s.lead_id, s.id as sale_id
-         from green.commission_installments i
-         join green.sales s on s.id=i.sale_id and not s.deleted
-         join green.clients c on c.id=s.client_id and not c.deleted
-        where not i.deleted and (${financeWhere(w, viewer)}) and (${cond}) order by i.id`],
+const RANK = { alta: 1, media: 2, baixa: 3 };
+const literal = (value: string) => `'${value.replace(/'/g, "''")}'`;
+
+/**
+ * Uma única consulta: cada tipo de registro é lido uma vez e cada problema encontrado vira uma linha.
+ * A ordem padrão é a do legado: gravidade, cliente e, nos empates, tipo, verificação e registro.
+ */
+export function qualityList(viewer: Viewer, days: unknown = 30): ListSql {
+  const w = new Where();
+  const commissions = can(viewer, "green_crm_view_commissions");
+  const group = (type_key: QualityType, type: string, typeRank: number, checks: Check[], columns: string, from: string, where: string) => {
+    const values = checks
+      // "Sem comissão gerada" é um dado financeiro: some para quem não vê comissões.
+      .filter(([, problem]) => commissions || problem !== "sem comissao gerada")
+      .map(([condition, problem, severity, action], i) => `((${condition}), ${i}, ${literal(problem)}, ${literal(severity)}, ${RANK[severity]}, ${literal(action)})`)
+      .join(",\n");
+    return `select ${literal(type_key)}::text as type_key, ${literal(type)}::text as type, ${typeRank} as type_rank, ${columns},
+                   p.check_rank, p.problem, p.severity, p.severity_rank, p.suggested_action
+              from ${from}
+             cross join lateral (values ${values}) as p(hit, check_rank, problem, severity, severity_rank, suggested_action)
+             where ${where} and p.hit`;
+  };
+
+  const parts = [
+    group("client", "Cliente", 1, CLIENT_CHECKS,
+      "c.id as record_id, 'Cliente #' || c.id as record_label, c.name as client_name, cl.lead_id, cs.sale_id",
+      `green.clients c
+       left join (select l.client_id, min(l.id) as lead_id from green.leads l where not l.deleted and (${leadWhere(w, viewer)}) group by l.client_id) cl on cl.client_id=c.id
+       left join (select s.client_id, min(s.id) as sale_id from green.sales s where not s.deleted and (${saleWhere(w, viewer)}) group by s.client_id) cs on cs.client_id=c.id`,
+      `not c.deleted and (${clientWhere(w, viewer)})`),
+    group("lead", "Lead", 2, LEAD_CHECKS,
+      "l.id as record_id, coalesce(l.lead_code, 'LEAD-' || l.id) as record_label, c.name as client_name, l.id as lead_id, null::int as sale_id",
+      "green.leads l join green.clients c on c.id=l.client_id and not c.deleted",
+      `not l.deleted and (${leadWhere(w, viewer)})`),
+    group("sale", "Venda", 3, saleChecks(pendingDays(days)),
+      "s.id as record_id, coalesce(s.sale_code, 'SALE-' || s.id) as record_label, c.name as client_name, s.lead_id, s.id as sale_id",
+      "green.sales s join green.clients c on c.id=s.client_id and not c.deleted",
+      `not s.deleted and s.status not in ('Cancelada','Estornada') and (${saleWhere(w, viewer)})`),
+    group("commission", "Comissao", 4, COMMISSION_CHECKS,
+      "i.id as record_id, 'Comissao #' || i.id as record_label, c.name as client_name, s.lead_id, s.id as sale_id",
+      `green.commission_installments i
+       join green.sales s on s.id=i.sale_id and not s.deleted
+       join green.clients c on c.id=s.client_id and not c.deleted`,
+      `not i.deleted and (${financeWhere(w, viewer)})`),
   ];
 
-  const rows: QualityRow[] = [];
-  for (const [type_key, type, checks, sql] of groups) {
-    for (const [condition, problem, severity, suggested_action] of checks) {
-      // "Sem comissão gerada" é um dado financeiro: some para quem não vê comissões.
-      if (problem === "sem comissao gerada" && !can(viewer, "green_crm_view_commissions")) continue;
-      const w = new Where();
-      const query = sql(condition, w);
-      for (const row of await db.query(query, w.params)) {
-        rows.push({ ...(row as Pick<QualityRow, "record_id" | "record_label" | "client_name" | "lead_id" | "sale_id">), type_key, type, problem, severity, suggested_action });
-      }
-    }
-  }
-
-  // usort do PHP: gravidade e depois strcmp do cliente (estável nos empates).
-  const order = { alta: 1, media: 2, baixa: 3 };
-  return rows.sort((a, b) => order[a.severity] - order[b.severity] || (a.client_name < b.client_name ? -1 : a.client_name > b.client_name ? 1 : 0));
+  return {
+    sql: parts.join("\nunion all\n"),
+    params: w.params,
+    order: 'x.severity_rank, x.client_name collate "C", x.type_rank, x.check_rank, x.record_id',
+    tiebreak: "x.type_rank, x.record_id, x.check_rank",
+    search: ["x.type", "x.record_label", "x.client_name", "x.problem", "x.severity", "x.suggested_action"],
+    sorts: {
+      type: "x.type_rank", record_label: "x.record_label", client_name: "green.fold(x.client_name)", problem: "x.problem",
+      severity: "x.severity_rank", suggested_action: "x.suggested_action",
+    },
+  };
 }
 
-export function summarize(rows: QualityRow[]) {
-  const count = (type: QualityType) => rows.filter((r) => r.type_key === type).length;
+/** Os campos que só servem à ordenação não saem na resposta. */
+export const qualityRow = ({ type_rank: _, severity_rank: __, check_rank: ___, ...row }: Row): Row => row;
+
+/** Totais por tipo sobre o conjunto inteiro, não só a página mostrada. */
+export async function qualitySummary(db: Db, list: ListSql) {
+  const rows = await db.query(`select x.type_key, count(*) as total from (${list.sql}) x group by x.type_key`, list.params);
+  const count = (type: QualityType) => (rows.find((r) => r.type_key === type)?.total as number) ?? 0;
   return { clients: count("client"), leads: count("lead"), sales: count("sale"), commissions: count("commission") };
 }

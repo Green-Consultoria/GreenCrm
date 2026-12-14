@@ -50,7 +50,7 @@ describe("J04 · tarefa da ficha e follow-up de reajuste", () => {
 describe("J09 · pendência resolvida, anúncio vinculado, painel e ROI sem gasto", () => {
   it("a pendência some ao corrigir o lead e os valores do ROI e do painel se reproduzem pelas parcelas", async () => {
     const id = await lead("Pendências Sintéticas");
-    const problems = async () => ((await admin.get("/api/data-quality")).body.data as any[]).filter((r) => r.type_key === "lead" && r.lead_id === id).map((r) => r.problem);
+    const problems = async () => ((await admin.get("/api/data-quality?tamanho=100")).body.data as any[]).filter((r) => r.type_key === "lead" && r.lead_id === id).map((r) => r.problem);
     expect(await problems()).toEqual(expect.arrayContaining(["sem quantidade de vidas", "sem temperatura", "sem operadora atual", "sem valor pago", "sem proximo follow-up"]));
 
     const current = (await admin.get(`/api/leads/${id}/form`)).body.data;

@@ -1,5 +1,5 @@
 /** lista_sales, modal_sale, implantation_checklist e modal_commission_generation. */
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, CircleCheck, CirclePlus, CircleX, DollarSign, Eye, List, Pencil, RefreshCw, Repeat, Search, Upload } from "lucide-react";
@@ -9,10 +9,11 @@ import {
 } from "@green/domain";
 import { api, post, qs } from "../api";
 import { useSession } from "../session";
-import { DataTable, type Column } from "../table";
+import { DataTable, useServerList, type Column } from "../table";
 import { ImportModal } from "./import-modal";
+import { SearchBox } from "../search-box";
 import {
-  Badge, entries, Field, FormModal, IconButton, Modal, moneyInput, Options, Page, useAction, useApi, useFields, useFresh, useLookups, useModal, useToast,
+  Badge, entries, Field, FormModal, IconButton, Modal, moneyInput, Options, Page, useAction, useFields, useFresh, useLookups, useModal, useToast,
   type Lookups,
 } from "../ui";
 
@@ -65,44 +66,6 @@ export function Checklist({ saleId }: { saleId: number }) {
   );
 }
 
-// ---- Busca de lead/cliente ----
-
-function SearchBox<T extends { id: number; text: string }>({ label, url, selected, onSelect }: { label: string; url: string; selected: T | null; onSelect: (item: T | null) => void }) {
-  const [term, setTerm] = useState("");
-  const [results, setResults] = useState<T[] | null>(null);
-  useEffect(() => {
-    if (!term.trim()) return setResults(null);
-    let active = true;
-    const timer = setTimeout(async () => {
-      const found = await api<T[]>(url, { body: { q: term } }).catch(() => [] as T[]);
-      if (active) setResults(found.slice(0, 30));
-    }, 250);
-    return () => { active = false; clearTimeout(timer); };
-  }, [term, url]);
-
-  if (selected) {
-    return (
-      <div className="d-flex gap-2 align-items-center green-search-selected">
-        <span className="flex-grow-1">{selected.text}</span>
-        <button type="button" className="btn btn-default btn-sm" aria-label={`Limpar ${label}`} onClick={() => onSelect(null)}><CircleX size={14} /></button>
-      </div>
-    );
-  }
-  return (
-    <div className="position-relative">
-      <input className="form-control" type="search" aria-label={label} placeholder="-" value={term} onChange={(e) => setTerm(e.target.value)} />
-      {results && (
-        <ul className="green-search-results">
-          {results.map((item) => (
-            <li key={item.id}><button type="button" onClick={() => { onSelect(item); setTerm(""); setResults(null); }}>{item.text}</button></li>
-          ))}
-          {!results.length && <li className="text-off px-2 py-1">Nenhum resultado</li>}
-        </ul>
-      )}
-    </div>
-  );
-}
-
 // ---- Modal de venda ----
 
 interface LeadHit {
@@ -110,6 +73,9 @@ interface LeadHit {
   current_plan: string | null; current_paid_value: string | null; proposed_value: string | null;
 }
 interface ClientHit { id: number; text: string }
+
+const findLeads = (q: string) => api<LeadHit[]>("/sales/search-leads", { body: { q } });
+const findClients = (q: string) => api<ClientHit[]>("/sales/search-clients", { body: { q } });
 
 const leadHit = (lead: any): LeadHit | null => {
   if (!lead) return null;
@@ -210,14 +176,14 @@ function SaleForm({ title, data, leadId, lookups, onClose }: { title: string; da
         <span className="d-block mb-1">Buscar lead</span>
         <div className="d-flex gap-2">
           <div className="flex-grow-1">
-            <SearchBox<LeadHit> label="Buscar lead" url="/sales/search-leads" selected={lead} onSelect={(hit) => { setLead(hit); applyLead(hit); }} />
+            <SearchBox<LeadHit> label="Buscar lead" find={findLeads} selected={lead} onSelect={(hit) => { setLead(hit); applyLead(hit); }} />
           </div>
           <button type="button" className="btn btn-default" disabled={!lead} onClick={() => applyLead(lead)}><Check size={16} /> Usar dados</button>
         </div>
       </div>
       <div className="col-12 mb-3">
         <span className="d-block mb-1">Buscar cliente</span>
-        <SearchBox<ClientHit> label="Buscar cliente" url="/sales/search-clients" selected={client} onSelect={(hit) => { setClient(hit); if (hit) f.set(quickClear); }} />
+        <SearchBox<ClientHit> label="Buscar cliente" find={findClients} selected={client} onSelect={(hit) => { setClient(hit); if (hit) f.set(quickClear); }} />
       </div>
       <div className="col-12"><span className="d-block mb-1">Cliente rapido</span></div>
       <div className="col-md-4 mb-3">{input("quick_client_name", { placeholder: "Nome", "aria-label": "Cliente rapido: nome", disabled: !!client })}</div>
@@ -382,24 +348,24 @@ export function SalesPage() {
   const lookups = useLookups();
   const filters = useFields({});
   const [applied, setApplied] = useState<Record<string, unknown>>({});
-  const list = useApi<{ data: any[] }>(`/sales${qs(applied)}`);
+  const list = useServerList("/sales", applied);
 
   const badge = (map: Record<string, { label: string; badge: string }>, value: string) => <Badge className={map[value]?.badge ?? "bg-secondary"}>{map[value]?.label ?? value}</Badge>;
 
   const columns: Column<any>[] = [
-    { title: "Código", value: (s) => s.sale_code || s.id, sort: (s) => s.id, cell: (s) => <Link to={`/green_crm/sales/${s.id}`}>{s.sale_code || s.id}</Link> },
-    { title: "Cliente", value: (s) => s.client_name },
-    { title: "Lead", value: (s) => (s.lead_id ? s.lead_code || `GREEN-${s.lead_id}` : "-"), cell: (s) => (s.lead_id ? <Link to={`/green_crm/lead/${s.lead_id}`}>{s.lead_code || `GREEN-${s.lead_id}`}</Link> : "-") },
-    { title: "Operadora", value: (s) => s.operator_name },
-    { title: "Plano", value: (s) => s.plan_registered_name || s.plan_name },
-    { title: "Data venda", value: (s) => formatDate(s.sale_date), sort: (s) => s.sale_date ?? "" },
-    { title: "Valor venda", value: (s) => formatMoney(s.sale_value), sort: (s) => Number(s.sale_value ?? 0), className: "text-end" },
-    { title: "Data implantação", value: (s) => formatDate(s.implantation_date), sort: (s) => s.implantation_date ?? "" },
-    { title: "Fidelidade", value: (s) => formatDate(s.fidelity_until), sort: (s) => s.fidelity_until ?? "" },
-    { title: "Status", value: (s) => SALE_STATUSES[s.status as keyof typeof SALE_STATUSES]?.label ?? s.status, cell: (s) => badge(SALE_STATUSES, s.status) },
-    { title: "Implantação", value: (s) => IMPLANTATION_STATUSES[s.implantation_status as keyof typeof IMPLANTATION_STATUSES]?.label ?? s.implantation_status, cell: (s) => badge(IMPLANTATION_STATUSES, s.implantation_status) },
-    { title: "Checklist", value: (s) => checklistProgress(s.implantation_checklist_completed, s.implantation_checklist_total) },
-    { title: "Contrato", value: (s) => s.contract_number || "-" },
+    { title: "Código", field: "code", value: (s) => s.sale_code || s.id, sort: (s) => s.id, cell: (s) => <Link to={`/green_crm/sales/${s.id}`}>{s.sale_code || s.id}</Link> },
+    { title: "Cliente", field: "client_name", value: (s) => s.client_name },
+    { title: "Lead", field: "lead_code", value: (s) => (s.lead_id ? s.lead_code || `GREEN-${s.lead_id}` : "-"), cell: (s) => (s.lead_id ? <Link to={`/green_crm/lead/${s.lead_id}`}>{s.lead_code || `GREEN-${s.lead_id}`}</Link> : "-") },
+    { title: "Operadora", field: "operator_name", value: (s) => s.operator_name },
+    { title: "Plano", field: "plan", value: (s) => s.plan_registered_name || s.plan_name },
+    { title: "Data venda", field: "sale_date", value: (s) => formatDate(s.sale_date), sort: (s) => s.sale_date ?? "" },
+    { title: "Valor venda", field: "sale_value", value: (s) => formatMoney(s.sale_value), sort: (s) => Number(s.sale_value ?? 0), className: "text-end" },
+    { title: "Data implantação", field: "implantation_date", value: (s) => formatDate(s.implantation_date), sort: (s) => s.implantation_date ?? "" },
+    { title: "Fidelidade", field: "fidelity_until", value: (s) => formatDate(s.fidelity_until), sort: (s) => s.fidelity_until ?? "" },
+    { title: "Status", field: "status", value: (s) => SALE_STATUSES[s.status as keyof typeof SALE_STATUSES]?.label ?? s.status, cell: (s) => badge(SALE_STATUSES, s.status) },
+    { title: "Implantação", field: "implantation_status", value: (s) => IMPLANTATION_STATUSES[s.implantation_status as keyof typeof IMPLANTATION_STATUSES]?.label ?? s.implantation_status, cell: (s) => badge(IMPLANTATION_STATUSES, s.implantation_status) },
+    { title: "Checklist", field: "checklist", value: (s) => checklistProgress(s.implantation_checklist_completed, s.implantation_checklist_total) },
+    { title: "Contrato", field: "contract_number", value: (s) => s.contract_number || "-" },
     {
       title: "Ações",
       className: "option",
@@ -449,7 +415,7 @@ export function SalesPage() {
             <button type="button" className="btn btn-default" onClick={() => { filters.set({ date_from: "", date_to: "", operator_id: "", status: "", implantation_status: "" }); setApplied({}); }}>Limpar</button>
           </div>
         </form>
-        <DataTable columns={columns} rows={list.data?.data} error={list.error} onRefresh={() => list.refetch()} exportName="vendas" tableClass="green-table-sales" />
+        <DataTable columns={columns} server={list} exportName="vendas" tableClass="green-table-sales" />
       </div>
     </Page>
   );

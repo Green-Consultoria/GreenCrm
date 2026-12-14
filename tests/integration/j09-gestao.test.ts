@@ -74,9 +74,11 @@ describe("J09 · reajustes", () => {
 
 describe("J09 · dados pendentes", () => {
   it("classifica por gravidade e cliente e resume por tipo", async () => {
-    const body = (await admin.get("/api/data-quality")).body;
+    const body = (await admin.get("/api/data-quality?tamanho=100")).body;
     expect(body.pending_days).toBe(30);
     const rows: any[] = body.data;
+    // Tudo cabe na página pedida: as contagens abaixo são sobre o conjunto inteiro.
+    expect(rows).toHaveLength(body.total);
     const of = (name: string, type: string) => rows.filter((r) => r.client_name === name && r.type_key === type).map((r) => r.problem);
     expect(of("Bruno Sem Dados", "lead")).toEqual(expect.arrayContaining(["sem quantidade de vidas", "sem proximo follow-up", "sem operadora atual", "sem temperatura", "sem valor pago"]));
     expect(of("Bruno Sem Dados", "client")).toEqual(expect.arrayContaining(["sem CPF/CNPJ", "sem telefone", "sem e-mail"]));

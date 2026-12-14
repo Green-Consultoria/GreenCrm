@@ -1,7 +1,7 @@
 /** R120–R129. O webhook é público (assinado); as demais rotas exigem sessão. */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { FastifyInstance, FastifyReply } from "fastify";
-import { meta, metaEnv, notFound, saveSetting, BusinessError, type Database } from "@green/db";
+import { listResponse, meta, metaEnv, notFound, saveSetting, BusinessError, type Database } from "@green/db";
 import { isPageWebhook, toInt, webhookEvents } from "@green/domain";
 import type { Config } from "../config";
 import { body, done, param, query } from "./util";
@@ -73,7 +73,7 @@ export async function webhookRoutes(app: FastifyInstance, db: Database, config: 
 export function metaRoutes(app: FastifyInstance, db: Database, config: Config) {
   const env = metaEnv(config as Record<string, unknown> as Record<string, string | undefined>);
   app.get("/meta/overview", async () => ({ ...(await meta.overview(db)), token_configured: !!env.accessToken }));
-  app.get("/meta/leads", async (r) => ({ data: await meta.listRaw(db, r.user, query(r)) }));
+  app.get("/meta/leads", async (r) => listResponse(db, r.user, "meta_lead", meta.rawList(r.user, query(r)), query(r)));
   app.get("/meta/leads/:id", async (r) => {
     const lead = await meta.getRaw(db, r.user, param(r));
     if (!lead) throw notFound("Lead não encontrado.");

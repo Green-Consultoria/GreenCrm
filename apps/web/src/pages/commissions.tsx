@@ -6,7 +6,7 @@ import { Activity, Clock, CircleCheck, CircleX, DollarSign, Eye, Gift, RotateCcw
 import { COMMISSION_STATUSES, formatDate, formatMoney, formatNumber, MONTH_NAMES } from "@green/domain";
 import { post, qs } from "../api";
 import { useAbilities } from "../session";
-import { DataTable, type Column } from "../table";
+import { DataTable, useServerList, type Column } from "../table";
 import { Badge, Field, FormModal, IconButton, moneyInput, Options, Page, useAction, useApi, useFields, useLookups, useModal } from "../ui";
 import { SaleModal } from "./sales";
 
@@ -87,25 +87,25 @@ export function CommissionsPage() {
     return () => clearTimeout(timer);
   }, [f.values]);
   const query = qs({ ...filters, sale_id: saleId });
-  const list = useApi<{ data: any[] }>(`/commissions${query}`);
+  const list = useServerList("/commissions", { ...filters, sale_id: saleId });
   const summary = useApi<{ data: Record<string, string> }>(`/commissions/summary${query}`);
 
   const columns: Column<any>[] = [
-    { title: "Competência", value: competence, sort: (c) => c.due_year * 100 + c.due_month },
-    { title: "Cliente", value: (c) => c.client_name },
-    { title: "Venda", value: (c) => c.sale_code },
-    { title: "Operadora", value: (c) => c.operator_name },
-    { title: "Consultor", value: (c) => c.consultant_name },
-    { title: "Plano", value: (c) => c.plan_name },
-    { title: "Valor venda", value: (c) => formatNumber(c.sale_value), sort: (c) => Number(c.sale_value), className: "text-end" },
-    { title: "Tipo", value: (c) => c.commission_type },
-    { title: "Parcela", value: (c) => c.installment_no, className: "text-center" },
-    { title: "%", value: (c) => c.commission_rate, className: "text-end" },
-    { title: "Esperado", value: (c) => formatNumber(c.expected_amount), sort: (c) => Number(c.expected_amount), className: "text-end" },
-    { title: "Recebido", value: (c) => formatNumber(c.received_amount), sort: (c) => Number(c.received_amount), className: "text-end" },
-    { title: "Diferença", value: (c) => formatNumber(c.difference_amount), sort: (c) => Number(c.difference_amount), cell: (c) => (["Cancelado", "Estornado"].includes(c.status) ? <span className="text-off">-</span> : <Difference value={c.difference_amount} />), className: "text-end" },
-    { title: "Status", value: (c) => c.status, cell: (c) => <Badge className={COMMISSION_STATUSES[c.status as keyof typeof COMMISSION_STATUSES] ?? "bg-secondary"}>{c.status}</Badge> },
-    { title: "Pagamento", value: (c) => (c.paid_at ? formatDate(c.paid_at, true) : ""), sort: (c) => c.paid_at ?? "" },
+    { title: "Competência", field: "competence", value: competence, sort: (c) => c.due_year * 100 + c.due_month },
+    { title: "Cliente", field: "client_name", value: (c) => c.client_name },
+    { title: "Venda", field: "sale_code", value: (c) => c.sale_code },
+    { title: "Operadora", field: "operator_name", value: (c) => c.operator_name },
+    { title: "Consultor", field: "consultant_name", value: (c) => c.consultant_name },
+    { title: "Plano", field: "plan_name", value: (c) => c.plan_name },
+    { title: "Valor venda", field: "sale_value", value: (c) => formatNumber(c.sale_value), sort: (c) => Number(c.sale_value), className: "text-end" },
+    { title: "Tipo", field: "commission_type", value: (c) => c.commission_type },
+    { title: "Parcela", field: "installment_no", value: (c) => c.installment_no, className: "text-center" },
+    { title: "%", field: "commission_rate", value: (c) => c.commission_rate, className: "text-end" },
+    { title: "Esperado", field: "expected_amount", value: (c) => formatNumber(c.expected_amount), sort: (c) => Number(c.expected_amount), className: "text-end" },
+    { title: "Recebido", field: "received_amount", value: (c) => formatNumber(c.received_amount), sort: (c) => Number(c.received_amount), className: "text-end" },
+    { title: "Diferença", field: "difference_amount", value: (c) => formatNumber(c.difference_amount), sort: (c) => Number(c.difference_amount), cell: (c) => (["Cancelado", "Estornado"].includes(c.status) ? <span className="text-off">-</span> : <Difference value={c.difference_amount} />), className: "text-end" },
+    { title: "Status", field: "status", value: (c) => c.status, cell: (c) => <Badge className={COMMISSION_STATUSES[c.status as keyof typeof COMMISSION_STATUSES] ?? "bg-secondary"}>{c.status}</Badge> },
+    { title: "Pagamento", field: "paid_at", value: (c) => (c.paid_at ? formatDate(c.paid_at, true) : ""), sort: (c) => c.paid_at ?? "" },
     {
       title: "Ações",
       className: "option",
@@ -166,7 +166,7 @@ export function CommissionsPage() {
             <button type="button" className="btn btn-default btn-sm" onClick={() => setParams({})}>Mostrar todas</button>
           </div>
         )}
-        <DataTable columns={columns} rows={list.data?.data} error={list.error} onRefresh={() => { void list.refetch(); void summary.refetch(); }} tableClass="green-table-commissions" />
+        <DataTable columns={columns} server={list} onRefresh={() => void summary.refetch()} tableClass="green-table-commissions" />
       </div>
     </Page>
   );

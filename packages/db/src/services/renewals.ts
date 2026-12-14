@@ -2,6 +2,7 @@
 import { parseDate, text, toInt } from "@green/domain";
 import { Where, type Db } from "../db";
 import { BusinessError } from "../errors";
+import { all, shownDate, type ListSql } from "../paging";
 import type { Viewer } from "../viewer";
 import { getLead, type Input } from "./leads";
 import { leadWhere, saleWhere } from "./scope";
@@ -18,7 +19,7 @@ export function monthsBetween(from: string, to: string): number[] {
   return [...months];
 }
 
-export function listRenewals(db: Db, viewer: Viewer, filters: Input = {}) {
+export function renewalList(viewer: Viewer, filters: Input = {}): ListSql {
   const inactiveDays = clamp(filters.inactive_days, 30, 365);
   const fidelityDays = clamp(filters.fidelity_days, 90, 730);
   const w = new Where(); // parâmetros compartilhados pelas duas partes do UNION
@@ -88,8 +89,8 @@ export function listRenewals(db: Db, viewer: Viewer, filters: Input = {}) {
   const contact = "left join lateral (select phone_normalized, phone_original from green.client_contacts where client_id=c.id and not deleted and is_primary order by id limit 1) ct on true";
   const where = (clauses: string[]) => clauses.map((c) => ` and (${c})`).join("");
 
-  return db.query(
-    `with fs as (
+  return {
+    sql: `with fs as (
        select distinct on (lead_id) * from green.sales fsales
         where not deleted and lead_id is not null and status not in ('Cancelada','Estornada') and fidelity_until between ${window} and (${linked})
         order by lead_id, fidelity_until, id
@@ -132,11 +133,24 @@ export function listRenewals(db: Db, viewer: Viewer, filters: Input = {}) {
          left join green.plans p on p.id=s.plan_id and not p.deleted
          left join green.profiles u on u.id=s.consultant_id and not u.deleted
         where not s.deleted and s.status not in ('Cancelada','Estornada')${where(sale)}
-     ) rows
-     order by fidelity_until asc nulls last, renewal_month asc nulls first, green.fold(client_name), lead_id, sale_id`,
-    w.params,
-  );
+     ) rows`,
+    params: w.params,
+    order: "x.fidelity_until asc nulls last, x.renewal_month asc nulls first, green.fold(x.client_name), x.lead_id, x.sale_id",
+    tiebreak: "x.lead_id, x.sale_id",
+    search: [
+      "x.client_name", "x.phone_normalized", "x.phone_original", "x.lead_code", "x.operator_name", "x.plan_name", shownDate("x.fidelity_until"),
+      "x.temperature", "x.status_title", "x.owner_name",
+    ],
+    sorts: {
+      client_name: "green.fold(x.client_name)", phone: "x.phone_normalized", lead_code: "x.lead_code", operator_name: "green.fold(x.operator_name)",
+      plan_name: "green.fold(x.plan_name)", current_paid_value: "x.current_paid_value", proposed_value: "x.proposed_value",
+      renewal_month: "x.renewal_month", fidelity_until: "x.fidelity_until", temperature: "x.temperature", status_title: "x.status_title",
+      last_contact_at: "x.last_contact_at", next_followup_at: "x.next_followup_at", owner_name: "green.fold(x.owner_name)",
+    },
+  };
 }
+
+export const listRenewals = (db: Db, viewer: Viewer, filters: Input = {}) => all(db, renewalList(viewer, filters));
 
 /** Um retorno de reajuste aberto por oportunidade: repetir o pedido devolve o que já existe. */
 export async function createRenewalFollowup(db: Db, viewer: Viewer, input: Input): Promise<{ id: number; created: boolean }> {

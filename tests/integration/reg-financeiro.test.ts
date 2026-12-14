@@ -198,7 +198,9 @@ describe("D-016 · painel e ROI conciliam com os registros", () => {
     expect((await dashboard(`operator_id=${bradesco}`)).blocks.commission_by_operator.map((r: any) => r.label)).toEqual(["BRADESCO"]);
     expect((await dashboard("temperature=quente")).data.commission_expected).toBe("0.00");
     // Somando a lista, linha a linha, chega-se ao cartão de recebido.
-    const all = (await admin.get("/api/commissions")).body.data.filter((r: any) => r.status !== "Estornado");
+    const list = (await admin.get("/api/commissions?tamanho=100")).body;
+    expect(list.data).toHaveLength(list.total);
+    const all = list.data.filter((r: any) => r.status !== "Estornado");
     expect(sum(all, "received_amount")).toBe(Number((await dashboard()).data.commission_received));
   });
 

@@ -33,8 +33,9 @@ test("J09 · pendências apontam o lead e anúncios são cadastrados pela tela",
 
   await goTo(page, "Dados Pendentes");
   await page.getByLabel("Buscar na tabela").fill(name);
-  await expect(page.getByRole("row").filter({ hasText: "sem quantidade de vidas" })).toContainText(name);
-  await page.getByRole("row").filter({ hasText: "sem quantidade de vidas" }).getByRole("link", { name: "Abrir lead" }).click();
+  const pending = page.getByRole("row").filter({ hasText: "sem quantidade de vidas" }).filter({ hasText: name });
+  await expect(pending).toHaveCount(1);
+  await pending.getByRole("link", { name: "Abrir lead" }).click();
   await expect(page).toHaveURL(new RegExp(`/green_crm/lead/${id}$`));
 
   await goTo(page, "Gerenciador de anúncios");

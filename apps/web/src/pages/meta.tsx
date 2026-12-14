@@ -3,9 +3,9 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { ArrowLeft, Check, Clock, Copy, Eye, Link2, MessageCircle, RefreshCw, Settings, Share2, TriangleAlert, UserPlus } from "lucide-react";
 import { formatDate } from "@green/domain";
-import { api, post, qs } from "../api";
+import { api, post } from "../api";
 import { useSession } from "../session";
-import { DataTable, type Column } from "../table";
+import { DataTable, useServerList, type Column } from "../table";
 import { Badge, Field, IconButton, Loading, Modal, Options, Page, useAction, useApi, useFields, useFresh, useModal, useToast } from "../ui";
 import { KpiCard } from "./dashboard";
 
@@ -88,7 +88,7 @@ export function MetaLeadsPage() {
   const overview = useApi<Overview>("/meta/overview");
   const filters = useFields({});
   const [syncing, setSyncing] = useState(false);
-  const list = useApi<{ data: any[] }>(`/meta/leads${qs(filters.values)}`);
+  const list = useServerList("/meta/leads", filters.values);
   const { metaSync, admin } = me.abilities;
 
   const sync = async () => {
@@ -103,14 +103,14 @@ export function MetaLeadsPage() {
   const open = (id: number) => modal((close) => <DetailModal id={id} onClose={close} />);
   const captured = (r: any) => r.facebook_created_time || r.imported_at;
   const columns: Column<any>[] = [
-    { title: "Captura", value: (r) => formatDate(captured(r), true), sort: (r) => captured(r) ?? "" },
-    { title: "Nome", value: (r) => r.full_name || "Sem nome", cell: (r) => <button type="button" className="btn btn-link p-0 text-start" onClick={() => open(r.id)}>{r.full_name || "Sem nome"}</button> },
-    { title: "Telefone", value: (r) => r.phone_original || r.phone_normalized || "-" },
-    { title: "Email", value: (r) => r.email || "-" },
-    { title: "Regiao", value: (r) => r.region || "-" },
-    { title: "Campanha", value: (r) => r.campaign_name || "-" },
-    { title: "Formulario", value: (r) => r.form_name || r.facebook_form_id || "-" },
-    { title: "Status", value: (r) => r.process_status, cell: (r) => <Badge className={STATUS_BADGE[r.process_status] ?? "bg-secondary"}>{r.process_status}</Badge> },
+    { title: "Captura", field: "captured", value: (r) => formatDate(captured(r), true), sort: (r) => captured(r) ?? "" },
+    { title: "Nome", field: "full_name", value: (r) => r.full_name || "Sem nome", cell: (r) => <button type="button" className="btn btn-link p-0 text-start" onClick={() => open(r.id)}>{r.full_name || "Sem nome"}</button> },
+    { title: "Telefone", field: "phone", value: (r) => r.phone_original || r.phone_normalized || "-" },
+    { title: "Email", field: "email", value: (r) => r.email || "-" },
+    { title: "Regiao", field: "region", value: (r) => r.region || "-" },
+    { title: "Campanha", field: "campaign_name", value: (r) => r.campaign_name || "-" },
+    { title: "Formulario", field: "form_name", value: (r) => r.form_name || r.facebook_form_id || "-" },
+    { title: "Status", field: "process_status", value: (r) => r.process_status, cell: (r) => <Badge className={STATUS_BADGE[r.process_status] ?? "bg-secondary"}>{r.process_status}</Badge> },
     {
       title: "Lead Green",
       value: (r) => (r.green_lead_id ? `Lead #${r.green_lead_id}` : r.has_lead ? "Vinculado" : r.process_message ? "falha" : "-"),
@@ -183,7 +183,7 @@ export function MetaLeadsPage() {
           <Field label="Campanha" col={3}><select className="form-select" {...filters.bind("campaign_name")}><Options items={(overview.data?.campaigns ?? []).map((c) => ({ id: c, label: c }))} /></select></Field>
           <Field label="Formulario" col={3}><select className="form-select" {...filters.bind("facebook_form_id")}><Options items={overview.data?.forms ?? []} /></select></Field>
         </div>
-        <DataTable columns={columns} rows={list.data?.data} error={list.error} onRefresh={() => list.refetch()} exportName="leads-facebook" />
+        <DataTable columns={columns} server={list} exportName="leads-facebook" />
       </div>
     </Page>
   );

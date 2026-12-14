@@ -3,10 +3,10 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { Calendar, Eye, FileText, MessageCircle, ShoppingCart } from "lucide-react";
 import { formatDate, formatMoney, MONTH_NAMES, temperatureInfo, TEMPERATURES } from "@green/domain";
-import { post, qs } from "../api";
+import { post } from "../api";
 import { useAbilities } from "../session";
-import { DataTable, type Column } from "../table";
-import { Badge, Field, FormModal, IconButton, Options, Page, StatusBadge, TemperatureBadge, useApi, useFields, useLookups, useModal } from "../ui";
+import { DataTable, useServerList, type Column } from "../table";
+import { Badge, Field, FormModal, IconButton, Options, Page, StatusBadge, TemperatureBadge, useFields, useLookups, useModal } from "../ui";
 import { InteractionModal } from "./lead-modals";
 import { QuoteModal } from "./quotes";
 import { SaleModal } from "./sales";
@@ -35,11 +35,12 @@ export function RenewalsPage() {
     const timer = setTimeout(() => setApplied(f.values), 300);
     return () => clearTimeout(timer);
   }, [f.values]);
-  const list = useApi<{ data: any[] }>(`/renewals${qs(applied)}`);
+  const list = useServerList("/renewals", applied);
 
   const columns: Column<any>[] = [
     {
       title: "Cliente",
+      field: "client_name",
       value: (r) => r.client_name,
       cell: (r) => (
         <>
@@ -53,19 +54,19 @@ export function RenewalsPage() {
         </>
       ),
     },
-    { title: "Telefone", value: (r) => r.phone_normalized || r.phone_original || "-" },
-    { title: "Lead", value: (r) => (r.lead_id ? r.lead_code || `LEAD-${r.lead_id}` : "-") },
-    { title: "Operadora atual", value: (r) => r.operator_name || "-" },
-    { title: "Plano atual", value: (r) => r.plan_name || "-" },
-    { title: "Valor pago atual", className: "text-end", value: (r) => formatMoney(r.current_paid_value), sort: (r) => Number(r.current_paid_value ?? 0) },
-    { title: "Valor proposta", className: "text-end", value: (r) => formatMoney(r.proposed_value), sort: (r) => Number(r.proposed_value ?? 0) },
-    { title: "Mês reajuste", className: "text-center", value: (r) => MONTH_NAMES[r.renewal_month ?? 0]?.replace("Marco", "Março") || "-", sort: (r) => r.renewal_month ?? 0 },
-    { title: "Fidelidade até", value: (r) => formatDate(r.fidelity_until), sort: (r) => r.fidelity_until ?? "" },
-    { title: "Temperatura", value: (r) => temperatureInfo(r.temperature).label, cell: (r) => <TemperatureBadge value={r.temperature} /> },
-    { title: "Status", value: (r) => r.status_title || "-", cell: (r) => (r.status_title ? <StatusBadge status={r.status_title} /> : "-") },
-    { title: "Último contato", value: (r) => formatDate(r.last_contact_at, true), sort: (r) => r.last_contact_at ?? "" },
-    { title: "Próximo follow-up", value: (r) => formatDate(r.next_followup_at, true), sort: (r) => r.next_followup_at ?? "" },
-    { title: "Responsável", value: (r) => r.owner_name || "-" },
+    { title: "Telefone", field: "phone", value: (r) => r.phone_normalized || r.phone_original || "-" },
+    { title: "Lead", field: "lead_code", value: (r) => (r.lead_id ? r.lead_code || `LEAD-${r.lead_id}` : "-") },
+    { title: "Operadora atual", field: "operator_name", value: (r) => r.operator_name || "-" },
+    { title: "Plano atual", field: "plan_name", value: (r) => r.plan_name || "-" },
+    { title: "Valor pago atual", field: "current_paid_value", className: "text-end", value: (r) => formatMoney(r.current_paid_value), sort: (r) => Number(r.current_paid_value ?? 0) },
+    { title: "Valor proposta", field: "proposed_value", className: "text-end", value: (r) => formatMoney(r.proposed_value), sort: (r) => Number(r.proposed_value ?? 0) },
+    { title: "Mês reajuste", field: "renewal_month", className: "text-center", value: (r) => MONTH_NAMES[r.renewal_month ?? 0]?.replace("Marco", "Março") || "-", sort: (r) => r.renewal_month ?? 0 },
+    { title: "Fidelidade até", field: "fidelity_until", value: (r) => formatDate(r.fidelity_until), sort: (r) => r.fidelity_until ?? "" },
+    { title: "Temperatura", field: "temperature", value: (r) => temperatureInfo(r.temperature).label, cell: (r) => <TemperatureBadge value={r.temperature} /> },
+    { title: "Status", field: "status_title", value: (r) => r.status_title || "-", cell: (r) => (r.status_title ? <StatusBadge status={r.status_title} /> : "-") },
+    { title: "Último contato", field: "last_contact_at", value: (r) => formatDate(r.last_contact_at, true), sort: (r) => r.last_contact_at ?? "" },
+    { title: "Próximo follow-up", field: "next_followup_at", value: (r) => formatDate(r.next_followup_at, true), sort: (r) => r.next_followup_at ?? "" },
+    { title: "Responsável", field: "owner_name", value: (r) => r.owner_name || "-" },
     {
       title: "Ações",
       className: "option",
@@ -108,7 +109,7 @@ export function RenewalsPage() {
           <div className="col-md-4 mb-3"><label><input {...f.check("only_without_recent_contact")} /> Somente sem contato recente</label></div>
           <Field label="Dias sem contato" col={2}><input className="form-control" type="number" min={1} max={365} {...f.bind("inactive_days")} /></Field>
         </div>
-        <DataTable columns={columns} rows={list.data?.data} rowKey={(r) => `${r.row_source}-${r.lead_id ?? r.sale_id}`} error={list.error} onRefresh={() => list.refetch()} exportName="reajustes" />
+        <DataTable columns={columns} server={list} rowKey={(r) => `${r.row_source}-${r.lead_id ?? r.sale_id}`} exportName="reajustes" />
       </div>
     </Page>
   );
