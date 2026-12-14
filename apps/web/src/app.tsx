@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation } from "react-router";
-import { ChartColumn, DollarSign, FileText, Lock, LogOut, Megaphone, Menu, PanelLeftClose, PanelLeftOpen, RefreshCw, Settings, Share2, UserCog, ShoppingCart, SlidersHorizontal, SquareCheck, SquareKanban, TriangleAlert, Users, type LucideIcon } from "lucide-react";
+import { ChartColumn, ClipboardList, DollarSign, FileText, Lock, LogOut, Megaphone, Menu, PanelLeftClose, PanelLeftOpen, RefreshCw, Settings, Share2, UserCog, ShoppingCart, SlidersHorizontal, SquareCheck, SquareKanban, TriangleAlert, Users, type LucideIcon } from "lucide-react";
 import { ClientSearch } from "./client-search";
 import { useSession } from "./session";
 import { AdsPage, RoiPage } from "./pages/ads";
@@ -12,6 +12,7 @@ import { KanbanPage } from "./pages/kanban";
 import { LeadRecordPage } from "./pages/lead-record";
 import { LeadsPage } from "./pages/leads";
 import { MetaLeadsPage, MetaSettingsPage } from "./pages/meta";
+import { MyDayPage } from "./pages/my-day";
 import { ImportReportPage } from "./pages/import-modal";
 import { UsersPage } from "./pages/users";
 import { PasswordsPage } from "./pages/passwords";
@@ -52,6 +53,7 @@ export function App() {
   // Agrupado por rotina; um grupo sem nada que a pessoa abra não aparece.
   const groups: { title: string; items: Item[] }[] = [
     { title: "Rotina", items: [
+      { to: "/green_crm/my_day", label: "Meu dia", icon: ClipboardList, show: me.abilities.viewCrm },
       { to: "/green_crm", label: "Dashboard", icon: ChartColumn, show: me.abilities.viewCrm },
       { to: "/green_crm/leads", label: "Leads", icon: Users, show: me.abilities.viewCrm },
       { to: "/green_crm/kanban", label: "Funil / Kanban", icon: SquareKanban, show: me.abilities.viewCrm },
@@ -77,7 +79,7 @@ export function App() {
       { to: "/usuarios", label: "Usuários e permissões", icon: UserCog, show: me.abilities.admin },
     ] },
   ].map((group) => ({ ...group, items: group.items.filter((item) => item.show !== false) })).filter((group) => group.items.length);
-  const home = me.abilities.viewCrm ? "/green_crm" : me.abilities.metaView ? "/green_meta_leads" : me.abilities.admin ? "/usuarios" : "/sem-acesso";
+  const home = me.abilities.viewCrm ? "/green_crm/my_day" : me.abilities.metaView ? "/green_meta_leads" : me.abilities.admin ? "/usuarios" : "/sem-acesso";
   const blocked = (location.pathname.startsWith("/green_crm") && !me.abilities.viewCrm) || (location.pathname.startsWith("/green_meta_leads") && !me.abilities.metaView)
     || (location.pathname === "/usuarios" && !me.abilities.admin)
     // O menu só mostra o que a pessoa abre; o endereço digitado à mão recebe o mesmo aviso.
@@ -130,6 +132,7 @@ export function App() {
             <Route path="/" element={<Navigate to={home} replace />} />
             <Route path="/sem-acesso" element={<NoAccess />} />
             <Route path="/green_crm" element={<DashboardPage />} />
+            <Route path="/green_crm/my_day" element={<MyDayPage />} />
             <Route path="/green_crm/index" element={<Navigate to="/green_crm" replace />} />
             <Route path="/green_crm/import_report/:id" element={<ImportReportPage />} />
             <Route path="/usuarios" element={<UsersPage />} />

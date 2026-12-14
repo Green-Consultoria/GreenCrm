@@ -19,6 +19,7 @@ export * as renewals from "./services/renewals";
 export * as quality from "./services/quality";
 export * as ads from "./services/ads";
 export * from "./services/dashboard";
+export * from "./services/my-day";
 export * as passwords from "./services/passwords";
 export * from "./services/consistency";
 export * as users from "./services/users";

@@ -28,7 +28,7 @@ test("sessão vencida avisa e volta ao mesmo endereço; sair não deixa o endere
   await page.getByRole("button", { name: "Sair" }).click();
   await expect(page).toHaveURL(/\/$/);
   await login(page, "equipe@example.test");
-  await expect(page.getByRole("heading", { name: "Green Dashboard" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Meu dia" })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

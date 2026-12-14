@@ -455,6 +455,40 @@ export async function saveInteraction(database: Db, viewer: Viewer, leadId: numb
   });
 }
 
+/**
+ * Retorno marcado na oportunidade: registrar o que aconteceu (e, se for o caso, a próxima data) ou só reagendar.
+ * Sem nova data, o retorno sai da fila.
+ */
+export async function recordFollowup(database: Db, viewer: Viewer, leadId: number, input: Input): Promise<void> {
+  const userId = viewer.id;
+  const subject = String(input.subject ?? "").trim();
+  const next = parseDateTimeInput(input.next_followup_at);
+  if (!subject && !next) throw new BusinessError("Informe o que aconteceu ou a nova data.");
+  await database.tx(async (db) => {
+    const lead = await requireLead(db, viewer, leadId, { lock: true });
+    if (subject) {
+      await db.insert("interactions", { lead_id: leadId, interaction_type: "retorno", subject, description: text(input.description), created_by: userId, updated_by: userId });
+      await db.exec("update green.leads set last_interaction_at=now(), first_contact_at=coalesce(first_contact_at, now()) where id=$1", [leadId]);
+    }
+    await db.exec("update green.leads set next_followup_at=$2, updated_by=$3 where id=$1", [leadId, next, userId]);
+    await audit(db, "lead", leadId, subject ? "followup_done" : "followup_rescheduled", { next_followup_at: lead.next_followup_at }, { next_followup_at: next, subject: subject || null }, userId);
+  });
+}
+
+/** Tarefa encerrada atende o retorno que já venceu até o prazo dela; data marcada para depois continua. */
+export async function settleFollowup(db: Db, taskId: number, userId: number): Promise<void> {
+  const settled = await db.query<{ id: number }>(
+    `update green.leads l set updated_by=$2,
+            next_followup_at=(select min(o.due_date) from green.tasks o where o.lead_id=l.id and not o.deleted and o.status in ('aberta','em_andamento'))
+       from green.tasks done
+      where done.id=$1 and done.status in ('concluida','cancelada') and l.id=done.lead_id
+        and l.next_followup_at <= greatest(done.due_date, now())
+      returning l.id`,
+    [taskId, userId],
+  );
+  for (const lead of settled) await audit(db, "lead", lead.id, "followup_settled", null, { task_id: taskId }, userId);
+}
+
 export const addSystemInteraction = (db: Db, leadId: number, subject: string, description: string, userId: number) =>
   db.insert("interactions", { lead_id: leadId, interaction_type: "system", subject, description, created_by: userId });
 

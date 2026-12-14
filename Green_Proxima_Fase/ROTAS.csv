@@ -35,6 +35,8 @@ DELETE;/api/contacts/:id;LEADS;leads.excluir;Dono ou equipe da oportunidade. Dad
 POST;/api/leads/:id/lives;LEADS;leads.gravar;Dono ou equipe da oportunidade. Dados de cliente compartilhado mínimos;g09-matriz-rotas
 POST;/api/leads/:id/interactions;LEADS;leads.gravar;Dono ou equipe da oportunidade. Dados de cliente compartilhado mínimos;g09-matriz-rotas
 POST;/api/leads/:id/tasks;LEADS;tasks.gravar;Responsável e acesso à oportunidade quando vinculada;g09-matriz-rotas
+POST;/api/leads/:id/followup;LEADS;leads.gravar;Dono ou equipe da oportunidade. Dados de cliente compartilhado mínimos. Registra o retorno ou muda a data;g09-matriz-rotas
+GET;/api/my-day;VIEW;tarefas.ler;Mesmo alcance de oportunidades, tarefas e vendas. Visão de equipe só para quem gerencia ou vê tudo;g09-matriz-rotas
 GET;/api/leads/:id/transfer;TRANSFER;leads.transferir;Alcance da oportunidade e destinatários atribuíveis;g09-matriz-rotas
 POST;/api/leads/:id/transfer;TRANSFER;leads.transferir;Alcance da oportunidade, destinatário atribuível, motivo e versão;g09-matriz-rotas
 POST;/api/tasks/:id/complete;LEADS;tasks.concluir;Responsável e acesso à oportunidade quando vinculada;g09-matriz-rotas

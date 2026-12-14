@@ -53,7 +53,7 @@ test("mudança de acesso pede confirmação, fica no histórico e vale na tela a
   await theirs.getByLabel("Senha").fill(E2E.password);
   await theirs.getByRole("button", { name: "Entrar" }).click();
   // Pelo menu, sem recarregar: a memória da aba é a mesma de antes de sair.
-  await expect(theirs.getByRole("heading", { name: "Green Dashboard" })).toBeVisible();
+  await expect(theirs.getByRole("heading", { name: "Meu dia" })).toBeVisible();
   await goTo(theirs, "Leads");
   await expect(theirs.getByRole("searchbox", { name: "Buscar clientes" })).toHaveValue("");
   await other.close();

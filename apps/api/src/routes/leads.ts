@@ -30,6 +30,10 @@ export function leadRoutes(app: FastifyInstance, db: Database) {
 
   app.post("/leads/:id/lives", async (r) => saved(await leads.saveLife(db, r.user, param(r), body(r)), "Vida salva."));
   app.post("/leads/:id/interactions", async (r) => saved(await leads.saveInteraction(db, r.user, param(r), body(r)), "Interação registrada."));
+  app.post("/leads/:id/followup", async (r) => {
+    await leads.recordFollowup(db, r.user, param(r), body(r));
+    return done("Retorno registrado.");
+  });
   app.post("/leads/:id/tasks", async (r) => saved(await leads.saveLeadTask(db, r.user, param(r), body(r)), "Tarefa criada."));
   app.post("/tasks/:id/complete", async (r) => {
     await tasks.updateTaskStatus(db, r.user, param(r), "concluida", "task_completed");

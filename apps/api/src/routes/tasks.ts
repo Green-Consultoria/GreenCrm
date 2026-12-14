@@ -1,10 +1,11 @@
 import type { FastifyInstance } from "fastify";
-import { scope, tasks, notFound, type Database } from "@green/db";
+import { myDay, scope, tasks, notFound, type Database } from "@green/db";
 import { body, done, param, query, saved } from "./util";
 
 /** R084–R089 e funil R009–R010. Permissões em ../access.ts. */
 export function taskRoutes(app: FastifyInstance, db: Database) {
 
+  app.get("/my-day", async (r) => myDay(db, r.user, query(r)));
   app.get("/tasks", async (r) => ({ data: await tasks.listTasks(db, r.user, query(r)) }));
   app.get("/tasks/options", async (r) => ({
     members: await scope.assignableMembers(db, r.user),

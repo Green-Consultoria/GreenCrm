@@ -7,7 +7,7 @@ test("J01 · admin vê o menu completo e navega", async ({ page }) => {
   const errors = watchErrors(page);
   await login(page);
   await expect(mainMenu(page).getByRole("link", { includeHidden: true })).toHaveText([
-    "Dashboard", "Leads", "Funil / Kanban", "Tarefas e lembretes", "Cotações", "Vendas", "Reajustes", "Comissões", "Grades de comissão",
+    "Meu dia", "Dashboard", "Leads", "Funil / Kanban", "Tarefas e lembretes", "Cotações", "Vendas", "Reajustes", "Comissões", "Grades de comissão",
     "Gerenciador de anúncios", "Leads Meta Ads", "Dados Pendentes", "Banco de senhas", "Configurações", "Usuários e permissões",
   ]);
   await goTo(page, "Grades de comissão");
@@ -20,7 +20,7 @@ test("J01 · admin vê o menu completo e navega", async ({ page }) => {
 test("J01 · consulta: menu, botões e API coerentes", async ({ page, request }) => {
   const errors = watchErrors(page);
   await login(page, "equipe@example.test");
-  await expect(page.getByRole("heading", { name: "Green Dashboard" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Meu dia" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Novo cliente" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Nova venda" })).toHaveCount(0);
   await expect(mainMenu(page).getByRole("link", { name: "Banco de senhas", includeHidden: true })).toHaveCount(0);
@@ -66,7 +66,7 @@ test("J01 · conta inativa não entra", async ({ page }) => {
 test("J01 · sessão revogada bloqueia a próxima operação e volta ao login", async ({ page }, info) => {
   const email = `revogado-${info.project.name}@example.test`;
   await login(page, email);
-  await expect(page.getByRole("heading", { name: "Green Dashboard" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Meu dia" })).toBeVisible();
 
   const db = new pg.Client({ connectionString: `postgres://postgres:postgres@127.0.0.1:${E2E.pgPort}/${E2E.database}` });
   await db.connect();

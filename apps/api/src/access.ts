@@ -95,6 +95,8 @@ export const ACCESS: Record<string, Rule> = {
   "POST /api/leads/:id/lives": LEADS,
   "POST /api/leads/:id/interactions": LEADS,
   "POST /api/leads/:id/tasks": LEADS,
+  "POST /api/leads/:id/followup": LEADS,
+  "GET /api/my-day": VIEW,
   "GET /api/leads/:id/transfer": TRANSFER,
   "POST /api/leads/:id/transfer": TRANSFER,
   "POST /api/tasks/:id/complete": LEADS,

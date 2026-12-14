@@ -57,10 +57,10 @@ const LEAD_COLUMNS = { consultant_id: "l.owner_id", source_id: "l.source_id", op
 const TASK_COLUMNS = { ...LEAD_COLUMNS, consultant_id: (p: string) => `t.responsible_id=${p} or l.owner_id=${p}` };
 
 const SALES_FROM = "from green.sales s left join green.leads l on l.id=s.lead_id and not l.deleted";
-const SALES_LIVE = "not s.deleted and s.status not in ('Cancelada','Estornada')";
-const DONE = "left join green.sale_implantation_checklist done on done.sale_id=s.id and done.item_key='implantacao_concluida' and not done.deleted";
+export const SALES_LIVE = "not s.deleted and s.status not in ('Cancelada','Estornada')";
+export const DONE = "left join green.sale_implantation_checklist done on done.sale_id=s.id and done.item_key='implantacao_concluida' and not done.deleted";
 // O cartão e a lista usam a mesma condição.
-const PENDING_IMPLANTATION = `not (s.status='Implantada' or s.implantation_status='implantada')
+export const PENDING_IMPLANTATION = `not (s.status='Implantada' or s.implantation_status='implantada')
   and case when done.status is null then s.implantation_status in ('nao_iniciada','pendente','em_andamento') else done.status<>'concluido' end`;
 const TASKS_FROM = `from green.tasks t
   left join green.leads l on l.id=t.lead_id and not l.deleted

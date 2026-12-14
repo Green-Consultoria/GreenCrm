@@ -4,7 +4,7 @@ import { Where, type Db, type Row } from "../db";
 import { BusinessError, notFound } from "../errors";
 import type { Viewer } from "../viewer";
 import { audit } from "./audit";
-import { getLead, listLeads, requireLead, validPriority, type Input } from "./leads";
+import { getLead, listLeads, requireLead, settleFollowup, validPriority, type Input } from "./leads";
 import { listStatuses } from "./catalog";
 import { leadWhere, requireAssignee, taskWhere } from "./scope";
 import { isLostStatus, isWonStatus, transitionLead } from "./status";
@@ -106,6 +106,7 @@ export async function saveGeneralTask(database: Db, viewer: Viewer, input: Input
     data.status = id ? validStatus(input.status) : "aberta";
     const taskId = id || (await db.insert("tasks", { ...data, created_by: userId }));
     if (id) await db.update("tasks", id, data);
+    if (old && old.status !== data.status) await settleFollowup(db, taskId, userId);
 
     if (leadId) {
       if (old) {
@@ -126,6 +127,7 @@ export async function updateTaskStatus(database: Db, viewer: Viewer, id: number,
     if (!task) throw notFound("Tarefa invalida.");
     const next = validStatus(status);
     await db.update("tasks", id, { status: next, updated_by: viewer.id });
+    if (task.status !== next) await settleFollowup(db, id, viewer.id);
     if (task.lead_id) await audit(db, "lead", task.lead_id, action, { status: task.status }, { status: next }, viewer.id);
   });
 }

@@ -62,6 +62,7 @@ test("R001 · painel filtra por operadora e abre a importação", async ({ page,
   const errors = watchErrors(page);
   await createLead(request, `Painel Sintético ${info.project.name}`);
   await login(page);
+  await goTo(page, "Dashboard");
   await expect(page.getByRole("heading", { name: "Green Dashboard" })).toBeVisible();
   await expect(page.getByText("Leads no período")).toBeVisible();
   await expect(page.getByRole("region", { name: "Leads por status" })).toContainText("Novo");

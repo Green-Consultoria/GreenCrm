@@ -11,7 +11,7 @@ import { Badge, dateTimeInput, Field, FormModal, IconButton, Modal, Options, Pag
 const options = (record: Record<string, { label: string }>) => Object.entries(record).map(([id, v]) => ({ id, label: v.label }));
 const OPEN = ["aberta", "em_andamento"];
 
-function TaskModal({ id, onClose }: { id?: number; onClose: () => void }) {
+export function TaskModal({ id, onClose }: { id?: number; onClose: () => void }) {
   const meta = useApi<{ members: any[]; leads: any[] }>("/tasks/options");
   const task = useFresh<{ data: any }>(`/tasks/${id}`, !!id);
   if (!meta.data || (id && !task.data)) return <Modal title="Tarefa" onClose={onClose}><div className="modal-body text-off">Carregando…</div></Modal>;
