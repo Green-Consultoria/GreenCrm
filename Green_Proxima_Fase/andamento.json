@@ -251,9 +251,9 @@
     "id": "G32",
     "fase": "05",
     "nome": "Grades de comissão",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_revisao",
+    "evidencia": "docs/evolucao/G32.md; D-073; tests/integration/g32-grades.test.ts; tests/e2e/j29-simulacao.spec.ts",
+    "proxima_acao": "Financeiro decidir os itens 6 a 9 da AUDITORIA."
   },
   {
     "id": "G33",

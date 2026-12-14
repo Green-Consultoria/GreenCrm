@@ -26,13 +26,15 @@ export interface Resolution {
   rule: Row | null;
   schedule: ScheduleItem[];
   multiplier: string | null;
+  /** Parcelas cuja competência passou do mês do calendário (dia 29 a 31). */
+  shifted: string[];
 }
 
 export async function resolveCommission(
   db: Db,
   input: { gradeId: number; saleValue: string; saleDate?: string | null; operatorId: number; operatorName: string | null; productType: string | null; planId: number },
 ): Promise<Resolution> {
-  const result: Resolution = { status: "no_grade", version: null, rule: null, schedule: [], multiplier: null };
+  const result: Resolution = { status: "no_grade", version: null, rule: null, schedule: [], multiplier: null, shifted: [] };
   if (!input.gradeId) return result;
   const saleDate = input.saleDate || (await today(db));
   result.version = await activeVersionForDate(db, input.gradeId, saleDate);
@@ -56,11 +58,50 @@ export async function resolveCommission(
       notes: t.notes,
     };
   });
+  const month = (date: { due_month: number; due_year: number }) => date.due_year * 12 + date.due_month;
+  result.shifted = templates
+    .filter((t) => month(competence(addMonths(saleDate, t.due_offset_months))) !== month(competence(saleDate)) + Number(t.due_offset_months))
+    .map((t) => (t.installment_label as string | null) || `${t.installment_no}ª`);
   result.multiplier =
     (rule.total_multiplier as string | null) ??
     templates.reduce((sum, t) => sum.plus(t.commission_rate ?? 0), new Decimal(0)).toFixed(4);
   return { ...result, status: "ok" };
 }
+
+const CRITERIA: Record<string, string> = { plan: "operadora e plano", type: "operadora e tipo de produto", operator: "operadora", name: "nome da operadora em texto livre" };
+
+export const criterionLabel = (rule: Row): string => CRITERIA[rule.matched_by as string] ?? "-";
+
+/** G32: o que explica a escolha da versão e da regra. Nada aqui entra em cálculo. */
+export function resolutionNotes({ version, rule, shifted }: Resolution): string[] {
+  const notes: string[] = [];
+  if (version && version.same_start > 1) notes.push(`${version.same_start} versões ativas vigentes começam na mesma data: vale a cadastrada por último.`);
+  if (!rule) return notes;
+  if (rule.candidates > 1) notes.push(`${rule.candidates} regras atendem ao mesmo critério: vale a cadastrada primeiro.`);
+  if (rule.matched_by === "operator" && (rule.plan_id || rule.product_type)) {
+    notes.push("A regra aplicada foi cadastrada para outro plano ou tipo de produto: vale por ser a primeira regra da operadora.");
+  }
+  if (rule.lives_range_text) notes.push(`A faixa de vidas da regra (${rule.lives_range_text}) é só descritiva: o cálculo não a confere.`);
+  if (shifted.length) notes.push(`Parcela(s) ${shifted.join(", ")}: o dia da venda não existe no mês esperado e a competência passa para o mês seguinte, como no sistema anterior.`);
+  return notes;
+}
+
+/** A regra de onde saíram as parcelas da venda, preferindo a da versão congelada. */
+export const appliedRule = (db: Db, saleId: number) =>
+  db.one(
+    `select g.name as grade_name, v.version_name, v.valid_from, v.valid_until, coalesce(o.name, r.operator_name_text) as operator_name,
+            coalesce(r.product_name, p.name, r.product_type) as product_name, r.deleted as removed
+       from green.sales s
+       join green.commission_rules r on r.id in (
+              select i.commission_rule_id from green.commission_installments i where i.sale_id=s.id and not i.deleted and i.status <> 'Cancelado')
+       join green.commission_grade_versions v on v.id=r.grade_version_id
+       join green.commission_grades g on g.id=v.grade_id
+       left join green.operators o on o.id=r.operator_id
+       left join green.plans p on p.id=r.plan_id
+      where s.id=$1
+      order by (r.grade_version_id = s.commission_grade_version_id) is true desc, r.id desc limit 1`,
+    [saleId],
+  );
 
 // ---- Agenda da venda ----
 
@@ -257,6 +298,13 @@ export async function generateFromGrade(database: Db, saleId: number, gradeId: n
 
     const schedule = (await generateForSale(db, saleId, resolved.schedule, userId))!;
     const count = scheduleCount(schedule);
+    // Recalcular usa a versão vigente na data da venda: se ela não for a congelada, a mensagem diz.
+    const previous: number | null = sale.commission_grade_version_id;
+    let change = "";
+    if (previous && previous !== versionId) {
+      const before = await db.one("select version_name from green.commission_grade_versions where id=$1", [previous]);
+      change = ` A versão da grade mudou de "${before?.version_name ?? previous}" para "${resolved.version!.version_name}".`;
+    }
     await db.update("sales", saleId, {
       commission_grade_id: gradeId,
       commission_grade_version_id: versionId,
@@ -265,8 +313,8 @@ export async function generateFromGrade(database: Db, saleId: number, gradeId: n
       updated_by: userId,
     });
     await audit(db, "sale", saleId, "commission_generated_from_grade", null,
-      { grade_id: gradeId, grade_version_id: versionId, rule_id: ruleId, multiplier: resolved.multiplier, ...schedule }, userId);
-    return { status: "ok", count, details: scheduleDetails(schedule), multiplier: resolved.multiplier, version_id: versionId, rule_id: ruleId };
+      { grade_id: gradeId, grade_version_id: versionId, previous_version_id: previous, rule_id: ruleId, multiplier: resolved.multiplier, ...schedule }, userId);
+    return { status: "ok", count, details: scheduleDetails(schedule) + change, multiplier: resolved.multiplier, version_id: versionId, rule_id: ruleId };
   });
 }
 

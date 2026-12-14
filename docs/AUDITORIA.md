@@ -48,7 +48,7 @@ Cada item tem teste de regressão em `tests/integration/` (ou `tests/e2e/` quand
 | 2 | Migração ensaiada só com dados sintéticos (tabelas do RISE, cifra do CodeIgniter e fuso são premissas). | Ensaio com cópia real antes da virada ([MIGRACAO.md](MIGRACAO.md)). |
 | 3 | A1 depende do `amr` do Supabase: conferido no código-fonte dele, não num projeto real. | Item 4 da homologação. |
 | 4 | Administrador pode redefinir o acesso de outra pessoa e entrar como ela (D-023). O sistema não exige segundo fator. | Poucos administradores; MFA no provedor de e-mail; a troca fica na auditoria. |
-| 5 | Listas sem paginação no servidor. Medido aqui com 20 mil leads: lista e funil com 25 MB antes da compressão (0,3 s no servidor) e "dados pendentes" com 44 MB (0,75 s). O funil desenha todos os cartões no navegador. | Paginar quando a base passar de alguns milhares de leads. |
+| 5 | Listas sem paginação no servidor: resolvido no G39. Com 100 mil leads, reajustes e dados pendentes do administrador ainda passam da meta. | [evolucao/G39.md](evolucao/G39.md). |
 | 6 | "Sincronizar" do Meta roda dentro do pedido: formulários grandes podem estourar o tempo do provedor. | Janela de dias curta; o webhook é o caminho normal. |
 | 7 | Sem limite de requisições nas rotas autenticadas e no webhook (o login é do Supabase). | Limite na borda, se houver abuso. |
 | 8 | Planilha de até 10 MB pode expandir muito na memória. | Só quem tem permissão de importar envia. |
@@ -65,6 +65,12 @@ Cada item tem teste de regressão em `tests/integration/` (ou `tests/e2e/` quand
 3. Aceitar uma cotação leva o lead para "Proposta aceita"/"Negociação" mesmo que já esteja vendido.
 4. Investimento, impressões, leads, vendas, comissão prevista e ROI dos anúncios são digitados; ao lado, a tela mostra o que os registros dizem.
 5. Excluir um lead mantém as vendas e tarefas dele.
+6. Venda no dia 29, 30 ou 31: a parcela de um mês sem esse dia passa para o seguinte, que pode ficar com duas e o
+   anterior sem nenhuma (a simulação avisa).
+7. Sem regra para o plano ou o tipo da venda, vale a primeira regra cadastrada da operadora, mesmo que seja de
+   outro plano (a simulação avisa).
+8. A faixa de vidas das regras de comissão não entra no cálculo.
+9. Recalcular usa a versão da grade vigente na data da venda, e não a que ficou congelada nela (a mensagem avisa).
 
 ## Desvio do plano
 

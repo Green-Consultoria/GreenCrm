@@ -3,11 +3,12 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, CircleCheck, CirclePlus, CircleX, DollarSign, Eye, List, Pencil, RefreshCw, Repeat, Search, Upload } from "lucide-react";
-import { addMonths, checklistProgress, CHECKLIST_STATUSES, competence, formatDate, formatMoney, formatNumber, IMPLANTATION_STATUSES, MONTH_NAMES, modalRatesFromMultiplier, parseMoney, SALE_STATUSES } from "@green/domain";
+import { addMonths, checklistProgress, CHECKLIST_STATUSES, competence, formatDate, formatMoney, IMPLANTATION_STATUSES, MONTH_NAMES, modalRatesFromMultiplier, parseMoney, SALE_STATUSES } from "@green/domain";
 import { api, post, qs } from "../api";
 import { useAbilities, useSession } from "../session";
 import { DataTable, useServerList, type Column } from "../table";
 import { ImportModal } from "./import-modal";
+import { CommissionPreview } from "./commission-preview";
 import { SearchBox } from "../search-box";
 import { Badge, entries, Field, FormModal, IconButton, Modal, moneyInput, Options, Page, useAction, useFields, useFresh, useLookups, useModal, useToast, type Lookups, offered } from "../ui";
 
@@ -281,20 +282,7 @@ function SaleForm({ title, data, leadId, lookups, onClose }: { title: string; da
       <div className="col-md-3 mb-3 d-flex align-items-center">
         <button type="button" className="btn btn-default w-100" onClick={() => loadPreview()}><Search size={16} /> Prever comissão</button>
       </div>
-      {preview && (
-        <div className="col-12">
-          <div className={`alert ${preview.status === "ok" ? "alert-success" : "alert-warning"}`} data-testid="commission-preview">
-            {preview.status !== "ok" ? (preview.message || "Sem previsão.") : (
-              <>
-                <strong>Versão:</strong> {preview.version_name} · <strong>Total:</strong> {preview.multiplier}
-                <ul className="mb-0 mt-1">
-                  {preview.rows.map((row: any) => <li key={row.installment_no}>{row.label} ({row.competence}): {row.rate} → R$ {formatNumber(row.expected)}</li>)}
-                </ul>
-              </>
-            )}
-          </div>
-        </div>
-      )}
+      {preview && <div className="col-12"><CommissionPreview preview={preview} /></div>}
       <Field label="Bônus manual" col={6}>{input("bonus_amount", { placeholder: "R$ 0,00", inputMode: "decimal" })}</Field>
       <Field label="Multiplicador manual" col={6}>{input("total_commission_multiplier", { placeholder: "Use só sem grade" })}</Field>
       </>)}

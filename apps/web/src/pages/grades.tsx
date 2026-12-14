@@ -1,10 +1,11 @@
 /** Grades, versões e regras de comissão (lista, view_commission_grade, view_commission_grade_version e modais). */
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { ArrowLeft, Ban, CirclePlus, CircleX, Copy, List, Pencil } from "lucide-react";
+import { ArrowLeft, Ban, Calculator, CirclePlus, CircleX, Copy, List, Pencil } from "lucide-react";
 import { formatDate, multiplierPercent } from "@green/domain";
 import { post } from "../api";
 import { useSession } from "../session";
+import { SimulateModal } from "./commission-preview";
 import { DataTable, type Column } from "../table";
 import { Badge, Field, FormModal, IconButton, Loading, Modal, Options, Page, useAction, useApi, useFields, useFresh, useLookups, useModal, type Lookups, offered } from "../ui";
 
@@ -134,7 +135,10 @@ export function GradePage() {
       {({ grade, versions }) => (
         <Page
           title={<><Link to="/green_crm/commission_grades" className="text-off me-2" aria-label="Voltar para as grades"><ArrowLeft size={18} /></Link>{grade.name}{grade.partner_name ? ` (${grade.partner_name})` : ""}</>}
-          actions={manage && <button type="button" className="btn btn-primary" onClick={() => modal((close) => <VersionModal gradeId={id} onClose={close} />)}><CirclePlus size={16} /> Nova versão</button>}
+          actions={<>
+            <button type="button" className="btn btn-default" onClick={() => modal((close) => <SimulateModal gradeId={id} onClose={close} />)}><Calculator size={16} /> Simular comissão</button>
+            {manage && <button type="button" className="btn btn-primary" onClick={() => modal((close) => <VersionModal gradeId={id} onClose={close} />)}><CirclePlus size={16} /> Nova versão</button>}
+          </>}
         >
           <div className="green-crm-content-panel">
             <div className="text-off mb-2">Versões da grade. Cada venda usa a versão vigente na data da venda e a congela; alterar/criar versões não muda vendas antigas.</div>
@@ -268,7 +272,10 @@ export function VersionPage() {
       {({ version, rules }) => (
         <Page
           title={<><Link to={`/green_crm/commission_grade/${version.grade_id}`} className="text-off me-2" aria-label="Voltar para a grade"><ArrowLeft size={18} /></Link>Regras: {version.grade_name} / {version.version_name}</>}
-          actions={manage && <button type="button" className="btn btn-primary" onClick={() => modal((close) => <RuleModal versionId={id} onClose={close} />)}><CirclePlus size={16} /> Nova regra</button>}
+          actions={<>
+            <button type="button" className="btn btn-default" onClick={() => modal((close) => <SimulateModal gradeId={version.grade_id} onClose={close} />)}><Calculator size={16} /> Simular comissão</button>
+            {manage && <button type="button" className="btn btn-primary" onClick={() => modal((close) => <RuleModal versionId={id} onClose={close} />)}><CirclePlus size={16} /> Nova regra</button>}
+          </>}
         >
           <div className="green-crm-content-panel">
             <div className="text-off mb-2">

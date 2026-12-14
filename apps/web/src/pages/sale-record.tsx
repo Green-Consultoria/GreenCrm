@@ -5,6 +5,7 @@ import { ArrowLeft, DollarSign, Eye, Pencil } from "lucide-react";
 import { formatDate, formatMoney, IMPLANTATION_STATUSES, SALE_STATUSES } from "@green/domain";
 import { useAbilities } from "../session";
 import { Badge, Grid, Loading, show, SimpleTable, StatusBadge, useApi, useModal } from "../ui";
+import { AppliedRule } from "./commission-preview";
 import { Checklist, CommissionGenerationModal, SaleModal } from "./sales";
 
 const badge = (map: Record<string, { label: string; badge: string }>, value: string) => <Badge className={map[value]?.badge ?? "bg-secondary"}>{map[value]?.label ?? value}</Badge>;
@@ -91,6 +92,7 @@ export function SaleRecordPage() {
               </Section>
               {access.commissions && (
                 <Section title="Comissões">
+                  {data.commission_rule && <AppliedRule rule={data.commission_rule} multiplier={sale.total_commission_multiplier} />}
                   <SimpleTable
                     head={["Parcela", "Competência", "Tipo", "Esperado", "Recebido", "Status"]}
                     empty="Nenhuma parcela gerada."

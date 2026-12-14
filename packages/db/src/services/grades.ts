@@ -266,28 +266,35 @@ export async function inactivateRule(db: Db, id: number, userId: number): Promis
 
 // ---- Resolução (green_commission_resolve) ----
 
+/** same_start: quantas versões vigentes começam no mesmo dia da escolhida (empate, G32). */
 export const activeVersionForDate = (db: Db, gradeId: number, date: string) =>
   db.one(
-    `select * from green.commission_grade_versions
+    `select *, (count(*) over (partition by valid_from))::int as same_start from green.commission_grade_versions
       where not deleted and status='Ativa' and grade_id=$1
         and (valid_from is null or valid_from<=$2::date) and (valid_until is null or valid_until>=$2::date)
       order by valid_from desc nulls last, id desc limit 1`,
     [gradeId, date],
   );
 
-/** operadora+plano > operadora+tipo > operadora > nome textual. Em cada tentativa, o menor ID ativo. */
+/**
+ * operadora+plano > operadora+tipo > operadora > nome textual. Em cada tentativa, o menor ID ativo.
+ * matched_by diz o nível que decidiu; candidates, quantas regras estavam empatadas nele.
+ */
 export async function findMatchingRule(db: Db, versionId: number, operatorId: number, operatorName: string | null, productType: string | null, planId: number): Promise<Row | null> {
-  const attempts: [string, unknown[]][] = [];
-  if (operatorId && planId) attempts.push(["operator_id=$2 and plan_id=$3", [operatorId, planId]]);
-  if (operatorId && productType) attempts.push(["operator_id=$2 and green.fold(product_type)=green.fold($3)", [operatorId, productType]]);
-  if (operatorId) attempts.push(["operator_id=$2", [operatorId]]);
-  if (operatorName) attempts.push(["green.contains(operator_name_text, $2)", [operatorName]]);
-  for (const [condition, params] of attempts) {
+  const attempts: [RuleMatch, string, unknown[]][] = [];
+  if (operatorId && planId) attempts.push(["plan", "operator_id=$2 and plan_id=$3", [operatorId, planId]]);
+  if (operatorId && productType) attempts.push(["type", "operator_id=$2 and green.fold(product_type)=green.fold($3)", [operatorId, productType]]);
+  if (operatorId) attempts.push(["operator", "operator_id=$2", [operatorId]]);
+  if (operatorName) attempts.push(["name", "green.contains(operator_name_text, $2)", [operatorName]]);
+  for (const [matchedBy, condition, params] of attempts) {
     const row = await db.one(
-      `select * from green.commission_rules where not deleted and status='Ativo' and grade_version_id=$1 and ${condition} order by id limit 1`,
+      `select *, (count(*) over ())::int as candidates from green.commission_rules
+        where not deleted and status='Ativo' and grade_version_id=$1 and ${condition} order by id limit 1`,
       [versionId, ...params],
     );
-    if (row) return row;
+    if (row) return { ...row, matched_by: matchedBy };
   }
   return null;
 }
+
+export type RuleMatch = "plan" | "type" | "operator" | "name";

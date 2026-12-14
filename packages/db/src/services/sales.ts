@@ -7,7 +7,8 @@ import {
 import { likeTerm, Where, type Db, type Row } from "../db";
 import { BusinessError, notFound } from "../errors";
 import { audit, logChanges } from "./audit";
-import { cancelFutureInstallments, CANCELLED_SALE, generateFromGrade, listInstallments, resolveCommission, today } from "./commissions";
+import { appliedRule, cancelFutureInstallments, CANCELLED_SALE, criterionLabel, generateFromGrade, listInstallments, resolutionNotes, resolveCommission, today } from "./commissions";
+import { getRule } from "./grades";
 import { findExistingClient, flagClientMatches, type Incoming } from "./identity";
 import { addSystemInteraction, clientCode, getLead, pageLeads } from "./leads";
 import { checklist, ensureChecklist, isImplanted, syncImplantation } from "./implantation";
@@ -127,6 +128,7 @@ export async function saleRecord(db: Db, viewer: Viewer, id: number) {
     lead: lead ? { id: lead.id, lead_code: lead.lead_code, owner_name: lead.owner_name, archived: !!lead.deleted } : null,
     ...(await checklist(db, viewer, id)),
     commissions: access.commissions ? await listInstallments(db, viewer, { sale_id: id }) : [],
+    commission_rule: access.commissions ? await appliedRule(db, id) : null,
     audit: access.audit
       ? await db.query(
           `select a.*, nullif(trim(u.first_name || ' ' || u.last_name), '') as user_name from green.audit_logs a
@@ -450,7 +452,25 @@ export async function previewCommission(db: Db, input: Input) {
     rate: item.commission_rate,
     expected: item.expected_amount ?? "0.00",
   }));
-  return { status: "ok", version_name: resolved.version!.version_name as string, multiplier: resolved.multiplier, message: `${rows.length} parcela(s) prevista(s).`, rows };
+  const version = resolved.version!;
+  const rule = (await getRule(db, resolved.rule!.id))!;
+  return {
+    status: "ok",
+    version_name: version.version_name as string,
+    multiplier: resolved.multiplier,
+    message: `${rows.length} parcela(s) prevista(s).`,
+    rows,
+    // G32: o que foi aplicado, para conferir antes de gravar.
+    valid_from: version.valid_from as string | null,
+    valid_until: version.valid_until as string | null,
+    rule: {
+      operator: (rule.operator_display_name ?? null) as string | null,
+      product: (rule.product_name ?? rule.plan_registered_name ?? rule.product_type ?? null) as string | null,
+      criterion: criterionLabel(resolved.rule!),
+    },
+    total: rows.reduce((sum, row) => sum.plus(row.expected), new Decimal(0)).toFixed(2),
+    notes: resolutionNotes(resolved),
+  };
 }
 
 export async function recalculateCommission(database: Db, viewer: Viewer, id: number): Promise<string> {
