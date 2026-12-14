@@ -59,3 +59,5 @@ Outros comportamentos herdados que pedem decisão estão em [AUDITORIA.md](AUDIT
 | D-050 | Mudança de tela (plano de produto) | A tela inicial é o painel de indicadores. | A tela inicial é "Meu dia"; o painel continua no mesmo endereço, no menu como "Dashboard". |
 | D-051 | Mudança de regra (F13) | Concluir a tarefa não altera o próximo follow-up da oportunidade. | Encerrar a tarefa baixa o retorno vencido até o prazo dela (ou passa para a próxima tarefa aberta); data posterior continua. |
 | D-052 | Acréscimo | O follow-up só muda pelo formulário do lead. | Na fila, concluir o retorno registra uma interação e pode marcar a próxima data; reagendar muda só a data. Ambos auditados. |
+| D-053 | Mudança de tela (plano de produto) | Onze abas em linha; o responsável e o próximo contato só no resumo. | As mesmas onze em cinco grupos, "Necessidade" ao lado de "Resumo", com resumo persistente acima delas. |
+| D-054 | Acréscimo | Registrar interação não mexe no próximo contato. | O formulário aceita a data do próximo retorno, opcional. |
