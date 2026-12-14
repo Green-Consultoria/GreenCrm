@@ -114,6 +114,17 @@ describe("conferência pré-deploy", () => {
     expect(checks.map((c) => c.name)).toContain("RLS ligada em todas as tabelas");
   });
 
+  it("avisa enquanto alguém segue com o alcance geral herdado da virada", async () => {
+    const warned = async () => (await preflight(env(), jwks)).find((c) => c.name === "alcance por carteira revisado")!;
+    expect((await warned()).level).toBe("ok");
+    const id = (await t.owner.one(
+      `insert into green.profiles (email, first_name, scopes, scopes_inherited) values ('herdado@example.test', 'Herdado', '{"carteira":"all"}', true) returning id`,
+    ))!.id;
+    expect(await warned()).toMatchObject({ level: "aviso", detail: expect.stringContaining("1 pessoa(s)") });
+    await t.owner.query("update green.profiles set scopes_inherited = false where id = $1", [id]);
+    expect((await warned()).level).toBe("ok");
+  });
+
   it("acusa o dono do banco, o login trocado, a chave errada do cofre e o Supabase sem chaves", async () => {
     expect(failed(await preflight(env({ DATABASE_URL: t.url }), jwks))).toEqual(["login postgres é restrito"]);
     expect(failed(await preflight(env({ DATABASE_URL: workerUrl }), jwks))).toEqual(["login worker_login pertence a green_api"]);

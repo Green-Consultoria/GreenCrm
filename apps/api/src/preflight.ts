@@ -55,6 +55,14 @@ async function checkDatabase(db: Database, config: Config, report: Report) {
   const unreadable = secrets.filter((s) => !cipher || cipher.decrypt(s.encrypted_password, s.id) === null).length;
   report(!unreadable, `cofre legível (${secrets.length} senha(s))`, `${unreadable} sem chave em VAULT_KEYS`);
 
+  // Quem veio do sistema antigo entra com alcance geral: liberar dados reais sem rever isso expõe todas as carteiras.
+  const inherited = (await db.one(
+    `select count(*)::int as total from green.profiles p left join green.access_roles r on r.id = p.role_id and not r.deleted
+      where p.status = 'active' and not p.deleted and not p.is_admin and p.user_type = 'staff'
+        and ((p.scopes <> '{}' and p.scopes_inherited) or (p.scopes = '{}' and coalesce(r.scopes_inherited, false)))`,
+  ))!.total as number;
+  report(!inherited, "alcance por carteira revisado", `${inherited} pessoa(s) com alcance geral herdado; revise em Usuários e acessos antes de liberar`, "aviso");
+
   const found = await consistency(db);
   if (!found.length) report(true, "dados consistentes", "");
   for (const item of found) report(false, item.name, `${item.count} caso(s), ids ${item.ids.join(", ")}${item.count > item.ids.length ? "…" : ""}`, "aviso");
