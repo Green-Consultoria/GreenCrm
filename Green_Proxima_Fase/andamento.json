@@ -187,9 +187,9 @@
     "id": "G24",
     "fase": "03",
     "nome": "Funil comercial",
-    "estado": "em_curso",
-    "evidencia": "D-035; tests/integration/g-jornada.test.ts",
-    "proxima_acao": "Totais, cartões paginados e alternativa ao arraste."
+    "estado": "em_revisao",
+    "evidencia": "docs/evolucao/G24.md; D-065; tests/integration/g24-funil.test.ts; tests/e2e/j03-funil.spec.ts",
+    "proxima_acao": "Revisão visual do funil com a operação."
   },
   {
     "id": "G25",

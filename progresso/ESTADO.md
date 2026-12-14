@@ -33,7 +33,10 @@ como regressão.
 G22 e G23 em revisão (migração 0012; docs/evolucao/G22.md e G23.md). Unidade e integração: 367 aprovados.
 Navegador: 113 aprovados e 1 pulado.
 
-Depois, na ordem de EXECUCAO.md: G24 (funil), G25 (agenda), G26 (qualidade cadastral), G27 (cadastros),
+G24 em revisão (docs/evolucao/G24.md). G25 em curso: tests/integration/g25-agenda.test.ts escrito; falta
+implementar visões, reagendamento com motivo, conclusão sem repetição e retorno pela ficha.
+
+Depois, na ordem de EXECUCAO.md: G26 (qualidade cadastral), G27 (cadastros),
 G28 (comparador), G29 (conversão; fecha F07), G30 (implantação; F09) e G31 (reajustes; F11, F12). F07, F09 e
 F11 são P0 em aberto: nada deve ser publicado antes deles.
 

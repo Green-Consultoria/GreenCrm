@@ -14,7 +14,7 @@ import { SaleModal } from "./sales";
 const KANBAN_PAGE = 15;
 const KANBAN_MAX = 300;
 
-interface ColumnData { id: number; title: string; isWon: boolean; isLost: boolean; leads: any[]; total: number }
+interface ColumnData { id: number; title: string; isWon: boolean; isLost: boolean; leads: any[]; total: number; value: string }
 
 function LostReasonModal({ onClose, onConfirm }: { onClose: () => void; onConfirm: (reason: string) => Promise<{ message?: string }> }) {
   const f = useFields({});
@@ -54,6 +54,7 @@ function KanbanColumn({ column, search, columns, moving, dragged, over, onDrag, 
   const delta = moving ? (moving.to === column.id ? 1 : 0) - (moving.lead.status_id === column.id ? 1 : 0) : 0;
   const total = loaded.total + delta;
   const hidden = total - leads.length;
+  const value = Number(column.value) + delta * Number(moving?.lead.proposed_value ?? 0);
 
   return (
     <section
@@ -63,7 +64,10 @@ function KanbanColumn({ column, search, columns, moving, dragged, over, onDrag, 
       onDragLeave={() => onOver(false)}
       onDrop={(e: DragEvent) => { e.preventDefault(); onOver(false); if (dragged) onMove(dragged, column); }}
     >
-      <div className="green-kanban-column-header"><span>{column.title}</span><span className="green-kanban-count">{total}</span></div>
+      <div className="green-kanban-column-header">
+        <div>{column.title}<div className="green-kanban-value">{formatMoney(value)} em propostas</div></div>
+        <span className="green-kanban-count">{total}</span>
+      </div>
       <div className="green-kanban-list">
         {leads.map((lead) => (
           <article
@@ -138,11 +142,11 @@ export function KanbanPage() {
   const move = async (lead: any, target: ColumnData, reason = "") => {
     setMoving({ lead, to: target.id });
     try {
-      const result = await post("/kanban/move", { lead_id: lead.id, status_id: target.id, lost_reason: reason });
-      await queryClient.invalidateQueries();
-      return result;
+      return await post("/kanban/move", { lead_id: lead.id, status_id: target.id, from_status_id: lead.status_id, lost_reason: reason });
     } finally {
-      setMoving(null); // recusada ou sem rede: o cartão volta ao que o servidor tem
+      // Gravada, recusada ou em conflito: o quadro volta a ser o que o servidor tem.
+      await queryClient.invalidateQueries();
+      setMoving(null);
     }
   };
 

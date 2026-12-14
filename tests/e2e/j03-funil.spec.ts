@@ -41,3 +41,27 @@ test("J03 · perda exige motivo, Vendido direto é recusado e o histórico não 
   expect(changes[0].description).toContain("Motivo da perda: Preço");
   expect(errors).toEqual([]);
 });
+
+test("J03 · tela desatualizada não leva o cartão que outra pessoa já moveu", async ({ page, request }, info) => {
+  const errors = watchErrors(page);
+  const name = `Funil Conflito ${info.project.name}`;
+  const { id, session } = await createLead(request, name);
+  await login(page);
+  await goTo(page, "Funil / Kanban");
+
+  const column = (title: string) => page.getByRole("region", { name: title, exact: true });
+  const card = column("Novo").getByRole("article").filter({ hasText: name });
+  await expect(card).toBeVisible();
+  await expect(column("Novo")).toContainText("em propostas");
+
+  // Outra pessoa move o cartão enquanto o quadro está aberto.
+  const statuses = (await session.get("/lookups")).statuses;
+  const statusId = statuses.find((s: any) => s.title === "Negociação").id;
+  expect((await session.post("/kanban/move", { lead_id: id, status_id: statusId })).status).toBe(200);
+
+  await card.getByRole("combobox", { name: `Mover ${name} para` }).selectOption({ label: "Em atendimento" });
+  await expect(page.getByText("Esta oportunidade já saiu desta etapa. O quadro foi atualizado.")).toBeVisible();
+  await expect(column("Negociação").getByRole("article").filter({ hasText: name })).toBeVisible();
+  await expect(column("Em atendimento").getByRole("article").filter({ hasText: name })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

@@ -5,7 +5,7 @@ import { BusinessError, notFound } from "../errors";
 import { all, shownDate, type ListSql } from "../paging";
 import type { Viewer } from "../viewer";
 import { audit } from "./audit";
-import { findLeadIds, getLead, pageLeads, requireLead, settleFollowup, validPriority, type Input } from "./leads";
+import { findLeadIds, getLead, pageLeads, proposedByStatus, requireLead, settleFollowup, validPriority, type Input } from "./leads";
 import { listStatuses } from "./catalog";
 import { requireAssignee, taskWhere } from "./scope";
 import { isLostStatus, isWonStatus, transitionLead } from "./status";
@@ -173,18 +173,23 @@ export async function kanban(db: Db, viewer: Viewer, input: Input = {}) {
   const only = toInt(input.status_id);
   if (only) return column(only, toInt(input.limite) || KANBAN_PAGE);
   const statuses = await listStatuses(db);
+  const values = await proposedByStatus(db, viewer, found);
   return {
     columns: await Promise.all(statuses.map(async (s) => ({
-      id: s.id, title: s.title, isWon: isWonStatus(s), isLost: isLostStatus(s), ...(await column(s.id, KANBAN_PAGE)),
+      id: s.id, title: s.title, isWon: isWonStatus(s), isLost: isLostStatus(s), value: values.get(s.id) ?? "0", ...(await column(s.id, KANBAN_PAGE)),
     }))),
   };
 }
 
-export async function updateLeadStatus(database: Db, viewer: Viewer, leadId: number, statusId: number, lostReason: unknown) {
+export async function updateLeadStatus(database: Db, viewer: Viewer, leadId: number, statusId: number, lostReason: unknown, fromStatusId = 0) {
   if (!leadId || !statusId) throw new BusinessError("Lead ou status invalido.");
   return database.tx(async (db) => {
     const lead = await requireLead(db, viewer, leadId, { lock: true });
     const oldStatusId: number = lead.status_id ?? 0;
+    // O quadro manda a etapa que mostrava: se o cartão já saiu dela para outra, nada é gravado.
+    if (fromStatusId && fromStatusId !== oldStatusId && statusId !== oldStatusId) {
+      throw new BusinessError("Esta oportunidade já saiu desta etapa. O quadro foi atualizado.", 409);
+    }
     const { changed } = await transitionLead(db, lead, statusId, lostReason, viewer.id);
     return { message: changed ? "Status atualizado." : "Status mantido.", lead_id: leadId, status_id: statusId, old_status_id: oldStatusId };
   });

@@ -29,7 +29,7 @@ export function taskRoutes(app: FastifyInstance, db: Database) {
   app.get("/kanban", async (r) => tasks.kanban(db, r.user, query(r)));
   app.post("/kanban/move", async (r) => {
     const input = body(r);
-    const result = await tasks.updateLeadStatus(db, r.user, Number(input.lead_id) || 0, Number(input.status_id) || 0, input.lost_reason);
+    const result = await tasks.updateLeadStatus(db, r.user, Number(input.lead_id) || 0, Number(input.status_id) || 0, input.lost_reason, Number(input.from_status_id) || 0);
     return { success: true, ...result };
   });
 }

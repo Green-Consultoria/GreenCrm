@@ -124,6 +124,16 @@ function decodeCursor(value: unknown, sort: string, dir: string): Cursor | null 
   throw new BusinessError("Página inválida. Volte ao início da lista.");
 }
 
+/** Soma das propostas por etapa, no mesmo recorte e na mesma busca das listas. */
+export async function proposedByStatus(db: Db, viewer: Viewer, found: number[] | null) {
+  const w = leadFilters(viewer, {}, found);
+  const rows = await db.query<{ status_id: number; value: string }>(
+    `select l.status_id, coalesce(sum(l.proposed_value),0)::text as value ${LEAD_COUNT_FROM} where not l.deleted${w.and()} group by l.status_id`,
+    w.params,
+  );
+  return new Map(rows.map((r) => [r.status_id, r.value]));
+}
+
 /** Lista paginada: o total e a página respeitam o mesmo recorte; vazios vão para o fim; o id desempata. */
 export async function pageLeads(db: Db, viewer: Viewer, filters: Input = {}, options: { max?: number; found?: number[] | null } = {}) {
   const sort = Object.hasOwn(LEAD_SORTS, String(filters.sort)) ? (String(filters.sort) as keyof typeof LEAD_SORTS) : "id";
