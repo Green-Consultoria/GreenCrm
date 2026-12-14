@@ -33,10 +33,9 @@ como regressão.
 G22 e G23 em revisão (migração 0012; docs/evolucao/G22.md e G23.md). Unidade e integração: 367 aprovados.
 Navegador: 113 aprovados e 1 pulado.
 
-G24 a G29 em revisão (docs/evolucao/G24.md a G29.md; migrações 0013 a 0015). F07 fechado na entrega local.
+G24 a G30 em revisão (docs/evolucao/G24.md a G30.md; migrações 0013 a 0016). F07 e F09 fechados na entrega local.
 
-Em curso: G30 (implantação; F09). Depois G31 (reajustes; F11, F12). F09 e F11 são P0 em aberto: nada deve ser
-publicado antes deles.
+Em curso: G31 (reajustes; F11, F12). F11 é P0 em aberto: nada deve ser publicado antes dele.
 
 ## Decisões reversíveis da fase 3
 1. Alcance por domínio (carteira, vendas, financeiro): nenhum, próprios, equipes gerenciadas, todos. Cargo,

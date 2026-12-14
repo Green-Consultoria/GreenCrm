@@ -30,6 +30,12 @@ export const CHECKLIST_ITEMS = [
 
 export const CHECKLIST_STATUSES = { pendente: "Pendente", concluido: "Concluído", nao_aplica: "Não se aplica" } as const;
 
+/** Item que declara a conclusão: sempre obrigatório e só vale como "Concluído". */
+export const FINAL_ITEM = "implantacao_concluida";
+/** F09: padrão conservador até a área comercial confirmar; só a carteirinha, que vem depois, fica de fora. */
+export const DEFAULT_REQUIRED_ITEMS: string[] = CHECKLIST_ITEMS.map(([key]) => key).filter((key) => key !== "carteirinha_enviada");
+export const itemSatisfied = (key: string, status: string) => status === "concluido" || (status === "nao_aplica" && key !== FINAL_ITEM);
+
 export const checklistProgress = (completed: number, total: number) => `${completed}/${total > 0 ? total : CHECKLIST_ITEMS.length} concluído`;
 
 export const QUOTE_STATUSES = {

@@ -251,6 +251,7 @@ input, select, textarea { color-scheme: light; }
 .green-sale-summary { background: var(--bg-muted); border: 1px solid var(--border-soft); border-radius: var(--radius-md); display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 14px; padding: 12px; }
 .green-sale-summary span { color: var(--text-muted); display: block; font-size: 12px; }
 .green-sale-summary strong { display: block; overflow-wrap: anywhere; }
+@media (min-width: 768px) { .green-checklist { min-width: 880px; } }
 .green-quote-tools { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
 .green-option-switch { display: none; flex-wrap: wrap; gap: 6px; }
 @media (max-width: 768px) {

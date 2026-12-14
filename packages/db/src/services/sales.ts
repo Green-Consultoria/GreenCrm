@@ -1,7 +1,7 @@
 /** Porte de Green_sales e do checklist de implantação (R027–R029, R034–R044). */
 import { Decimal } from "decimal.js";
 import {
-  can, CHECKLIST_ITEMS, CHECKLIST_STATUSES, digits, multiplierText, normalizeDocument, normalizeEmail, normalizePhone,
+  can, digits, multiplierText, normalizeDocument, normalizeEmail, normalizePhone,
   parseDate, parseMoney, round, text, toInt,
 } from "@green/domain";
 import { likeTerm, Where, type Db, type Row } from "../db";
@@ -10,6 +10,7 @@ import { audit, logChanges } from "./audit";
 import { cancelFutureInstallments, CANCELLED_SALE, generateFromGrade, listInstallments, resolveCommission, today } from "./commissions";
 import { findExistingClient, flagClientMatches, type Incoming } from "./identity";
 import { addSystemInteraction, clientCode, getLead, pageLeads } from "./leads";
+import { checklist, ensureChecklist, isImplanted, syncImplantation } from "./implantation";
 import { COMMISSION_NOTE, listQuotes, listSales } from "./queries";
 import { clientWhere, financeWhere, guardClient, guardFinance, guardSale, requireAssignee, teamOf } from "./scope";
 import { markLeadAsSold } from "./status";
@@ -146,7 +147,6 @@ function financeProbe(viewer: Viewer, saleId: number): [string, unknown[]] {
 // ---- Gravação ----
 
 const SALE_STATUS = ["Vendida", "Implantacao pendente", "Implantada", "Cancelada", "Estornada"];
-const IMPLANTATION = ["nao_iniciada", "pendente", "em_andamento", "implantada", "cancelada"];
 const oneOf = (value: unknown, allowed: string[], fallback: string) => (allowed.includes(String(value)) ? String(value) : fallback);
 
 /** _create_quick_client: reaproveita o cadastro da mesma pessoa; contato dividido vira suspeita na triagem. */
@@ -188,16 +188,6 @@ function notesWithManualFields(notes: string, input: Input): string {
   if (multiplier) lines.push(`Multiplicador de comissao total informado: ${multiplier}`);
   if (bonus) lines.push(`Bonus informado: ${bonus}`);
   return lines.length ? `${notes}\n\n${lines.join("\n")}`.trim() : notes;
-}
-
-export async function ensureChecklist(db: Db, saleId: number, userId: number): Promise<void> {
-  for (const [key, title] of CHECKLIST_ITEMS) {
-    await db.exec(
-      `insert into green.sale_implantation_checklist (sale_id, item_key, title, status, created_by, updated_by)
-       values ($1,$2,$3,'pendente',$4,$4) on conflict (sale_id, item_key, deleted) do nothing`,
-      [saleId, key, title, userId],
-    );
-  }
 }
 
 const AUDITED = [
@@ -267,12 +257,23 @@ export async function saveSale(database: Db, viewer: Viewer, input: Input, { can
     }
 
     const saleDate = parseDate(input.sale_date);
-    const implantationDate = parseDate(input.implantation_date);
+    // Campo de data não enviado fica como está: a tela só manda quando a pessoa muda.
+    const implantationDate = input.implantation_date === undefined ? (old?.implantation_date ?? null) : parseDate(input.implantation_date);
     const fidelityUntil = parseDate(input.fidelity_until);
     const saleValue = parseMoney(input.sale_value);
     const planId = toInt(input.plan_id);
     const operatorId = toInt(input.operator_id);
-    const implantationStatus = oneOf(input.implantation_status, IMPLANTATION, "nao_iniciada");
+    // F09: a implantação vem do checklist. O formulário só decide se a venda segue em vigor ou é cancelada.
+    const asked = oneOf(input.status, SALE_STATUS, old?.status ?? "Vendida");
+    const cancelled = CANCELLED_SALE.includes(asked);
+    const wasCancelled = !!old && CANCELLED_SALE.includes(old.status);
+    const kept = !!old && !cancelled && !wasCancelled;
+    if (!cancelled && !(old && isImplanted(old)) && (input.status === "Implantada" || input.implantation_status === "implantada")) {
+      throw new BusinessError("A implantação é concluída pelo checklist da venda.");
+    }
+    const status = cancelled ? asked : kept ? old!.status : "Vendida";
+    const implantationStatus = cancelled ? "cancelada" : kept ? old!.implantation_status
+      : wasCancelled || input.implantation_status === "pendente" ? "pendente" : "nao_iniciada";
 
     // Tudo numa transação: uma validação que falhe não deixa o cliente rápido órfão.
     let clientId = toInt(input.client_id);
@@ -330,7 +331,7 @@ export async function saveSale(database: Db, viewer: Viewer, input: Input, { can
       consultant_id: consultantId,
       implantation_owner_id: implantationOwner,
       team_id: old && consultantId === old.consultant_id ? old.team_id : (lead?.team_id ?? (await teamOf(db, consultantId))),
-      status: oneOf(input.status, SALE_STATUS, "Vendida"),
+      status,
       implantation_status: implantationStatus,
       // Quem não vê as observações comerciais também não as apaga ao salvar.
       notes: viewer.scopes.carteira === "none" && old
@@ -345,8 +346,6 @@ export async function saveSale(database: Db, viewer: Viewer, input: Input, { can
     const hasInstallments = !!id && !!(await db.one(
       "select 1 from green.commission_installments where sale_id=$1 and not deleted and status <> 'Cancelado' limit 1", [id]));
     const gradeChanged = !!gradeId && (!id || (old?.commission_grade_id ?? 0) !== gradeId);
-    const cancelled = CANCELLED_SALE.includes(data.status);
-    const wasCancelled = !!old && CANCELLED_SALE.includes(old.status);
     if (gradeChanged && hasInstallments && !cancelled && !canRecalculate) {
       throw new BusinessError("Trocar a grade desta venda recalcula as comissões: é preciso a permissão de recalcular.", 403);
     }
@@ -359,6 +358,9 @@ export async function saveSale(database: Db, viewer: Viewer, input: Input, { can
     } else {
       saveId = await createSale(db, { ...data, request_id: requestId }, userId);
     }
+
+    // Venda reativada volta a valer o que o checklist mostra.
+    if (wasCancelled && !cancelled) await syncImplantation(db, saveId, userId);
 
     // Só gera na criação ou quando a grade muda: venda existente não muda sozinha.
     let message = "Venda salva com sucesso.";
@@ -439,60 +441,5 @@ export async function recalculateCommission(database: Db, viewer: Viewer, id: nu
     return result.status === "ok"
       ? `${result.count} parcela(s) recalculada(s). Parcelas já recebidas foram preservadas.${result.details}`
       : "Recalculado, mas nenhuma regra compatível foi encontrada. Configure manualmente.";
-  });
-}
-
-// ---- Checklist de implantação ----
-
-const CHECKLIST_SELECT = `select k.*, nullif(trim(u.first_name || ' ' || u.last_name), '') as completed_by_name
-  from green.sale_implantation_checklist k left join green.profiles u on u.id=k.completed_by`;
-const ORDER = CHECKLIST_ITEMS.map(([key]) => key);
-
-export async function checklist(db: Db, viewer: Viewer, saleId: number) {
-  await guardSale(db, viewer, saleId, { message: "Venda não encontrada." });
-  await ensureChecklist(db, saleId, viewer.id);
-  const items = await db.query(`${CHECKLIST_SELECT} where not k.deleted and k.sale_id=$1 order by array_position($2::text[], k.item_key::text), k.id`, [saleId, ORDER]);
-  const completed = items.filter((i) => i.status === "concluido").length;
-  return { items, progress: { completed, total: items.length || CHECKLIST_ITEMS.length } };
-}
-
-async function syncImplantation(db: Db, saleId: number, userId: number): Promise<void> {
-  const sale = await db.one("select * from green.sales where id=$1 for update", [saleId]);
-  if (!sale || ["Cancelada", "Estornada"].includes(sale.status)) return;
-  const items = await db.query("select item_key, status from green.sale_implantation_checklist where sale_id=$1 and not deleted", [saleId]);
-  const finished = items.some((i) => i.item_key === "implantacao_concluida" && i.status === "concluido");
-  const started = items.some((i) => i.status !== "pendente");
-  const data: Row = { updated_by: userId };
-  if (finished) {
-    data.status = "Implantada";
-    data.implantation_status = "implantada";
-    if (!sale.implantation_date) data.implantation_date = await today(db);
-  } else {
-    data.implantation_status = started ? "em_andamento" : "pendente";
-    if (sale.status === "Implantada") data.status = "Implantacao pendente";
-  }
-  await db.update("sales", saleId, data);
-}
-
-export async function updateChecklistItem(database: Db, viewer: Viewer, id: number, statusInput: unknown, notes: unknown): Promise<number> {
-  const userId = viewer.id;
-  return database.tx(async (db) => {
-    const item = await db.one(
-      `select k.* from green.sale_implantation_checklist k join green.sales s on s.id=k.sale_id and not s.deleted
-        where k.id=$1 and not k.deleted for update of k`,
-      [id],
-    );
-    if (!item) throw new BusinessError("Item de implantação inválido.");
-    await guardSale(db, viewer, item.sale_id, { message: "Item de implantação inválido." });
-    const status = String(statusInput ?? "");
-    if (!Object.hasOwn(CHECKLIST_STATUSES, status)) throw new BusinessError("Status de implantação inválido.");
-    await db.exec(
-      `update green.sale_implantation_checklist set status=$2, notes=$3, updated_by=$4,
-         completed_at=case when $2='concluido' then now() end, completed_by=case when $2='concluido' then $4::integer end
-       where id=$1`,
-      [id, status, text(notes), userId],
-    );
-    await syncImplantation(db, item.sale_id, userId);
-    return item.sale_id as number;
   });
 }

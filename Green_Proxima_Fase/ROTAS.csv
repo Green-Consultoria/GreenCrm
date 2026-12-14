@@ -21,10 +21,12 @@ GET;/api/settings/statuses;VIEW;settings.ler;Catálogo permitido. Escrita admini
 GET;/api/settings/operators;VIEW;settings.ler;Catálogo permitido. Escrita administrativa;g09-matriz-rotas
 GET;/api/settings/plans;VIEW;settings.ler;Catálogo permitido. Escrita administrativa;g09-matriz-rotas
 GET;/api/settings/deadlines;VIEW;configuracoes.ler;Parâmetros sem dado de cliente;g09-matriz-rotas
+GET;/api/settings/implantation;VIEW;configuracoes.ler;Parâmetros sem dado de cliente;g09-matriz-rotas
 POST;/api/settings/statuses;SETTINGS;settings.gravar;Catálogo permitido. Escrita administrativa;g09-matriz-rotas
 POST;/api/settings/operators;SETTINGS;settings.gravar;Catálogo permitido. Escrita administrativa;g09-matriz-rotas
 POST;/api/settings/plans;SETTINGS;settings.gravar;Catálogo permitido. Escrita administrativa;g09-matriz-rotas
 POST;/api/settings/deadlines;SETTINGS;configuracoes.gravar;Validação do expediente e auditoria;g09-matriz-rotas
+POST;/api/settings/implantation;SETTINGS;configuracoes.gravar;Itens válidos do checklist e auditoria;g09-matriz-rotas
 GET;/api/leads;VIEW;leads.ler;Dono ou equipe da oportunidade. Dados de cliente compartilhado mínimos;g09-matriz-rotas
 GET;/api/leads/export;EXPORT;leads.exportar;Mesmo recorte da lista. Registra quem exportou e quantas linhas;g09-matriz-rotas
 GET;/api/leads/:id;VIEW;leads.ler;Dono ou equipe da oportunidade. Dados de cliente compartilhado mínimos. Excluída só com historico=1 e permissão de auditoria;g09-matriz-rotas
@@ -71,6 +73,7 @@ GET;/api/sales/:id/checklist;VIEW;sales.ler;Consultor e equipe da venda. Checkli
 POST;/api/sales/preview-commission;VIEW_COMMISSIONS;commissions.ler;Via venda e autorização financeira. Preservar consultor histórico e acesso à venda;g09-matriz-rotas
 POST;/api/sales;SALES;sales.gravar;Criar e editar: alcance da venda. Cliente, oportunidade, cotação e opção conferidos como pais. Trocar grade com parcelas exige recalcular. Consultor precisa ser atribuível;g09-matriz-rotas
 POST;/api/sales/:id/cancel;SALES;sales.cancelar;Consultor e equipe da venda. Checklist herda venda;g09-matriz-rotas
+POST;/api/sales/:id/reopen-implantation;SALES;sales.editar;Consultor e equipe da venda. Motivo obrigatório e auditoria;g09-matriz-rotas
 POST;/api/checklist/:id;SALES;sales.gravar;Consultor e equipe da venda. Checklist herda venda;g09-matriz-rotas
 POST;/api/sales/:id/recalculate;RECALCULATE;sales.recalcular;Consultor e equipe da venda. Checklist herda venda;g09-matriz-rotas
 GET;/api/commissions;VIEW_COMMISSIONS;commissions.ler;Via venda e autorização financeira. Preservar consultor histórico;g09-matriz-rotas

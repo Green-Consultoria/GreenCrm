@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Check, CircleCheck, CirclePlus, CircleX, DollarSign, Eye, List, Pencil, RefreshCw, Repeat, Search, Upload } from "lucide-react";
 import { addMonths, checklistProgress, CHECKLIST_STATUSES, competence, formatDate, formatMoney, formatNumber, IMPLANTATION_STATUSES, MONTH_NAMES, modalRatesFromMultiplier, parseMoney, SALE_STATUSES } from "@green/domain";
 import { api, post, qs } from "../api";
-import { useSession } from "../session";
+import { useAbilities, useSession } from "../session";
 import { DataTable, useServerList, type Column } from "../table";
 import { ImportModal } from "./import-modal";
 import { SearchBox } from "../search-box";
@@ -16,13 +16,15 @@ const IMPLANTATION_OPTIONS = Object.entries(IMPLANTATION_STATUSES).map(([id, s])
 
 // ---- Checklist ----
 
-function ChecklistRow({ item, onSaved }: { item: any; onSaved: (data: any) => void }) {
+function ChecklistRow({ item, members, onSaved }: { item: any; members: { id: number; label: string }[]; onSaved: (data: any) => void }) {
   const toast = useToast();
   const [status, setStatus] = useState<string>(item.status);
   const [notes, setNotes] = useState<string>(item.notes ?? "");
+  const [assignee, setAssignee] = useState<string>(String(item.assignee_id ?? ""));
+  const [due, setDue] = useState<string>(item.due_date ?? "");
   const save = async () => {
     try {
-      const result = await post(`/checklist/${item.id}`, { status, notes });
+      const result = await post(`/checklist/${item.id}`, { status, notes, assignee_id: assignee, due_date: due });
       toast(result.message);
       onSaved(result);
     } catch (e) {
@@ -31,31 +33,78 @@ function ChecklistRow({ item, onSaved }: { item: any; onSaved: (data: any) => vo
   };
   return (
     <tr>
-      <td><strong>{item.title}</strong><div className="text-off small">{item.item_key}</div></td>
-      <td><select className="form-select" aria-label={`Status: ${item.title}`} value={status} onChange={(e) => setStatus(e.target.value)}><Options blank={false} items={entries(CHECKLIST_STATUSES)} /></select></td>
-      <td><textarea className="form-control" rows={2} aria-label={`Nota: ${item.title}`} value={notes} onChange={(e) => setNotes(e.target.value)} /></td>
-      <td>{item.status === "concluido" ? <>{formatDate(item.completed_at, true)}<br /><span className="text-off">{item.completed_by_name || "-"}</span></> : "-"}</td>
-      <td className="text-center"><IconButton title={`Salvar item: ${item.title}`} onClick={save}><CircleCheck size={16} /></IconButton></td>
+      <td data-green-label="Item"><div><strong>{item.title}</strong><div className="small">{item.required ? <span className="badge bg-warning">Obrigatório</span> : <span className="text-off">Opcional</span>}</div></div></td>
+      <td data-green-label="Status"><select className="form-select" aria-label={`Status: ${item.title}`} value={status} onChange={(e) => setStatus(e.target.value)}><Options blank={false} items={entries(CHECKLIST_STATUSES)} /></select></td>
+      <td data-green-label="Responsável"><select className="form-select" aria-label={`Responsável: ${item.title}`} value={assignee} onChange={(e) => setAssignee(e.target.value)}><Options items={members} /></select></td>
+      <td data-green-label="Prazo">
+        <div>
+          <input className="form-control" type="date" aria-label={`Prazo: ${item.title}`} value={due} onChange={(e) => setDue(e.target.value)} />
+          {item.overdue && <div className="text-danger small">Vencido</div>}
+        </div>
+      </td>
+      <td data-green-label="Nota"><textarea className="form-control" rows={2} aria-label={`Nota: ${item.title}`} placeholder="Pendência ou observação" value={notes} onChange={(e) => setNotes(e.target.value)} /></td>
+      <td data-green-label="Conclusão"><div>{item.status === "concluido" ? <>{formatDate(item.completed_at, true)}<br /><span className="text-off">{item.completed_by_name || "-"}</span></> : "-"}</div></td>
+      <td className="option text-center"><IconButton title={`Salvar item: ${item.title}`} onClick={save}><CircleCheck size={16} /></IconButton></td>
     </tr>
+  );
+}
+
+type ChecklistData = {
+  items: any[]; progress: { completed: number; total: number }; missing: string[];
+  implanted: boolean; cancelled: boolean; implantation_status: string;
+  reopenings: { created_at: string; user_name: string | null; reason: string; previous_date: string | null }[];
+};
+
+function ReopenModal({ saleId, onClose }: { saleId: number; onClose: () => void }) {
+  const [reason, setReason] = useState("");
+  return (
+    <FormModal title="Reabrir implantação" size="md" submitLabel="Reabrir" onClose={onClose} onSubmit={() => post(`/sales/${saleId}/reopen-implantation`, { reason })}>
+      <Field label="Motivo" hint="A data de implantação atual fica registrada junto com o motivo.">
+        <textarea className="form-control" rows={3} required value={reason} onChange={(e) => setReason(e.target.value)} />
+      </Field>
+    </FormModal>
   );
 }
 
 export function Checklist({ saleId }: { saleId: number }) {
   const queryClient = useQueryClient();
-  const list = useFresh<{ items: any[]; progress: { completed: number; total: number } }>(`/sales/${saleId}/checklist`);
+  const list = useFresh<ChecklistData>(`/sales/${saleId}/checklist`);
+  const lookups = useLookups();
+  const may = useAbilities();
+  const modal = useModal();
   if (!list.data) return <div className="text-off">Carregando…</div>;
+  const { items, progress, missing, implanted, cancelled, reopenings } = list.data;
+  const members = (lookups.data?.members ?? []).map((m) => ({ id: m.id, label: m.name }));
   return (
     <div>
       <div className="d-flex justify-content-between align-items-center mb-2">
         <strong>Checklist de implantação</strong>
-        <span className="badge bg-info">{checklistProgress(list.data.progress.completed, list.data.progress.total)}</span>
+        <span className="badge bg-info">{checklistProgress(progress.completed, progress.total)}</span>
       </div>
+      {implanted && !cancelled && (
+        <div className="alert alert-success d-flex flex-wrap gap-2 align-items-center justify-content-between">
+          <span>Implantação concluída. Para voltar um item obrigatório, reabra informando o motivo.</span>
+          {may.manageSales && <button type="button" className="btn btn-default btn-sm" onClick={() => modal((close) => <ReopenModal saleId={saleId} onClose={close} />)}><RefreshCw size={14} /> Reabrir implantação</button>}
+        </div>
+      )}
+      {!implanted && !cancelled && missing.length > 0 && <p className="text-off">Para concluir a implantação faltam: {missing.join(", ")}.</p>}
       <div className="table-responsive">
-        <table className="table table-bordered mb-0">
-          <thead><tr><th>Item</th><th>Status</th><th>Nota</th><th>Conclusão</th><th>Ação</th></tr></thead>
-          <tbody>{list.data.items.map((item) => <ChecklistRow key={`${item.id}-${item.status}-${item.completed_at}`} item={item} onSaved={() => queryClient.invalidateQueries()} />)}</tbody>
+        <table className="table table-bordered mb-0 green-card-table green-checklist">
+          <thead><tr><th>Item</th><th>Status</th><th>Responsável</th><th>Prazo</th><th>Nota</th><th>Conclusão</th><th>Ação</th></tr></thead>
+          <tbody>
+            {items.map((item) => (
+              <ChecklistRow key={[item.id, item.status, item.completed_at, item.assignee_id, item.due_date, item.notes, item.required].join("|")} item={item} members={members} onSaved={() => queryClient.invalidateQueries()} />
+            ))}
+          </tbody>
         </table>
       </div>
+      {reopenings.length > 0 && (
+        <ul className="list-unstyled mt-2 mb-0" aria-label="Reaberturas">
+          {reopenings.map((r) => (
+            <li key={r.created_at}>Reaberta em {formatDate(r.created_at, true)} por {r.user_name || "-"}: {r.reason} <span className="text-off">Data anterior: {formatDate(r.previous_date)}.</span></li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -132,9 +181,14 @@ function SaleForm({ title, data, leadId, lookups, onClose }: { title: string; da
     contract_number: sale.contract_number ?? "",
     commission_grade_id: sale.commission_grade_id ?? "",
     status: sale.status ?? "Vendida",
-    implantation_status: sale.implantation_status ?? "nao_iniciada",
     notes: sale.notes ?? "",
   });
+  // A implantação é do checklist; o formulário só diz se a venda segue em vigor.
+  const contract = useFresh<ChecklistData>(`/sales/${sale.id}/checklist`, !!sale.id);
+  const implantation = contract.data?.implantation_status ?? sale.implantation_status ?? "nao_iniciada";
+  const live = !sale.status || ["Cancelada", "Estornada"].includes(sale.status) ? "Vendida" : sale.status;
+  // O que estava na tela ao abrir: o checklist pode mudar a venda enquanto a janela continua aberta.
+  const [opened] = useState(() => ({ live, implantationDate: (sale.implantation_date ?? "") as string }));
   const quickClear = { quick_client_name: "", quick_client_phone: "", quick_client_email: "", quick_client_document: "" };
 
   const applyLead = (hit: LeadHit | null) => {
@@ -170,6 +224,9 @@ function SaleForm({ title, data, leadId, lookups, onClose }: { title: string; da
       onSubmit={async () => {
         const result = await post("/sales", {
           ...f.values,
+          // Só vai quando a pessoa muda: a conclusão pelo checklist não é sobrescrita por um valor antigo.
+          implantation_date: f.values.implantation_date === opened.implantationDate ? undefined : f.values.implantation_date,
+          implantation_status: sale.id ? undefined : sale.implantation_status,
           id: sale.id,
           request_id: sale.id ? undefined : requestId,
           quote_id: sale.quote_id,
@@ -241,8 +298,10 @@ function SaleForm({ title, data, leadId, lookups, onClose }: { title: string; da
       <Field label="Bônus manual" col={6}>{input("bonus_amount", { placeholder: "R$ 0,00", inputMode: "decimal" })}</Field>
       <Field label="Multiplicador manual" col={6}>{input("total_commission_multiplier", { placeholder: "Use só sem grade" })}</Field>
       </>)}
-      <Field label="Status" col={6}><select className="form-select" {...f.bind("status")}><Options blank={false} items={Object.keys(SALE_STATUSES).map((s) => ({ id: s, label: s }))} /></select></Field>
-      <Field label="Implantacao" col={6}><select className="form-select" {...f.bind("implantation_status")}><Options blank={false} items={IMPLANTATION_OPTIONS} /></select></Field>
+      <Field label="Status" col={6}><select className="form-select" {...f.bind("status")}><Options blank={false} items={[[opened.live, live], ["Cancelada", "Cancelada"], ["Estornada", "Estornada"]].map(([id, shown]) => ({ id: id!, label: SALE_STATUSES[shown as keyof typeof SALE_STATUSES]?.label ?? shown! }))} /></select></Field>
+      <Field label="Implantacao" col={6} hint="Definida pelo checklist de implantação.">
+        <input className="form-control" readOnly value={IMPLANTATION_STATUSES[implantation as keyof typeof IMPLANTATION_STATUSES]?.label ?? implantation} />
+      </Field>
       <Field label="Observacoes"><textarea className="form-control" rows={3} {...f.bind("notes")} /></Field>
       <div className="col-12">
         {sale.id ? <Checklist saleId={sale.id} /> : <div className="alert alert-info mb-0">O checklist de implantação será gerado ao salvar a venda.</div>}
@@ -386,6 +445,7 @@ export function SalesPage() {
     { title: "Status", field: "status", value: (s) => SALE_STATUSES[s.status as keyof typeof SALE_STATUSES]?.label ?? s.status, cell: (s) => badge(SALE_STATUSES, s.status) },
     { title: "Implantação", field: "implantation_status", value: (s) => IMPLANTATION_STATUSES[s.implantation_status as keyof typeof IMPLANTATION_STATUSES]?.label ?? s.implantation_status, cell: (s) => badge(IMPLANTATION_STATUSES, s.implantation_status) },
     { title: "Checklist", field: "checklist", value: (s) => checklistProgress(s.implantation_checklist_completed, s.implantation_checklist_total) },
+    { title: "Pendência", value: (s) => [s.next_item_title, s.next_item_due && `até ${formatDate(s.next_item_due)}`, s.next_item_assignee].filter(Boolean).join(" · ") || "-" },
     { title: "Contrato", field: "contract_number", value: (s) => s.contract_number || "-" },
     {
       title: "Ações",

@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { commissions, listResponse, notFound, queries, quotes, sales, scope, type Database } from "@green/db";
+import { commissions, implantation, listResponse, notFound, queries, quotes, sales, scope, type Database } from "@green/db";
 import { can, toInt } from "@green/domain";
 import { body, done, param, query, saved } from "./util";
 
@@ -45,11 +45,14 @@ export function commerceRoutes(app: FastifyInstance, db: Database) {
   app.post("/sales/:id/cancel", async (r) => done(await sales.cancelSale(db, r.user, param(r))));
   app.post("/sales/preview-commission", async (r) => ({ success: true, ...(await sales.previewCommission(db, body(r))) }));
   app.post("/sales/:id/recalculate", async (r) => done(await sales.recalculateCommission(db, r.user, param(r))));
-  app.get("/sales/:id/checklist", async (r) => sales.checklist(db, r.user, param(r)));
+  app.get("/sales/:id/checklist", async (r) => implantation.checklist(db, r.user, param(r)));
   app.post("/checklist/:id", async (r) => {
-    const input = body(r);
-    const saleId = await sales.updateChecklistItem(db, r.user, param(r), input.status, input.notes);
-    return done("Checklist atualizado.", await sales.checklist(db, r.user, saleId));
+    const { saleId, message } = await implantation.updateChecklistItem(db, r.user, param(r), body(r));
+    return done(message, await implantation.checklist(db, r.user, saleId));
+  });
+  app.post("/sales/:id/reopen-implantation", async (r) => {
+    await implantation.reopenImplantation(db, r.user, param(r), body(r).reason);
+    return done("Implantação reaberta.", await implantation.checklist(db, r.user, param(r)));
   });
 
   // Comissões

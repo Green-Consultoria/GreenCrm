@@ -90,7 +90,8 @@ describe("J05 · venda direta e checklist", () => {
       "Informe um cliente existente ou crie um cliente rapido.",
     );
     const base = { quick_client_name: "Datas", sale_date: "10/12/2026", sale_value: "10", operator_id: amil };
-    expect((await admin.post("/api/sales", { ...base, implantation_status: "implantada" })).body.message).toBe("Informe a data de implantacao.");
+    // D-071: implantação não se declara no formulário.
+    expect((await admin.post("/api/sales", { ...base, implantation_status: "implantada" })).body.message).toBe("A implantação é concluída pelo checklist da venda.");
     expect((await admin.post("/api/sales", { ...base, implantation_date: "09/12/2026" })).body.message).toBe("A data de implantacao nao pode ser anterior a data da venda.");
     expect((await admin.post("/api/sales", { ...base, fidelity_until: "10/12/2026" })).body.message).toBe("A fidelidade deve ser posterior a data da venda.");
   });
@@ -135,11 +136,21 @@ describe("J05 · venda direta e checklist", () => {
     expect(first.body.progress).toEqual({ completed: 1, total: 9 });
     expect(await current()).toMatchObject({ implantation_status: "em_andamento", status: "Vendida" });
 
-    await admin.post(`/api/checklist/${item("implantacao_concluida")}`, { status: "concluido" });
+    // D-071: o último item sozinho não conclui; os demais obrigatórios também precisam estar resolvidos.
+    const alone = await admin.post(`/api/checklist/${item("implantacao_concluida")}`, { status: "concluido" });
+    expect(alone.body.message).toContain("faltam: Proposta preenchida");
+    expect(await current()).toMatchObject({ status: "Vendida", implantation_status: "em_andamento" });
+    for (const key of ["proposta_preenchida", "proposta_assinada", "pagamento_confirmado", "protocolo_operadora", "implantacao_solicitada"]) {
+      await admin.post(`/api/checklist/${item(key)}`, { status: "concluido" });
+    }
+    await admin.post(`/api/checklist/${item("boleto_enviado")}`, { status: "nao_aplica" });
     expect(await current()).toMatchObject({ status: "Implantada", implantation_status: "implantada", implantation_date: expect.any(String) });
 
-    await admin.post(`/api/checklist/${item("implantacao_concluida")}`, { status: "pendente" });
-    expect(await current()).toMatchObject({ status: "Implantacao pendente", implantation_status: "em_andamento" });
+    // D-071: voltar atrás é um comando com justificativa.
+    expect((await admin.post(`/api/checklist/${item("implantacao_concluida")}`, { status: "pendente" })).status).toBe(409);
+    expect((await admin.post(`/api/sales/${sale.id}/reopen-implantation`, {})).status).toBe(422);
+    expect((await admin.post(`/api/sales/${sale.id}/reopen-implantation`, { reason: "Operadora devolveu a proposta." })).status).toBe(200);
+    expect(await current()).toMatchObject({ status: "Implantacao pendente", implantation_status: "em_andamento", implantation_date: null });
 
     const reloaded = (await admin.get(`/api/sales/${sale.id}/checklist`)).body;
     expect(reloaded.items[0]).toMatchObject({ status: "concluido", notes: "ok", completed_by_name: "admin" });

@@ -6,7 +6,7 @@ import { firstContactDue, toInt } from "@green/domain";
 import { Where, type Db, type Row } from "../db";
 import type { Viewer } from "../viewer";
 import { getCalendar, localNow } from "./calendar";
-import { DONE, PENDING_IMPLANTATION, SALES_LIVE } from "./dashboard";
+import { PENDING_IMPLANTATION, SALES_LIVE } from "./dashboard";
 import { leadWhere, saleWhere, taskWhere } from "./scope";
 
 /** Na ordem em que a tela mostra e em que o próximo atendimento é escolhido. */
@@ -57,7 +57,7 @@ export async function myDay(db: Db, viewer: Viewer, input: Record<string, unknow
         and not ${CLOSED_LEAD} and not ${HAS_TASK} and (${leadWhere(w, viewer)}) and (${mine("l.owner_id")})`,
     `select 'implantacao', s.id, s.lead_id, s.id, s.sale_code, c.name, 'Implantação pendente',
             null, coalesce(s.sale_date::timestamptz, s.created_at), null, coalesce(s.implantation_owner_id, s.consultant_id), 'bloqueios', null::timestamptz
-       from green.sales s join green.clients c on c.id=s.client_id ${DONE}
+       from green.sales s join green.clients c on c.id=s.client_id
       where ${SALES_LIVE} and ${PENDING_IMPLANTATION} and (${saleWhere(w, viewer)}) and (${mine("coalesce(s.implantation_owner_id, s.consultant_id)")})`,
   ];
   // Sem responsável ninguém atende: aparece para quem vê a equipe.

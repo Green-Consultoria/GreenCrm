@@ -235,9 +235,9 @@
     "id": "G30",
     "fase": "04",
     "nome": "Implantação",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_revisao",
+    "evidencia": "docs/evolucao/G30.md; F09; D-071; tests/integration/g30-implantacao.test.ts; tests/e2e/j27-implantacao.spec.ts",
+    "proxima_acao": "Área comercial confirmar os itens obrigatórios."
   },
   {
     "id": "G31",

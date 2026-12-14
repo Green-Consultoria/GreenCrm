@@ -80,10 +80,12 @@ export const ACCESS: Record<string, Rule> = {
   "GET /api/settings/operators": VIEW,
   "GET /api/settings/plans": VIEW,
   "GET /api/settings/deadlines": VIEW,
+  "GET /api/settings/implantation": VIEW,
   "POST /api/settings/statuses": SETTINGS,
   "POST /api/settings/operators": SETTINGS,
   "POST /api/settings/plans": SETTINGS,
   "POST /api/settings/deadlines": SETTINGS,
+  "POST /api/settings/implantation": SETTINGS,
 
   "GET /api/leads": VIEW,
   "GET /api/leads/export": EXPORT,
@@ -134,6 +136,7 @@ export const ACCESS: Record<string, Rule> = {
   "POST /api/sales/preview-commission": VIEW_COMMISSIONS,
   "POST /api/sales": SALES,
   "POST /api/sales/:id/cancel": SALES,
+  "POST /api/sales/:id/reopen-implantation": SALES,
   "POST /api/checklist/:id": SALES,
   "POST /api/sales/:id/recalculate": RECALCULATE,
 

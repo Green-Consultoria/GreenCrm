@@ -59,10 +59,8 @@ const TASK_COLUMNS = { ...LEAD_COLUMNS, consultant_id: (p: string) => `t.respons
 
 const SALES_FROM = "from green.sales s left join green.leads l on l.id=s.lead_id and not l.deleted";
 export const SALES_LIVE = "not s.deleted and s.status not in ('Cancelada','Estornada')";
-export const DONE = "left join green.sale_implantation_checklist done on done.sale_id=s.id and done.item_key='implantacao_concluida' and not done.deleted";
-// O cartão e a lista usam a mesma condição.
-export const PENDING_IMPLANTATION = `not (s.status='Implantada' or s.implantation_status='implantada')
-  and case when done.status is null then s.implantation_status in ('nao_iniciada','pendente','em_andamento') else done.status<>'concluido' end`;
+// O cartão e a lista usam a mesma condição. F09: o item final sozinho não conclui; vale o que o checklist derivou.
+export const PENDING_IMPLANTATION = `s.status<>'Implantada' and s.implantation_status in ('nao_iniciada','pendente','em_andamento')`;
 const TASKS_FROM = `from green.tasks t
   left join green.leads l on l.id=t.lead_id and not l.deleted
   left join green.clients c on c.id=coalesce(t.client_id, l.client_id) and not c.deleted
@@ -107,7 +105,7 @@ export async function dashboard(db: Db, viewer: Viewer, input: Input) {
             coalesce(sum(s.sale_value), 0)::numeric(14,2) as total_sale_value,
             coalesce(avg(s.sale_value), 0)::numeric(14,2) as average_ticket,
             count(*) filter (where ${PENDING_IMPLANTATION}) as pending_implantations
-       ${SALES_FROM} ${DONE} where ${SALES_LIVE}${sw.and()}`,
+       ${SALES_FROM} where ${SALES_LIVE}${sw.and()}`,
     sw.params,
   ))!;
 
@@ -196,7 +194,6 @@ export async function dashboard(db: Db, viewer: Viewer, input: Input) {
        left join green.operators o on o.id=s.operator_id
        left join (select sale_id, count(*) as total_items, count(*) filter (where status='concluido') as completed_items
                     from green.sale_implantation_checklist where not deleted group by sale_id) progress on progress.sale_id=s.id
-       ${DONE}
       where ${SALES_LIVE}${pw.and()} and ${PENDING_IMPLANTATION}
       order by s.sale_date, s.id limit 8`,
     pw.params,

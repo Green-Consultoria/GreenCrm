@@ -146,6 +146,8 @@ const CASOS: Caso[] = [
 
   caso("POST /api/sales", () => "/api/sales", () => ({ id: id.sale, ...venda() })),
   caso("POST /api/checklist/:id", () => `/api/checklist/${id.item}`, () => ({ status: "concluido" })),
+  // A venda da dona não está implantada: para ela a regra de negócio recusa, já dentro do alcance.
+  caso("POST /api/sales/:id/reopen-implantation", () => `/api/sales/${id.sale}/reopen-implantation`, () => ({ reason: "Sentinela" }), { dona: 409 }),
   // Sem grade escolhida o recálculo para na regra de negócio, já dentro do alcance.
   caso("POST /api/sales/:id/recalculate", () => `/api/sales/${id.sale}/recalculate`, undefined, { dona: 400 }),
   caso("POST /api/commissions/generate", () => "/api/commissions/generate", () => ({ sale_id: id.sale, schedule: [{ expected_amount: "913.57", due_month: 1, due_year: 2030 }, { expected_amount: "913.57", due_month: 1, due_year: 2030 }, { expected_amount: "913.57", due_month: 1, due_year: 2030 }] })),
@@ -180,6 +182,7 @@ const CRUZADOS: Caso[] = [
 const CATALOGO = [
   "GET /api/lookups",
   "GET /api/settings/statuses", "GET /api/settings/operators", "GET /api/settings/plans", "GET /api/settings/deadlines", "POST /api/settings/deadlines",
+  "GET /api/settings/implantation", "POST /api/settings/implantation",
   "POST /api/settings/statuses", "POST /api/settings/operators", "POST /api/settings/plans",
   "GET /api/grades", "GET /api/grades/:id", "GET /api/grade-versions/:id", "GET /api/grade-rules/:id",
   "POST /api/grades", "POST /api/grades/:id/inactivate", "POST /api/grade-versions", "POST /api/grade-versions/:id/duplicate",

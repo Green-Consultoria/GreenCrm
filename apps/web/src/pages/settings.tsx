@@ -1,8 +1,9 @@
 /** settings_statuses, settings_operators, settings_plans e seus modais. */
+import { useState } from "react";
 import { NavLink, useParams } from "react-router";
 import { CirclePlus, Pencil } from "lucide-react";
 import { post } from "../api";
-import { formatDate } from "@green/domain";
+import { formatDate, CHECKLIST_ITEMS, FINAL_ITEM } from "@green/domain";
 import { useAbilities } from "../session";
 import { DataTable, type Column } from "../table";
 import { Field, FormModal, IconButton, Options, Page, useAction, useApi, useFields, useLookups, useModal } from "../ui";
@@ -81,7 +82,7 @@ function PlanModal({ row, onClose }: { row?: any; onClose: () => void }) {
 }
 
 const WEEKDAYS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
-const TABS = [["statuses", "Status do funil"], ["operators", "Operadoras"], ["plans", "Planos"], ["deadlines", "Prazos"]] as const;
+const TABS = [["statuses", "Status do funil"], ["operators", "Operadoras"], ["plans", "Planos"], ["deadlines", "Prazos"], ["implantation", "Implantação"]] as const;
 
 function DeadlinesForm({ calendar }: { calendar: any }) {
   const may = useAbilities();
@@ -126,11 +127,42 @@ function Deadlines() {
   );
 }
 
+function ImplantationForm({ required }: { required: string[] }) {
+  const may = useAbilities();
+  const run = useAction();
+  const [items, setItems] = useState(required);
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); void run(() => post("/settings/implantation", { items })); }}>
+      <fieldset className="mb-3" disabled={!may.manageSettings}>
+        <legend className="fs-6">Itens obrigatórios</legend>
+        {CHECKLIST_ITEMS.map(([key, title]) => (
+          <label key={key} className="d-block mb-1">
+            <input type="checkbox" checked={key === FINAL_ITEM || items.includes(key)} disabled={key === FINAL_ITEM} onChange={(e) => setItems(e.target.checked ? [...items, key] : items.filter((item) => item !== key))} /> {title}
+          </label>
+        ))}
+      </fieldset>
+      {may.manageSettings && <button type="submit" className="btn btn-primary">Salvar itens obrigatórios</button>}
+    </form>
+  );
+}
+
+function Implantation() {
+  const saved = useApi<{ data: string[] }>("/settings/implantation");
+  return (
+    <>
+      <div className="text-off mb-3">A venda passa a Implantada quando todos estes itens estiverem concluídos ou como «Não se aplica». Mudar a lista não altera vendas já concluídas.</div>
+      {saved.error && <div className="alert alert-danger" role="alert">{(saved.error as Error).message}</div>}
+      {saved.data ? <ImplantationForm required={saved.data.data} /> : !saved.error && <p className="text-off" role="status">Carregando…</p>}
+    </>
+  );
+}
+
 export function SettingsPage() {
   const requested = useParams().tab;
   const tab = TABS.find(([key]) => key === requested)?.[0] ?? "statuses";
   const modal = useModal();
-  const list = useApi<{ data: any[] }>(tab === "deadlines" ? "/settings/statuses" : `/settings/${tab}`);
+  const listless = tab === "deadlines" || tab === "implantation";
+  const list = useApi<{ data: any[] }>(listless ? "/settings/statuses" : `/settings/${tab}`);
   const may = useAbilities();
   const edit = (row?: any) =>
     modal((close) =>
@@ -165,7 +197,7 @@ export function SettingsPage() {
   const label = tab === "statuses" ? "Novo status" : tab === "operators" ? "Nova operadora" : "Novo plano";
 
   return (
-    <Page title="Configuracoes Green" actions={may.manageSettings && tab !== "deadlines" && <button type="button" className="btn btn-primary" onClick={() => edit()}><CirclePlus size={16} /> {label}</button>}>
+    <Page title="Configuracoes Green" actions={may.manageSettings && !listless && <button type="button" className="btn btn-primary" onClick={() => edit()}><CirclePlus size={16} /> {label}</button>}>
       <ul className="nav nav-tabs green-lead-tabs">
         {TABS.map(([key, text]) => (
           <li key={key} className="nav-item"><NavLink className="nav-link" to={`/green_crm/settings/${key}`}>{text}</NavLink></li>
@@ -173,7 +205,7 @@ export function SettingsPage() {
       </ul>
       <div className="green-crm-content-panel">
         {tab === "statuses" && <div className="text-off mb-2">Status do funil de vendas. Configure a ordem e marque quais sao finais, ganhos ou perdidos.</div>}
-        {tab === "deadlines" ? <Deadlines /> : <DataTable key={tab} columns={columns} rows={list.data?.data} error={list.error} onRefresh={() => list.refetch()} tableClass="green-table-settings" />}
+        {tab === "implantation" ? <Implantation /> : tab === "deadlines" ? <Deadlines /> : <DataTable key={tab} columns={columns} rows={list.data?.data} error={list.error} onRefresh={() => list.refetch()} tableClass="green-table-settings" />}
       </div>
     </Page>
   );

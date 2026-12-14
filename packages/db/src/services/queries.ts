@@ -1,5 +1,5 @@
 /** Consultas compartilhadas entre ficha, listagens e painel (get_details dos modelos). */
-import { can, text, toInt } from "@green/domain";
+import { can, text, toInt, CHECKLIST_ITEMS } from "@green/domain";
 import { Where, type Db, type Row } from "../db";
 import { all, shownDate, type ListSql } from "../paging";
 import type { Viewer } from "../viewer";
@@ -83,6 +83,7 @@ export function saleList(viewer: Viewer, filters: Filters = {}): ListSql {
             coalesce(chk.total_items, 9) as implantation_checklist_total,
             coalesce(chk.completed_items, 0) as implantation_checklist_completed,
             coalesce(chk.pending_items, 9) as implantation_checklist_pending,
+            nx.title as next_item_title, nx.due_date as next_item_due, nx.assignee as next_item_assignee,
             nullif(trim(cu.first_name || ' ' || cu.last_name), '') as consultant_name,
             nullif(trim(iu.first_name || ' ' || iu.last_name), '') as implantation_owner_name
        from green.sales s
@@ -100,6 +101,13 @@ export function saleList(viewer: Viewer, filters: Filters = {}): ListSql {
                 count(*) filter (where status='pendente') as pending_items
            from green.sale_implantation_checklist where not deleted group by sale_id
        ) chk on chk.sale_id=s.id
+       -- Próxima pendência: a de prazo mais próximo; sem prazo, a primeira na ordem do checklist.
+       left join lateral (
+         select k.title, k.due_date, nullif(trim(au.first_name || ' ' || au.last_name), '') as assignee
+           from green.sale_implantation_checklist k left join green.profiles au on au.id=k.assignee_id
+          where k.sale_id=s.id and not k.deleted and k.status='pendente' and s.implantation_status not in ('implantada','cancelada')
+          order by k.due_date nulls last, array_position(${w.param(CHECKLIST_ITEMS.map(([key]) => key))}::text[], k.item_key::text), k.id limit 1
+       ) nx on true
       where not s.deleted${w.and()}`,
     params: w.params,
     order: "x.sale_date desc, x.id desc",
