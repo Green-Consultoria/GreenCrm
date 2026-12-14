@@ -39,6 +39,9 @@ export async function searchLeads(db: Db, viewer: Viewer, term: unknown) {
       current_plan: l.current_plan_name,
       current_paid_value: l.current_paid_value,
       proposed_value: l.proposed_value,
+      lead_code: l.lead_code,
+      lives_qty: l.lives_qty,
+      source_title: l.source_title,
     };
   });
 }
@@ -222,6 +225,30 @@ async function requireQuoteLink(
   if (other) throw new BusinessError("Esta cotação já foi convertida em outra venda.", 409);
 }
 
+/** Venda nova por qualquer caminho (formulário ou cotação): mesmo código, checklist e auditoria. */
+export async function createSale(db: Db, data: Row, userId: number): Promise<number> {
+  const id = await db.insert("sales", { ...data, commission_status: "comissao_nao_configurada", created_by: userId });
+  const year = (await today(db)).slice(0, 4);
+  await db.update("sales", id, { sale_code: `SALE-${year}-${String(id).padStart(6, "0")}` });
+  await ensureChecklist(db, id, userId);
+  await logChanges(db, "sale", id, {}, Object.fromEntries(AUDITED.map((k) => [k, data[k] ?? null])), userId, "sale_created");
+  return id;
+}
+
+/** Parcelas pela grade, com a mesma frase em qualquer caminho. Sem grade, a venda fica na fila do financeiro. */
+export async function applyGrade(db: Db, saleId: number, gradeId: number, userId: number): Promise<string> {
+  const result = await generateFromGrade(db, saleId, gradeId, userId);
+  if (result.status === "ok") return `Venda salva. ${result.count} parcela(s) de comissão gerada(s) (multiplicador ${multiplierText(result.multiplier ?? 0)}).${result.details}`;
+  if (result.status === "no_version") return "Venda salva, mas nenhuma versão da grade vigente na data da venda. Configure a comissão manualmente.";
+  return "Venda salva, mas nenhuma regra de comissão encontrada para esta venda. Configure manualmente.";
+}
+
+/** Oportunidade ganha: só a venda leva a Vendido. */
+export async function registerWin(db: Db, leadId: number, userId: number): Promise<void> {
+  await markLeadAsSold(db, leadId, userId);
+  await addSystemInteraction(db, leadId, "Venda criada", "Lead convertido em venda.", userId);
+}
+
 /** canRecalculate: trocar a grade de uma venda que já tem parcelas é um recálculo. */
 export async function saveSale(database: Db, viewer: Viewer, input: Input, { canRecalculate = false } = {}): Promise<{ id: number; message: string }> {
   const userId = viewer.id;
@@ -230,6 +257,14 @@ export async function saveSale(database: Db, viewer: Viewer, input: Input, { can
   return database.tx(async (db) => {
     const id = toInt(input.id);
     const old = id ? await guardSale(db, viewer, id, { lock: true }) : null;
+
+    // Venda nova repetida (clique duplo, reenvio): devolve a que já nasceu, antes de criar cliente rápido.
+    const requestId = id ? null : String(input.request_id ?? "").trim().slice(0, 64) || null;
+    if (requestId) {
+      await db.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", [`sale:${requestId}`]);
+      const made = await db.one("select id from green.sales where request_id=$1 and created_by=$2 and not deleted", [requestId, userId]);
+      if (made) return { id: made.id as number, message: "Esta venda já tinha sido registrada." };
+    }
 
     const saleDate = parseDate(input.sale_date);
     const implantationDate = parseDate(input.implantation_date);
@@ -319,13 +354,11 @@ export async function saveSale(database: Db, viewer: Viewer, input: Input, { can
     let saveId = id;
     if (id) {
       await db.update("sales", id, data);
+      await ensureChecklist(db, id, userId);
+      await logChanges(db, "sale", id, old!, Object.fromEntries(AUDITED.map((k) => [k, data[k]])), userId, "sale_updated");
     } else {
-      saveId = await db.insert("sales", { ...data, commission_status: "comissao_nao_configurada", created_by: userId });
-      const year = (await today(db)).slice(0, 4);
-      await db.update("sales", saveId, { sale_code: `SALE-${year}-${String(saveId).padStart(6, "0")}` });
+      saveId = await createSale(db, { ...data, request_id: requestId }, userId);
     }
-    await ensureChecklist(db, saveId, userId);
-    await logChanges(db, "sale", saveId, old ?? {}, Object.fromEntries(AUDITED.map((k) => [k, data[k]])), userId, id ? "sale_updated" : "sale_created");
 
     // Só gera na criação ou quando a grade muda: venda existente não muda sozinha.
     let message = "Venda salva com sucesso.";
@@ -336,10 +369,7 @@ export async function saveSale(database: Db, viewer: Viewer, input: Input, { can
         if (seesCommissions) message += details;
       }
     } else if (gradeChanged) {
-      const result = await generateFromGrade(db, saveId, gradeId, userId);
-      if (result.status === "ok") message = `Venda salva. ${result.count} parcela(s) de comissão gerada(s) (multiplicador ${multiplierText(result.multiplier ?? 0)}).${result.details}`;
-      else if (result.status === "no_version") message = "Venda salva, mas nenhuma versão da grade vigente na data da venda. Configure a comissão manualmente.";
-      else message = "Venda salva, mas nenhuma regra de comissão encontrada para esta venda. Configure manualmente.";
+      message = await applyGrade(db, saveId, gradeId, userId);
     } else if (seesCommissions && hasInstallments && !wasCancelled && !new Decimal(old!.sale_value).equals(data.sale_value)) {
       message += " O valor da venda mudou: use Recalcular comissão para atualizar as parcelas.";
     }
@@ -347,8 +377,8 @@ export async function saveSale(database: Db, viewer: Viewer, input: Input, { can
 
     // Venda cancelada não registra ganho novo; editar uma venda ativa também não.
     if (leadId && !cancelled && (!id || wasCancelled || leadId !== old?.lead_id)) {
-      await markLeadAsSold(db, leadId, userId);
-      if (!id) await addSystemInteraction(db, leadId, "Venda criada", "Lead convertido em venda.", userId);
+      if (id) await markLeadAsSold(db, leadId, userId);
+      else await registerWin(db, leadId, userId);
     }
     return { id: saveId, message };
   });

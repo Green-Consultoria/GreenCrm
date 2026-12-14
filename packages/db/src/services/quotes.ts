@@ -1,6 +1,6 @@
 /** Porte de Green_quotes (R045–R056). */
 import { Decimal } from "decimal.js";
-import { formatMoney, parseDate, parseMoney, QUOTE_STATUSES, round, text, toInt } from "@green/domain";
+import { can, formatMoney, parseDate, parseMoney, QUOTE_STATUSES, round, text, toInt } from "@green/domain";
 import type { Db, Row } from "../db";
 import { BusinessError, notFound } from "../errors";
 import type { Viewer } from "../viewer";
@@ -9,9 +9,9 @@ import { statusIdByTitle } from "./catalog";
 import { today } from "./commissions";
 import { addSystemInteraction, getLead, requireLead } from "./leads";
 import { listQuotes } from "./queries";
-import { ensureChecklist } from "./sales";
+import { applyGrade, createSale, registerWin } from "./sales";
 import { teamOf } from "./scope";
-import { getStatus, hasActiveSale, isWonStatus, markLeadAsSold, transitionLead } from "./status";
+import { getStatus, hasActiveSale, isWonStatus, transitionLead } from "./status";
 
 type Input = Record<string, unknown>;
 
@@ -298,8 +298,10 @@ export async function acceptQuote(database: Db, viewer: Viewer, id: number, post
   });
 }
 
-export async function convertToSale(database: Db, viewer: Viewer, id: number): Promise<number> {
+export async function convertToSale(database: Db, viewer: Viewer, id: number, input: Input = {}): Promise<{ id: number; message: string }> {
   const userId = viewer.id;
+  // Como no formulário: só escolhe grade quem vê comissões.
+  const gradeId = can(viewer, "green_crm_view_commissions") ? toInt(input.commission_grade_id) : 0;
   return database.tx(async (db) => {
     await lockQuote(db, id);
     const quote = await requireQuote(db, viewer, id);
@@ -319,9 +321,9 @@ export async function convertToSale(database: Db, viewer: Viewer, id: number): P
     const existing = await db.one("select id, sale_code from green.sales where quote_id=$1 and not deleted and status not in ('Cancelada','Estornada') limit 1", [id]);
     if (existing) throw new BusinessError(`Esta cotação já foi convertida na venda ${existing.sale_code}.`, 409, { sale_id: existing.id });
 
-    const date = await today(db);
+    if (gradeId && !(await db.one("select 1 from green.commission_grades where id=$1", [gradeId]))) throw new BusinessError("Grade inválida.");
     const consultant = lead.owner_id || userId;
-    const saleId = await db.insert("sales", {
+    const saleId = await createSale(db, {
       lead_id: quote.lead_id,
       quote_id: id,
       quote_option_id: option.id,
@@ -329,23 +331,20 @@ export async function convertToSale(database: Db, viewer: Viewer, id: number): P
       operator_id: option.operator_id || null,
       plan_id: option.plan_id || null,
       plan_name: option.plan_registered_name || option.plan_name || null,
-      sale_date: date,
+      sale_date: await today(db),
       sale_value: option.monthly_value,
       consultant_id: consultant,
       team_id: lead.team_id ?? (await teamOf(db, consultant)),
       status: "Vendida",
       implantation_status: "pendente",
-      // A conversão não escolhe grade: a comissão fica pendente de configuração, à vista do financeiro.
-      commission_status: "comissao_nao_configurada",
+      commission_grade_id: gradeId || null,
       notes: `Venda gerada a partir da cotacao ${quote.quote_code || `#${id}`}.`,
-      created_by: userId,
       updated_by: userId,
-    });
-    await db.update("sales", saleId, { sale_code: `SALE-${date.slice(0, 4)}-${String(saleId).padStart(6, "0")}` });
-    await ensureChecklist(db, saleId, userId);
-    await markLeadAsSold(db, quote.lead_id, userId);
-    await addSystemInteraction(db, quote.lead_id, "Venda criada", "Lead convertido em venda.", userId);
+    }, userId);
+    // Sem grade, nada é calculado: a venda aparece na fila do financeiro.
+    const message = gradeId ? await applyGrade(db, saleId, gradeId, userId) : "Venda criada. Implantação pendente; a comissão aguarda a escolha da grade.";
+    await registerWin(db, quote.lead_id, userId);
     await audit(db, "quote", id, "quote_converted_to_sale", null, { sale_id: saleId, quote_option_id: option.id }, userId);
-    return saleId;
+    return { id: saleId, message };
   });
 }

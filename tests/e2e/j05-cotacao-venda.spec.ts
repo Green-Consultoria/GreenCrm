@@ -30,6 +30,11 @@ test("J05 · compara duas opções, aceita a segunda, converte e confere o check
   await expect(page.getByText("Cotação aceita. Converta a opção selecionada em venda.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Adicionar opção" })).toHaveCount(0);
   await page.getByRole("button", { name: "Converter opção selecionada em venda" }).click();
+  // Antes de criar, a conversão mostra o que vai virar venda.
+  const summary = dialog(page).getByRole("region", { name: "Resumo da venda" });
+  await expect(summary).toContainText(client);
+  await expect(summary).toContainText("850,00");
+  await submit(page, "Confirmar venda");
 
   // A conversão abre a venda criada, com a implantação pendente.
   await expect(page).toHaveURL(/\/green_crm\/sales\/\d+$/);

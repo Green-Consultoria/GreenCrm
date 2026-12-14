@@ -74,6 +74,7 @@ POST;/api/sales/:id/cancel;SALES;sales.cancelar;Consultor e equipe da venda. Che
 POST;/api/checklist/:id;SALES;sales.gravar;Consultor e equipe da venda. Checklist herda venda;g09-matriz-rotas
 POST;/api/sales/:id/recalculate;RECALCULATE;sales.recalcular;Consultor e equipe da venda. Checklist herda venda;g09-matriz-rotas
 GET;/api/commissions;VIEW_COMMISSIONS;commissions.ler;Via venda e autorização financeira. Preservar consultor histórico;g09-matriz-rotas
+GET;/api/commissions/pending-sales;VIEW_COMMISSIONS;commissions.ler;Via venda e autorização financeira. Preservar consultor histórico;g09-matriz-rotas
 GET;/api/commissions/summary;VIEW_COMMISSIONS;commissions.ler;Via venda e autorização financeira. Preservar consultor histórico;g09-matriz-rotas
 GET;/api/commissions/:id;VIEW_COMMISSIONS;commissions.ler;Via venda e autorização financeira. Preservar consultor histórico;g09-matriz-rotas
 GET;/api/sales/:id/commissions;VIEW_COMMISSIONS;commissions.ler;Via venda e autorização financeira. Preservar consultor histórico e acesso à venda;g09-matriz-rotas

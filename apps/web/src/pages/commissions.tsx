@@ -1,8 +1,8 @@
 /** lista_commissions e modal_commission_payment. */
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Activity, Clock, CircleCheck, CircleX, DollarSign, Eye, Gift, RotateCcw, SquareCheck, TriangleAlert, type LucideIcon } from "lucide-react";
+import { Activity, Clock, CircleCheck, CircleX, DollarSign, Eye, Gift, RotateCcw, SquareCheck, TriangleAlert, Wrench, type LucideIcon } from "lucide-react";
 import { COMMISSION_STATUSES, formatDate, formatMoney, formatNumber, MONTH_NAMES } from "@green/domain";
 import { post, qs } from "../api";
 import { useAbilities } from "../session";
@@ -72,8 +72,31 @@ function ReverseModal({ id, onClose }: { id: number; onClose: () => void }) {
   );
 }
 
+/** F07: vendas em vigor sem parcelas, da mais antiga para a mais nova. */
+function PendingSales({ list }: { list: ReturnType<typeof useServerList> }) {
+  const modal = useModal();
+  const columns: Column<any>[] = [
+    { title: "Venda", field: "sale_code", value: (s) => s.sale_code, cell: (s) => <Link to={`/green_crm/sales/${s.id}`}>{s.sale_code}</Link> },
+    { title: "Cliente", field: "client_name", className: "green-col-client", value: (s) => s.client_name },
+    { title: "Operadora", value: (s) => s.operator_name || "-" },
+    { title: "Valor", field: "sale_value", value: (s) => formatNumber(s.sale_value), sort: (s) => Number(s.sale_value), className: "text-end" },
+    { title: "Data da venda", field: "sale_date", value: (s) => formatDate(s.sale_date), sort: (s) => s.sale_date },
+    { title: "Responsável", field: "responsible_name", value: (s) => s.responsible_name || "-" },
+    { title: "Dias", field: "age_days", value: (s) => s.age_days, className: "text-center" },
+    { title: "Ações", className: "option", cell: (s) => <IconButton title="Configurar comissão" onClick={() => modal((close) => <SaleModal id={s.id} onClose={close} />)}><Wrench size={16} /></IconButton> },
+  ];
+  return (
+    <>
+      <p className="text-off">Vendas em vigor sem nenhuma parcela. Nada é calculado até alguém escolher a grade ou lançar a agenda.</p>
+      <DataTable columns={columns} server={list} />
+    </>
+  );
+}
+
 export function CommissionsPage() {
   const [params, setParams] = useSearchParams();
+  const tab = params.get("aba") === "configurar" ? "configurar" : "parcelas";
+  const pending = useServerList("/commissions/pending-sales", {}, "vendas-sem-comissao");
   const saleId = params.get("sale_id") ?? "";
   const modal = useModal();
   const action = useAction();
@@ -133,7 +156,14 @@ export function CommissionsPage() {
 
   return (
     <Page title="Comissões">
-      <div className="green-crm-content-panel">
+      <ul className="nav nav-tabs green-lead-tabs" role="tablist">
+        {([["parcelas", "Parcelas"], ["configurar", `A configurar (${pending.query.data?.total ?? "…"})`]] as const).map(([key, label]) => (
+          <li key={key} className="nav-item">
+            <button type="button" role="tab" aria-selected={tab === key} className={`nav-link ${tab === key ? "active" : ""}`} onClick={() => setParams(key === "configurar" ? { aba: key } : {}, { replace: true })}>{label}</button>
+          </li>
+        ))}
+      </ul>
+      {tab === "configurar" ? <div className="green-crm-content-panel"><PendingSales list={pending} /></div> : <div className="green-crm-content-panel">
         <div className="row green-commission-summary">
           {CARDS.map(([key, label, color, Icon]) => (
             <div key={key} className="col-xl-3 col-sm-6">
@@ -167,7 +197,7 @@ export function CommissionsPage() {
           </div>
         )}
         <DataTable columns={columns} server={list} onRefresh={() => void summary.refetch()} tableClass="green-table-commissions" />
-      </div>
+      </div>}
     </Page>
   );
 }

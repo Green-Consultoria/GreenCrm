@@ -270,6 +270,27 @@ export async function generateFromGrade(database: Db, saleId: number, gradeId: n
   });
 }
 
+/** F07: vendas em vigor sem nenhuma parcela. É a fila do financeiro; nada é calculado aqui. */
+export function pendingSales(viewer: Viewer): ListSql {
+  const w = new Where();
+  w.add(financeWhere(w, viewer));
+  return {
+    sql: `select s.id, s.sale_code, s.sale_date, s.sale_value, s.lead_id, c.name as client_name, o.name as operator_name,
+                 nullif(trim(u.first_name || ' ' || u.last_name), '') as responsible_name, greatest(current_date - s.sale_date, 0) as age_days
+            from green.sales s
+            join green.clients c on c.id=s.client_id
+            left join green.operators o on o.id=s.operator_id
+            left join green.profiles u on u.id=s.consultant_id
+           where not s.deleted and s.status not in ('Cancelada','Estornada')
+             and not exists (select 1 from green.commission_installments i where i.sale_id=s.id and not i.deleted and i.status not in ('Cancelado','Estornado'))${w.and()}`,
+    params: w.params,
+    order: "x.sale_date, x.id",
+    tiebreak: "x.id",
+    search: ["x.sale_code", "x.client_name", "x.operator_name", "x.responsible_name"],
+    sorts: { sale_code: "x.sale_code", client_name: "green.fold(x.client_name)", sale_date: "x.sale_date", sale_value: "x.sale_value", responsible_name: "green.fold(x.responsible_name)", age_days: "x.age_days" },
+  };
+}
+
 /** R061: geração manual a partir do modal (agenda em linhas + bônus opcional). */
 export async function generateManual(database: Db, viewer: Viewer, input: Input): Promise<string> {
   const userId = viewer.id;

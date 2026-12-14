@@ -3,11 +3,11 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ArrowLeft, Check, CircleCheck, CirclePlus, Columns2, Pencil, Send, ShoppingCart, Trash2 } from "lucide-react";
 import { formatDate, formatMoney, formatNumber, QUOTE_STATUSES } from "@green/domain";
-import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, del, post } from "../api";
-import { useAbilities } from "../session";
+import { useAbilities, useSession } from "../session";
+import { SaleSummary } from "./sales";
 import { DataTable, useServerList, type Column } from "../table";
-import { Badge, Field, FormModal, IconButton, Loading, Modal, moneyInput, Options, Page, useAction, useApi, useFields, useFresh, useLookups, useModal, useToast, type Lookups, offered } from "../ui";
+import { Badge, Field, FormModal, IconButton, Loading, Modal, moneyInput, Options, Page, useAction, useApi, useFields, useFresh, useLookups, useModal, type Lookups, offered } from "../ui";
 
 const STATUS_OPTIONS = Object.keys(QUOTE_STATUSES).map((id) => ({ id, label: id }));
 /** Ordens de comparação; "preço" é a padrão. */
@@ -148,29 +148,66 @@ function AcceptForm({ quote, options, onClose }: { quote: any; options: any[]; o
   );
 }
 
-/** Converte e abre a venda criada; se a cotação já tinha virado venda, abre essa. */
-function useConvert() {
+/** Confere cliente, vidas, valor, responsável e origem antes de criar a venda; se já virou venda, abre essa. */
+function ConvertModal({ id, onClose }: { id: number; onClose: () => void }) {
+  const { me } = useSession();
   const navigate = useNavigate();
-  const toast = useToast();
-  const queryClient = useQueryClient();
-  return async (quoteId: number) => {
-    try {
-      const result = await post(`/quotes/${quoteId}/convert`);
-      toast(result.message);
-      await queryClient.invalidateQueries();
-      navigate(`/green_crm/sales/${result.id}`);
-    } catch (e) {
-      toast((e as Error).message, "danger");
-      if (e instanceof ApiError && e.data?.sale_id) navigate(`/green_crm/sales/${e.data.sale_id}`);
-    }
-  };
+  const data = useFresh<{ quote: any; lead: any; options: any[] }>(`/quotes/${id}`);
+  const lookups = useLookups();
+  const [grade, setGrade] = useState("");
+  if (!data.data?.quote || !lookups.data) {
+    return (
+      <Modal title="Converter em venda" size="md" onClose={onClose}>
+        <div className="modal-body">{data.error ? <div className="alert alert-danger" role="alert">{(data.error as Error).message}</div> : <span className="text-off">Carregando…</span>}</div>
+      </Modal>
+    );
+  }
+  const { quote, lead, options } = data.data;
+  const option = options.find((o) => o.id === quote.selected_option_id);
+  return (
+    <FormModal
+      title="Converter em venda"
+      submitLabel="Confirmar venda"
+      size="md"
+      readOnly={quote.status !== "Aceita"}
+      onClose={onClose}
+      onSubmit={async () => {
+        try {
+          const result = await post(`/quotes/${id}/convert`, { commission_grade_id: grade });
+          navigate(`/green_crm/sales/${result.id}`);
+          return result;
+        } catch (e) {
+          if (!(e instanceof ApiError && e.data?.sale_id)) throw e;
+          navigate(`/green_crm/sales/${e.data.sale_id}`);
+          return { message: e.message };
+        }
+      }}
+    >
+      {quote.status !== "Aceita" && <div className="col-12"><div className="alert alert-warning">Aceite a cotação antes de converter em venda.</div></div>}
+      <div className="col-12">
+        <SaleSummary
+          client={quote.client_name}
+          lives={option?.lives_qty ?? lead?.lives_qty}
+          value={formatMoney(option?.monthly_value)}
+          responsible={lead?.owner_name ?? me.user.name}
+          origin={[lead?.source_title, quote.quote_code].filter(Boolean).join(" · ")}
+        />
+      </div>
+      {me.abilities.viewCommissions && quote.status === "Aceita" && (
+        <Field label="Grade de comissão" hint="Sem grade, a venda entra na fila do financeiro.">
+          <select className="form-select" value={grade} onChange={(e) => setGrade(e.target.value)}>
+            <Options items={lookups.data.grades} />
+          </select>
+        </Field>
+      )}
+    </FormModal>
+  );
 }
 
 export function QuotesPage() {
   const may = useAbilities();
   const modal = useModal();
   const action = useAction();
-  const convert = useConvert();
   const [status, setStatus] = useState("");
   const list = useServerList("/quotes", { status }, "cotacoes");
 
@@ -190,7 +227,7 @@ export function QuotesPage() {
           {may.manageSales && q.status !== "Aceita" && <IconButton title="Marcar como enviada" onClick={() => action(() => post(`/quotes/${q.id}/send`))}><Send size={16} /></IconButton>}
           {may.manageSales && q.status !== "Aceita" && <IconButton title="Aceitar" onClick={() => modal((close) => <AcceptModal id={q.id} onClose={close} />)}><CircleCheck size={16} /></IconButton>}
           {may.manageSales && q.status === "Aceita" && (
-            <IconButton title="Converter opção selecionada em venda" onClick={() => convert(q.id)}><ShoppingCart size={16} /></IconButton>
+            <IconButton title="Converter opção selecionada em venda" onClick={() => modal((close) => <ConvertModal id={q.id} onClose={close} />)}><ShoppingCart size={16} /></IconButton>
           )}
         </div>
       ),
@@ -227,7 +264,6 @@ export function QuotePage() {
   const may = useAbilities();
   const modal = useModal();
   const action = useAction();
-  const convert = useConvert();
 
   return (
     <Loading query={data}>
@@ -263,7 +299,7 @@ export function QuotePage() {
                   </>
                 )}
                 {may.manageSales && (
-                  <button type="button" className={`btn ${quote.status === "Aceita" ? "btn-primary" : "btn-default"}`} title="Converter opção selecionada em venda" onClick={() => convert(id)}>
+                  <button type="button" className={`btn ${quote.status === "Aceita" ? "btn-primary" : "btn-default"}`} title="Converter opção selecionada em venda" onClick={() => modal((close) => <ConvertModal id={id} onClose={close} />)}>
                     <ShoppingCart size={16} /> Converter opção selecionada em venda
                   </button>
                 )}

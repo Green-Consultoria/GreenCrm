@@ -138,6 +138,7 @@ export const ACCESS: Record<string, Rule> = {
   "POST /api/sales/:id/recalculate": RECALCULATE,
 
   "GET /api/commissions": VIEW_COMMISSIONS,
+  "GET /api/commissions/pending-sales": VIEW_COMMISSIONS,
   "GET /api/commissions/summary": VIEW_COMMISSIONS,
   "GET /api/commissions/:id": VIEW_COMMISSIONS,
   "GET /api/sales/:id/commissions": VIEW_COMMISSIONS,

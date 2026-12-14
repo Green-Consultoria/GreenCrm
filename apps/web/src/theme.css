@@ -248,6 +248,9 @@ input, select, textarea { color-scheme: light; }
 .green-quote-option-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-top: 16px; }
 .green-quote-option-card { background: var(--bg-card); border: 1px solid var(--border-soft); border-radius: var(--radius-md); padding: 16px; }
 .green-quote-option-card h4 { font-size: 15px; }
+.green-sale-summary { background: var(--bg-muted); border: 1px solid var(--border-soft); border-radius: var(--radius-md); display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 14px; padding: 12px; }
+.green-sale-summary span { color: var(--text-muted); display: block; font-size: 12px; }
+.green-sale-summary strong { display: block; overflow-wrap: anywhere; }
 .green-quote-tools { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
 .green-option-switch { display: none; flex-wrap: wrap; gap: 6px; }
 @media (max-width: 768px) {

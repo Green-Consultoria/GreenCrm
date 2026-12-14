@@ -3,10 +3,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, CircleCheck, CirclePlus, CircleX, DollarSign, Eye, List, Pencil, RefreshCw, Repeat, Search, Upload } from "lucide-react";
-import {
-  addMonths, checklistProgress, CHECKLIST_STATUSES, competence, formatDate, formatMoney, formatNumber, IMPLANTATION_STATUSES, MONTH_NAMES,
-  modalRatesFromMultiplier, parseMoney, SALE_STATUSES,
-} from "@green/domain";
+import { addMonths, checklistProgress, CHECKLIST_STATUSES, competence, formatDate, formatMoney, formatNumber, IMPLANTATION_STATUSES, MONTH_NAMES, modalRatesFromMultiplier, parseMoney, SALE_STATUSES } from "@green/domain";
 import { api, post, qs } from "../api";
 import { useSession } from "../session";
 import { DataTable, useServerList, type Column } from "../table";
@@ -68,6 +65,7 @@ export function Checklist({ saleId }: { saleId: number }) {
 interface LeadHit {
   id: number; text: string; client_id: number; client_name: string; phone: string | null; current_operator_id: number;
   current_plan: string | null; current_paid_value: string | null; proposed_value: string | null;
+  lead_code: string | null; lives_qty: number | null; source_title: string | null;
 }
 interface ClientHit { id: number; text: string }
 
@@ -81,10 +79,24 @@ const leadHit = (lead: any): LeadHit | null => {
     id: lead.id, text: [lead.lead_code || `LEAD-${lead.id}`, lead.client_name, phone].filter(Boolean).join(" - "), client_id: lead.client_id,
     client_name: lead.client_name, phone, current_operator_id: lead.current_operator_id, current_plan: lead.current_plan_name,
     current_paid_value: lead.current_paid_value, proposed_value: lead.proposed_value,
+    lead_code: lead.lead_code, lives_qty: lead.lives_qty, source_title: lead.source_title,
   };
 };
 const clientHit = (client: any): ClientHit | null =>
   client ? { id: client.id, text: [client.name, client.document_number, client.phone_normalized || client.phone_original].filter(Boolean).join(" - ") } : null;
+
+/** O que vai virar venda, para conferir antes de confirmar. */
+export function SaleSummary({ client, lives, value, responsible, origin }: { client?: string; lives?: number | null; value: string; responsible?: string; origin: string }) {
+  const rows = [["Cliente", client], ["Vidas", lives], ["Valor", value], ["Responsável", responsible], ["Origem", origin]] as const;
+  return (
+    <section className="green-sale-summary" aria-label="Resumo da venda">
+      {rows.map(([label, shown]) => <div key={label}><span>{label}</span><strong>{shown || "-"}</strong></div>)}
+    </section>
+  );
+}
+
+/** Identifica um preenchimento: enviar o mesmo duas vezes registra uma venda só. */
+const newRequestId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 
 export function SaleModal({ id, leadId, onClose }: { id?: number; leadId?: number; onClose: () => void }) {
   const lookups = useLookups();
@@ -107,6 +119,7 @@ function SaleForm({ title, data, leadId, lookups, onClose }: { title: string; da
   const [lead, setLead] = useState<LeadHit | null>(leadHit(data.lead));
   const [client, setClient] = useState<ClientHit | null>(clientHit(data.client));
   const [preview, setPreview] = useState<any>(null);
+  const [requestId] = useState(newRequestId);
   const f = useFields({
     operator_id: sale.operator_id ?? "",
     consultant_id: sale.consultant_id ?? me.user.id,
@@ -158,6 +171,7 @@ function SaleForm({ title, data, leadId, lookups, onClose }: { title: string; da
         const result = await post("/sales", {
           ...f.values,
           id: sale.id,
+          request_id: sale.id ? undefined : requestId,
           quote_id: sale.quote_id,
           quote_option_id: sale.quote_option_id,
           lead_id: lead?.id ?? leadId ?? "",
@@ -233,6 +247,17 @@ function SaleForm({ title, data, leadId, lookups, onClose }: { title: string; da
       <div className="col-12">
         {sale.id ? <Checklist saleId={sale.id} /> : <div className="alert alert-info mb-0">O checklist de implantação será gerado ao salvar a venda.</div>}
       </div>
+      {!sale.id && (
+        <div className="col-12">
+          <SaleSummary
+            client={client?.text ?? String(f.values.quick_client_name ?? "")}
+            lives={lead?.lives_qty}
+            value={formatMoney(parseMoney(f.values.sale_value))}
+            responsible={lookups.members.find((m) => m.id === Number(f.values.consultant_id))?.name}
+            origin={lead ? [lead.source_title, lead.lead_code].filter(Boolean).join(" · ") || "Oportunidade" : "Venda direta"}
+          />
+        </div>
+      )}
     </FormModal>
   );
 }

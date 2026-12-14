@@ -27,8 +27,10 @@ export function commerceRoutes(app: FastifyInstance, db: Database) {
     await quotes.acceptQuote(db, r.user, param(r), toInt(body(r).option_id), toInt(body(r).version));
     return done("Cotação aceita. Converta a opção selecionada em venda.");
   });
-  app.post("/quotes/:id/convert", async (r) =>
-    saved(await quotes.convertToSale(db, r.user, param(r)), "Venda criada. Implantação pendente; a comissão aguarda a escolha da grade."));
+  app.post("/quotes/:id/convert", async (r) => {
+    const result = await quotes.convertToSale(db, r.user, param(r), body(r));
+    return saved(result.id, result.message);
+  });
 
   // Vendas
   app.get("/sales", async (r) => listResponse(db, r.user, "sale", queries.saleList(r.user, query(r)), query(r), (sale) => queries.redactSale(r.user, sale)));
@@ -52,6 +54,7 @@ export function commerceRoutes(app: FastifyInstance, db: Database) {
 
   // Comissões
   app.get("/commissions", async (r) => listResponse(db, r.user, "commission", commissions.installmentList(r.user, query(r)), query(r)));
+  app.get("/commissions/pending-sales", async (r) => listResponse(db, r.user, "pending_sale", commissions.pendingSales(r.user), query(r)));
   app.get("/commissions/summary", async (r) => ({ success: true, data: await commissions.totals(db, r.user, query(r)) }));
   app.get("/sales/:id/commissions", async (r) => {
     const sale = await scope.guardFinance(db, r.user, param(r));

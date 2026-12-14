@@ -214,6 +214,7 @@ const LISTAS: [rota: string, url: () => string, body?: () => unknown][] = [
   ["POST /api/sales/search-clients", () => "/api/sales/search-clients", () => ({ q: "97777" })],
   ["GET /api/commissions", () => `/api/commissions?sale_id=${id.sale}`],
   ["GET /api/commissions/summary", () => "/api/commissions/summary"],
+  ["GET /api/commissions/pending-sales", () => "/api/commissions/pending-sales"],
   ["GET /api/dashboard", () => "/api/dashboard"],
   ["GET /api/renewals", () => "/api/renewals"],
   ["GET /api/data-quality", () => "/api/data-quality"],
