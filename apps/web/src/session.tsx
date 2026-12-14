@@ -78,7 +78,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try {
       const next = await api<Me>("/me");
       const before = current.current;
-      if (before && (next.stamp !== before.stamp || next.user.id !== before.user.id)) {
+      // Outra conta entrou em outra aba: recarrega para não misturar nada das duas.
+      if (before && next.user.id !== before.user.id) return window.location.reload();
+      if (before && next.stamp !== before.stamp) {
         current.current = next;
         forgetLocalData();
         setMe(next);

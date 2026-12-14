@@ -274,6 +274,17 @@ describe("alcance, rota por rota", () => {
     }
   });
 
+  it("os indicadores contam o mesmo recorte das listas, mesmo com filtro pelo nome de outra pessoa", async () => {
+    const leads = (await outra.get("/api/leads")).body.total as number;
+    expect((await outra.get("/api/dashboard")).body.data).toMatchObject({
+      total_leads: leads, total_sales: 0, total_sale_value: "0.00", proposals_sent: 0, pending_implantations: 0, commission_expected: "0.00", commission_open: "0.00",
+    });
+    expect((await outra.get(`/api/dashboard?consultant_id=${dona.id}`)).body.data).toMatchObject({ total_leads: 0, total_sales: 0, commission_expected: "0.00" });
+    // Para a dona os mesmos campos não são zero.
+    const hers = (await dona.get("/api/dashboard")).body.data;
+    expect([hers.total_leads, hers.total_sales > 0, hers.commission_expected !== "0.00"]).toEqual([2, true, true]);
+  });
+
   it("importação mexe em todas as carteiras: alcance próprio não basta", async () => {
     for (const res of [await outra.post("/api/imports/preview"), await outra.post("/api/imports/preview/x/confirm"), await outra.get("/api/imports/1")]) {
       expect([res.status, res.body.message]).toEqual([403, "Esta ação atinge todas as carteiras: peça a quem tem acesso geral."]);
