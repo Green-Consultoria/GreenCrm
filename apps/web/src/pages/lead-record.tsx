@@ -4,7 +4,8 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { ArrowLeft, ArrowRightLeft, Calendar, CirclePlus, CircleCheck, FileText, Mail, MessageCircle, Pencil, Phone, ShoppingCart, Trash2, User } from "lucide-react";
 import { formatDate, formatDocument, formatMoney, IMPLANTATION_STATUSES, MONTH_NAMES } from "@green/domain";
 import { del, post } from "../api";
-import { useAbilities } from "../session";
+import { rememberedLeadList } from "../memory";
+import { useSession } from "../session";
 import { Grid, IconButton, Loading, show, SimpleTable, StatusBadge, TemperatureBadge, useAction, useApi, useModal } from "../ui";
 import { ContactModal, InteractionModal, LeadModal, LeadTaskModal, LifeModal } from "./lead-modals";
 import { QuoteModal } from "./quotes";
@@ -23,7 +24,8 @@ export function LeadRecordPage() {
   const record = useApi<any>(`/leads/${id}${search.get("historico") ? "?historico=1" : ""}`);
   const modal = useModal();
   const action = useAction();
-  const abilities = useAbilities();
+  const { me } = useSession();
+  const abilities = me.abilities;
 
   return (
     <Loading query={record}>
@@ -229,7 +231,7 @@ export function LeadRecordPage() {
             <header className="green-crm-page-header">
               <h1>{lead.client_name}</h1>
               <div className="green-crm-title-actions">
-                <Link className="btn btn-default" to="/green_crm/leads" title="Voltar para leads"><ArrowLeft size={16} /> Leads</Link>
+                <Link className="btn btn-default" to={`/green_crm/leads${rememberedLeadList.get(me.user.id)?.search ?? ""}`} title="Voltar para leads"><ArrowLeft size={16} /> Leads</Link>
                 {may.transferLeads && (
                   <button type="button" className="btn btn-default" onClick={open((close) => <TransferModal leadId={id} onClose={close} />)}>
                     <ArrowRightLeft size={16} /> {lead.owner_id ? "Transferir" : "Distribuir"}

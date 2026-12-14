@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router";
 import type { Abilities } from "@green/domain";
 import { api, ApiError, configureApi } from "./api";
 import { forgetLocalData } from "./memory";
@@ -21,12 +22,15 @@ export interface Me {
 /** De quanto em quanto tempo a tela confere se o acesso mudou. */
 const RECHECK_MS = 60_000;
 
-const SessionContext = createContext<{ me: Me; logout: () => void } | null>(null);
+/** `entered`: entrou pelo formulário agora (e não apenas recarregou a página). */
+const SessionContext = createContext<{ me: Me; entered: boolean; logout: () => void } | null>(null);
 export const useSession = () => useContext(SessionContext)!;
 /** O que a pessoa pode fazer. Só decide o que aparece; quem recusa é a API. */
 export const useAbilities = () => useSession().me.abilities;
 
 const KEY = "green.token";
+const EXPIRED = "Sua sessão expirou. Entre novamente para continuar de onde parou.";
+const NO_ACCESS = "Acesso não autorizado para este usuário.";
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
@@ -34,6 +38,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   const [status, setStatus] = useState<"loading" | "login" | "recovery" | "ready">("loading");
   const [error, setError] = useState("");
+  const [entered, setEntered] = useState(false);
+  const navigate = useNavigate();
 
   const supabase = useMemo<SupabaseClient | null>(
     () => (config?.authMode === "supabase" ? createClient(config.supabaseUrl!, config.supabaseKey!) : null),
@@ -51,8 +57,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setMe(null);
     setStatus("login");
   };
+  // Quem sai por vontade própria não deixa o endereço para a próxima pessoa; quem teve a sessão vencida volta a ele.
   const logout = () => {
     void supabase?.auth.signOut();
+    navigate("/", { replace: true });
     reset();
   };
 
@@ -110,8 +118,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     configureApi({
       token: async () => (supabase ? ((await supabase.auth.getSession()).data.session?.access_token ?? null) : sessionStorage.getItem(KEY)),
       onUnauthorized: (message) => {
+        const signedIn = !!current.current || !!sessionStorage.getItem(KEY);
         void supabase?.auth.signOut();
-        setError(message);
+        setError(message || (signedIn ? EXPIRED : ""));
         reset();
       },
       onForbidden: () => void recheck(),
@@ -125,8 +134,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config, supabase]);
 
-  if (status === "ready" && me) return <SessionContext.Provider value={{ me, logout }}>{children}</SessionContext.Provider>;
-  if (status === "loading") return <div className="green-login">{error || "Carregando…"}</div>;
+  if (status === "ready" && me) return <SessionContext.Provider value={{ me, entered, logout }}>{children}</SessionContext.Provider>;
+  if (status === "loading") {
+    return (
+      <div className="green-login" role="status">
+        {!error ? "Carregando…" : <div className="text-center"><p>{error}</p><button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>Tentar novamente</button></div>}
+      </div>
+    );
+  }
   if (status === "recovery") return <NewPassword supabase={supabase!} onDone={load} />;
 
   return (
@@ -142,6 +157,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           sessionStorage.setItem(KEY, token);
         }
         await load();
+        setEntered(true);
       }}
     />
   );
@@ -175,8 +191,10 @@ function Login({ onSubmit, supabase, initialError }: { onSubmit: (email: string,
   return (
     <main className="green-login">
       <form className="card p-4" onSubmit={submit}>
-        <h1 className="h4 mb-3">Green CRM</h1>
+        <h1 className="green-login-brand">Green CRM</h1>
+        <p className="text-off">Entre para ver a sua carteira.</p>
         {message && <div className={`alert alert-${message.kind}`} role="alert">{message.text}</div>}
+        {message?.text === NO_ACCESS && <p className="small">A conta pode estar desativada ou sem perfil no Green CRM. Fale com um administrador.</p>}
         <label className="mb-3">E-mail
           <input className="form-control" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
@@ -184,7 +202,9 @@ function Login({ onSubmit, supabase, initialError }: { onSubmit: (email: string,
           <input className="form-control" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
         <button className="btn btn-primary" disabled={busy}>Entrar</button>
-        {supabase && <button type="button" className="btn btn-link mt-2" onClick={forgot}>Esqueci minha senha</button>}
+        {supabase
+          ? <button type="button" className="btn btn-link mt-2" onClick={forgot}>Esqueci minha senha</button>
+          : <p className="small text-off mt-3 mb-0">Esqueceu a senha? Peça a um administrador para redefinir.</p>}
       </form>
     </main>
   );

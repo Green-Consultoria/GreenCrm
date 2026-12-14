@@ -1,7 +1,7 @@
 /** G10/G12 pela interface: abas, confirmação, histórico, acesso que muda sem recarregar e conta que sai. */
 import { expect, test } from "@playwright/test";
 import { E2E } from "./env";
-import { apiSession, dialog, login, submit, watchErrors } from "./helpers";
+import { apiSession, dialog, goTo, login, submit, watchErrors } from "./helpers";
 
 test("mudança de acesso pede confirmação, fica no histórico e vale na tela aberta", async ({ page, browser, request }, info) => {
   const errors = watchErrors(page);
@@ -48,12 +48,13 @@ test("mudança de acesso pede confirmação, fica no histórico e vale na tela a
   await expect(theirs.getByRole("button", { name: "Novo cliente" })).toHaveCount(0);
 
   // Sair apaga o que ficou na memória da aba.
-  const menu = theirs.getByRole("button", { name: "Abrir menu" });
-  if (await menu.isVisible()) await menu.click();
   await theirs.getByRole("button", { name: "Sair" }).click();
   await theirs.getByLabel("E-mail").fill(email);
   await theirs.getByLabel("Senha").fill(E2E.password);
   await theirs.getByRole("button", { name: "Entrar" }).click();
+  // Pelo menu, sem recarregar: a memória da aba é a mesma de antes de sair.
+  await expect(theirs.getByRole("heading", { name: "Green Dashboard" })).toBeVisible();
+  await goTo(theirs, "Leads");
   await expect(theirs.getByRole("searchbox", { name: "Buscar clientes" })).toHaveValue("");
   await other.close();
   expect(errors).toEqual([]);

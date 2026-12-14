@@ -7,8 +7,8 @@ test("J01 · admin vê o menu completo e navega", async ({ page }) => {
   const errors = watchErrors(page);
   await login(page);
   await expect(mainMenu(page).getByRole("link", { includeHidden: true })).toHaveText([
-    "Dashboard", "Leads", "Funil / Kanban", "Tarefas e lembretes", "Cotações", "Vendas", "Comissões", "Grades de comissão",
-    "Gerenciador de anúncios", "Reajustes", "Dados Pendentes", "Banco de senhas", "Configurações", "Leads Meta Ads", "Usuários e permissões",
+    "Dashboard", "Leads", "Funil / Kanban", "Tarefas e lembretes", "Cotações", "Vendas", "Reajustes", "Comissões", "Grades de comissão",
+    "Gerenciador de anúncios", "Leads Meta Ads", "Dados Pendentes", "Banco de senhas", "Configurações", "Usuários e permissões",
   ]);
   await goTo(page, "Grades de comissão");
   await expect(page.getByRole("button", { name: "Nova grade" })).toBeVisible();
@@ -31,6 +31,10 @@ test("J01 · consulta: menu, botões e API coerentes", async ({ page, request })
   await goTo(page, "Tarefas e lembretes");
   await expect(page.getByRole("heading", { name: "Tarefas e lembretes" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Nova tarefa" })).toHaveCount(0);
+
+  await page.goto("/green_crm/passwords");
+  await expect(page.getByRole("alert")).toContainText("não tem permissão para acessar");
+  await expect(page.getByRole("heading", { name: "Banco de senhas" })).toHaveCount(0);
 
   const session = await apiSession(request, "equipe@example.test");
   expect(await session.status("/tasks")).toBe(200);

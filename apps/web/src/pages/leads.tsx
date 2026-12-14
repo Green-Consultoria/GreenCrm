@@ -1,11 +1,11 @@
 /** lista_leads.php: capa comercial. Busca, filtros, ordenação e páginas vêm do servidor, já no alcance de quem pede. */
-import { useEffect, useState, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link, useLocation, useSearchParams } from "react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, CirclePlus, Download, Eye, FileText, Pencil, Printer, RefreshCw, Search, ShoppingCart, Trash2, UserRoundPlus, X } from "lucide-react";
 import { formatDate, formatDocument, formatNumber, MONTH_NAMES, TEMPERATURES } from "@green/domain";
 import { api, qs } from "../api";
-import { rememberedLeadFilters } from "../memory";
+import { rememberedLeadFilters, rememberedLeadList } from "../memory";
 import { useSession } from "../session";
 import { toCsv } from "../table";
 import { Field, IconButton, Options, Page, StatusBadge, TemperatureBadge, useFields, useLookups, useModal, useToast } from "../ui";
@@ -110,13 +110,24 @@ export function LeadsPage() {
   const filters = { ...texts, ...chosen };
   // Trocar filtro ou ordenação volta à primeira página.
   const signature = JSON.stringify([filters, sort, dir, limit]);
-  const [trail, setTrail] = useState<{ signature: string; cursors: string[] }>({ signature, cursors: [] });
+  const [trail, setTrail] = useState<{ signature: string; cursors: string[] }>(() => rememberedLeadList.get(me.user.id) ?? { signature, cursors: [] });
   const cursors = trail.signature === signature ? trail.cursors : [];
+  const { search: query } = useLocation();
+  const scroll = useRef(rememberedLeadList.get(me.user.id)?.scroll ?? 0);
+  const remember = (position: number) => rememberedLeadList.set(me.user.id, { search: query, signature, cursors, scroll: position });
+  useEffect(() => {
+    remember(scroll.current);
+  });
   const path = `/leads${qs({ ...filters, sort, dir, limit, cursor: cursors.at(-1) })}`;
   const list = useQuery<LeadPage>({ queryKey: [path], queryFn: () => api<LeadPage>(path), placeholderData: keepPreviousData });
   const rows = list.data?.data ?? [];
   const total = list.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / limit));
+  // A rolagem só volta depois que as linhas existem.
+  const loaded = rows.length > 0;
+  useEffect(() => {
+    if (loaded && scroll.current) window.scrollTo(0, scroll.current);
+  }, [loaded]);
 
   const orderBy = (key: string) => applyUrl({ sort: key === "id" ? "" : key, dir: sort === key && dir === "asc" ? "desc" : "asc" });
 
@@ -166,7 +177,7 @@ export function LeadsPage() {
 
   const actions = (r: any) => (
     <div className="green-crm-action-group">
-      <Link className="btn btn-default btn-sm" title="Abrir ficha" aria-label="Abrir ficha" to={`/green_crm/lead/${r.id}`}><Eye size={16} /></Link>
+      <Link className="btn btn-default btn-sm" title="Abrir ficha" aria-label="Abrir ficha" to={`/green_crm/lead/${r.id}`} onClick={() => remember((scroll.current = window.scrollY))}><Eye size={16} /></Link>
       {may.transferLeads && !r.owner_id && <IconButton title="Distribuir" onClick={() => modal((close) => <TransferModal leadId={r.id} onClose={close} />)}><UserRoundPlus size={16} /></IconButton>}
       {may.manageLeads && <IconButton title="Editar lead" onClick={() => modal((close) => <LeadModal id={r.id} onClose={close} />)}><Pencil size={16} /></IconButton>}
       {may.manageSales && <IconButton title="Criar cotação" onClick={() => modal((close) => <QuoteModal leadId={r.id} onClose={close} />)}><FileText size={16} /></IconButton>}

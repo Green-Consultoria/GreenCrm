@@ -61,7 +61,7 @@ function leadFilters(viewer: Viewer, filters: Input): Where {
   if (search) {
     const term = w.param(search);
     const phoneTerm = w.param(digits(search) || search);
-    w.add(`green.contains(l.lead_code, ${term}) or green.contains(c.name, ${term})
+    w.add(`green.contains(l.lead_code, ${term}) or green.contains(c.client_code, ${term}) or green.contains(c.name, ${term})
       or ${contact(`(green.contains(x.email, ${term}) or green.contains(x.phone_normalized, ${phoneTerm}))`)}`);
   }
   return w;

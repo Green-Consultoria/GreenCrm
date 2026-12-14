@@ -54,6 +54,24 @@ h5 { font-size: 15px; font-weight: 600; margin: 4px 0 12px; }
 .green-sidebar { background: var(--bg-sidebar); flex: 0 0 230px; }
 .green-brand { color: #fff; font-family: var(--font-title); font-size: 20px; font-weight: 700; padding: 20px; }
 .green-sidebar ul { list-style: none; margin: 0; padding: 0; }
+.green-nav-title { color: #9bb3a1; font-family: inherit; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; margin: 0; padding: 14px 20px 4px; text-transform: uppercase; }
+.green-collapse { align-items: center; background: none; border: 0; color: #9bb3a1; display: flex; gap: 10px; margin-top: 12px; min-height: 44px; padding: 11px 20px; width: 100%; }
+.green-collapse:hover { color: #fff; }
+@media (min-width: 992px) {
+  /* O menu acompanha a tela e rola sozinho; "Recolher menu" fica sempre à vista. */
+  .green-sidebar { align-self: flex-start; display: flex; flex-direction: column; height: 100vh; overflow-y: auto; position: sticky; scrollbar-width: thin; top: 0; }
+  .green-collapse { background: var(--bg-sidebar); bottom: 0; flex: 0 0 auto; margin-top: auto; position: sticky; }
+  /* Com mouse os itens podem ser mais baixos: o menu completo cabe numa tela de 900px. */
+  .green-sidebar li a { min-height: 36px; padding-bottom: 7px; padding-top: 7px; }
+  .green-nav-title { padding-top: 10px; }
+  .is-collapsed .green-sidebar { flex-basis: 58px; }
+  .is-collapsed .green-nav-text, .is-collapsed .green-nav-title { border: 0; clip-path: inset(50%); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
+  .is-collapsed .green-brand { padding: 20px 8px; font-size: 14px; }
+}
+.green-backdrop { display: none; }
+.green-client-search { max-width: 320px; flex: 1; }
+.green-client-search .green-search-results { max-height: 70vh; z-index: 1050; }
+.green-login-brand { color: var(--green-primary); font-family: var(--font-title); font-size: 26px; }
 .green-sidebar a { align-items: center; border-left: 3px solid transparent; color: #cddcd0; display: flex; gap: 10px; min-height: 44px; padding: 11px 17px; }
 .green-sidebar a:hover { background: rgba(255, 255, 255, 0.08); color: #fff; text-decoration: none; }
 .green-sidebar a.active { background: rgba(255, 255, 255, 0.14); border-left-color: #a9cf8b; color: #fff; font-weight: 600; }
@@ -239,10 +257,13 @@ pre { overflow-wrap: anywhere; white-space: pre-wrap; word-break: break-word; }
   .btn.green-menu-toggle { display: inline-flex; }
   .green-sidebar { bottom: 0; left: 0; overflow-y: auto; position: fixed; top: 0; transform: translateX(-100%); visibility: hidden; width: 240px; z-index: 1040; }
   .green-sidebar.is-open { box-shadow: var(--shadow-soft); transform: translateX(0); visibility: visible; }
+  .green-collapse { display: none; }
+  .green-backdrop { background: rgba(0, 0, 0, 0.4); border: 0; bottom: 0; display: block; left: 0; position: fixed; right: 0; top: 0; z-index: 1030; }
 }
 
 @media (max-width: 767.98px) {
   .green-content { padding: 12px; }
+  .green-user-name { display: none; }
   .green-crm-page-header { padding: 14px 16px; }
   .green-crm-title-actions { flex-direction: column; width: 100%; }
   .green-crm-title-actions > a, .green-crm-title-actions > button { min-height: 44px; width: 100%; }
