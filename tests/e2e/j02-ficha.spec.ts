@@ -32,7 +32,7 @@ test("J02 · cadastra PF e PJ, edita contatos e vidas, abre as 11 abas e persist
   await row.getByRole("link", { name: "Abrir ficha" }).click();
 
   await expect(page.getByRole("tab")).toHaveText([
-    "Resumo", "Dados do cliente", "Contatos", "Vidas", "Necessidade / plano atual", "Cotações", "Vendas", "Comissões", "Histórico", "Tarefas", "Auditoria",
+    "Resumo", "Necessidade / plano atual", "Dados do cliente", "Contatos", "Vidas", "Cotações", "Vendas", "Comissões", "Histórico", "Tarefas", "Auditoria",
   ]);
   const panel = page.getByRole("tabpanel");
   const tab = (name: string) => page.getByRole("tab", { name, exact: true }).click();

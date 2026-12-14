@@ -132,6 +132,7 @@ export function InteractionModal({ leadId, onClose }: { leadId: number; onClose:
       <Field label="Tipo"><input className="form-control" {...f.bind("interaction_type")} /></Field>
       <Field label="Assunto"><input className="form-control" required {...f.bind("subject")} /></Field>
       <Field label="Descricao"><textarea className="form-control" rows={4} {...f.bind("description")} /></Field>
+      <Field label="Próximo retorno (opcional)"><input className="form-control" type="datetime-local" {...f.bind("next_followup_at")} /></Field>
     </FormModal>
   );
 }

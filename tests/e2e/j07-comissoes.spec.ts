@@ -40,7 +40,7 @@ test("J06/J07 · grade, versão e regra pela tela; venda gera parcelas; baixa, e
   await expect(page.getByText(/2 parcela\(s\) de comissão gerada\(s\)/)).toBeVisible();
 
   await goTo(page, "Comissões");
-  await page.getByRole("textbox", { name: "Cliente" }).fill(client);
+  await page.getByRole("textbox", { name: "Cliente", exact: true }).fill(client);
   const total = page.getByTestId("expected_amount_total");
   await expect(total).toContainText("1.500,00");
   const rows = page.getByRole("row").filter({ hasText: client });

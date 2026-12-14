@@ -1,6 +1,6 @@
 /** Ficha da venda: o contrato, a implantação e, para quem pode ver, a comissão e o histórico. */
 import type { ReactNode } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { ArrowLeft, DollarSign, Eye, Pencil } from "lucide-react";
 import { formatDate, formatMoney, IMPLANTATION_STATUSES, SALE_STATUSES } from "@green/domain";
 import { useAbilities } from "../session";
@@ -20,6 +20,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 export function SaleRecordPage() {
   const id = Number(useParams().id);
+  const installment = Number(useSearchParams()[0].get("parcela"));
   const record = useApi<any>(`/sales/${id}`);
   const modal = useModal();
   const may = useAbilities();
@@ -42,6 +43,7 @@ export function SaleRecordPage() {
               </div>
               <div className="green-crm-title-actions">
                 <Link className="btn btn-default" to="/green_crm/sales" title="Voltar para vendas"><ArrowLeft size={16} /> Vendas</Link>
+                {opens && installment > 0 && <Link className="btn btn-default" to={`${leadLink}${lead.archived ? "&" : "?"}aba=commissions`}><ArrowLeft size={16} /> Voltar à ficha</Link>}
                 {opens && <Link className="btn btn-default" to={leadLink}><Eye size={16} /> Abrir oportunidade</Link>}
                 {may.manageCommissions && access.commissions && (
                   <button type="button" className="btn btn-default" onClick={() => modal((close) => <CommissionGenerationModal saleId={id} onClose={close} />)}><DollarSign size={16} /> Gerar comissões</button>
@@ -83,7 +85,7 @@ export function SaleRecordPage() {
                     empty="Nenhuma parcela gerada."
                     rows={commissions.map((c: any) => ({
                       key: c.id,
-                      cells: [c.installment_no, `${String(c.due_month).padStart(2, "0")}/${c.due_year}`, c.commission_type, formatMoney(c.expected_amount), formatMoney(c.received_amount), <StatusBadge status={c.status} />],
+                      cells: [c.id === installment ? <mark aria-current="true">{c.installment_no}</mark> : c.installment_no, `${String(c.due_month).padStart(2, "0")}/${c.due_year}`, c.commission_type, formatMoney(c.expected_amount), formatMoney(c.received_amount), <StatusBadge status={c.status} />],
                     }))}
                   />
                 </Section>

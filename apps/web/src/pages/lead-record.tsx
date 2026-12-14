@@ -1,27 +1,39 @@
-/** ficha_lead.php: cabeçalho com ações e as 11 abas na ordem original. */
+/** ficha_lead.php: cabeçalho com ações, resumo sempre à vista e as 11 abas agrupadas; cada aba carrega o que é dela. */
 import type { ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ArrowLeft, ArrowRightLeft, Calendar, CirclePlus, CircleCheck, FileText, Mail, MessageCircle, Pencil, Phone, ShoppingCart, Trash2, User } from "lucide-react";
 import { formatDate, formatDocument, formatMoney, IMPLANTATION_STATUSES, MONTH_NAMES } from "@green/domain";
-import { del, post } from "../api";
+import { api, del, post } from "../api";
 import { rememberedLeadList } from "../memory";
 import { useSession } from "../session";
-import { Grid, IconButton, Loading, show, SimpleTable, StatusBadge, TemperatureBadge, useAction, useApi, useModal } from "../ui";
+import { Grid, IconButton, Loading, show, SimpleTable, StatusBadge, TemperatureBadge, useAction, useModal } from "../ui";
 import { ContactModal, InteractionModal, LeadModal, LeadTaskModal, LifeModal } from "./lead-modals";
 import { QuoteModal } from "./quotes";
 import { SaleModal } from "./sales";
 import { TransferModal } from "./transfer-modal";
 
-const TABS = [
-  ["summary", "Resumo"], ["client", "Dados do cliente"], ["contacts", "Contatos"], ["lives", "Vidas"], ["needs", "Necessidade / plano atual"],
-  ["quotes", "Cotações"], ["sales", "Vendas"], ["commissions", "Comissões"], ["history", "Histórico"], ["tasks", "Tarefas"], ["audit", "Auditoria"],
+const TAB_GROUPS = [
+  ["Visão geral", [["summary", "Resumo"], ["needs", "Necessidade / plano atual"]]],
+  ["Cadastro", [["client", "Dados do cliente"], ["contacts", "Contatos"], ["lives", "Vidas"]]],
+  ["Negócios", [["quotes", "Cotações"], ["sales", "Vendas"], ["commissions", "Comissões"]]],
+  ["Atividade", [["history", "Histórico"], ["tasks", "Tarefas"]]],
+  ["Controle", [["audit", "Auditoria"]]],
 ] as const;
+const TAB_KEYS: string[] = TAB_GROUPS.flatMap(([, tabs]) => tabs.map(([key]) => key));
 
 export function LeadRecordPage() {
   const id = Number(useParams().id);
   const [search, setSearch] = useSearchParams();
-  const tab = search.get("aba") ?? "summary";
-  const record = useApi<any>(`/leads/${id}${search.get("historico") ? "?historico=1" : ""}`);
+  const asked = search.get("aba") ?? "summary";
+  const tab = TAB_KEYS.includes(asked) ? asked : "summary";
+  const history = search.get("historico") ? "&historico=1" : "";
+  // Trocar de aba mantém o cabeçalho na tela; nunca mostra dados de outra oportunidade enquanto carrega.
+  const record = useQuery<any>({
+    queryKey: [`/leads/${id}`, tab, history],
+    queryFn: () => api(`/leads/${id}?aba=${tab}${history}`),
+    placeholderData: (previous: any) => (previous?.lead.id === id ? previous : undefined),
+  });
   const modal = useModal();
   const action = useAction();
   const { me } = useSession();
@@ -30,11 +42,13 @@ export function LeadRecordPage() {
   return (
     <Loading query={record}>
       {(data) => {
-        const { lead, client, contacts, lives, quotes, sales, commissions, interactions, tasks, audit, access } = data;
+        const { lead, client, contacts, lives, quotes, sales, commissions, interactions, tasks, audit, access, summary } = data;
         // Oportunidade excluída é só histórico: nenhuma ação.
         const may = data.archived ? { ...abilities, manageLeads: false, manageSales: false, transferLeads: false } : abilities;
         // Só as abas cujo conteúdo a pessoa pode ver.
-        const tabs = TABS.filter(([key]) => (key === "commissions" ? access.commissions : key === "audit" ? access.audit : key === "sales" ? access.sales : true));
+        const allowed = (key: string) => (key === "commissions" ? access.commissions : key === "audit" ? access.audit : key === "sales" ? access.sales : true);
+        const groups = TAB_GROUPS.map(([group, tabs]) => [group, tabs.filter(([key]) => allowed(key))] as const).filter(([, tabs]) => tabs.length);
+        const current = allowed(tab) ? tab : "summary";
         const phone = lead.phone_normalized || lead.phone_original || "";
         const document = formatDocument(lead.document_number, lead.document_type);
         const renewal = MONTH_NAMES[Number(lead.renewal_month)] || lead.renewal_month;
@@ -47,20 +61,18 @@ export function LeadRecordPage() {
           <button type="button" className="btn btn-primary mb-3" onClick={onClick}><CirclePlus size={16} /> {label}</button>
         );
 
-        const panels: Record<string, ReactNode> = {
-          summary: (
+        const panels: Record<string, () => ReactNode> = {
+          summary: () => (
             <>
               <div className="green-lead-hero">
                 <div className="green-lead-hero-main">
                   <div>
                     <div className="green-lead-title">{lead.client_name}</div>
                     <div className="green-lead-subtitle">
-                      <span><User size={14} />{lead.owner_name || "Sem responsável (na triagem)"}</span>
                       <span><Phone size={14} />{show(phone)}</span>
                       <span><Mail size={14} />{show(lead.email)}</span>
                     </div>
                   </div>
-                  <div className="green-lead-chip-row"><StatusBadge status={lead.status_title} /><TemperatureBadge value={lead.temperature} /></div>
                 </div>
                 <div className="green-lead-stat-grid">
                   <div className="green-lead-stat"><span>Valor pago atual</span><strong>{formatMoney(lead.current_paid_value)}</strong></div>
@@ -88,7 +100,7 @@ export function LeadRecordPage() {
               </section>
             </>
           ),
-          client: (
+          client: () => (
             <>
               <Grid items={[
                 ["Cod Cliente", show(client?.client_code)], ["Tipo", show(client?.client_type)], ["Nome", show(client?.name)],
@@ -98,7 +110,7 @@ export function LeadRecordPage() {
               <p className="mt-3"><strong>Observações:</strong><br /><span className="green-pre">{client?.notes}</span></p>
             </>
           ),
-          contacts: (
+          contacts: () => (
             <>
               {add(may.manageLeads, "Adicionar contato", open((close) => <ContactModal clientId={lead.client_id} onClose={close} />))}
               <SimpleTable
@@ -117,7 +129,7 @@ export function LeadRecordPage() {
               />
             </>
           ),
-          lives: (
+          lives: () => (
             <>
               {add(may.manageLeads, "Adicionar vida", open((close) => <LifeModal leadId={id} onClose={close} />))}
               <SimpleTable
@@ -131,7 +143,7 @@ export function LeadRecordPage() {
               />
             </>
           ),
-          needs: (
+          needs: () => (
             <>
               <Grid items={[
                 ["Operadora atual", show(lead.operator_name)], ["Plano atual", show(lead.current_plan_name)], ["Mês de reajuste", show(lead.renewal_month)],
@@ -141,7 +153,7 @@ export function LeadRecordPage() {
               <p className="mt-3"><strong>Observações do lead:</strong><br /><span className="green-pre">{lead.notes}</span></p>
             </>
           ),
-          quotes: (
+          quotes: () => (
             <>
               {add(may.manageSales, "Nova cotação", newQuote)}
               <SimpleTable
@@ -161,7 +173,7 @@ export function LeadRecordPage() {
               />
             </>
           ),
-          sales: (
+          sales: () => (
             <>
               {may.manageSales && <button type="button" className="btn btn-primary mb-3" onClick={newSale}><ShoppingCart size={16} /> Converter em venda</button>}
               <SimpleTable
@@ -175,17 +187,17 @@ export function LeadRecordPage() {
               />
             </>
           ),
-          commissions: (
+          commissions: () => (
             <SimpleTable
               head={["Competencia", "Venda", "Tipo", "Esperado", "Recebido", "Status"]}
               empty="Nenhuma comissão vinculada."
               rows={commissions.map((c: any) => ({
                 key: c.id,
-                cells: [`${String(c.due_month).padStart(2, "0")}/${c.due_year}`, show(c.sale_code), c.commission_type, formatMoney(c.expected_amount), formatMoney(c.received_amount), <StatusBadge status={c.status} />],
+                cells: [`${String(c.due_month).padStart(2, "0")}/${c.due_year}`, <Link to={`/green_crm/sales/${c.sale_id}?parcela=${c.id}`}>{c.sale_code || c.sale_id}</Link>, c.commission_type, formatMoney(c.expected_amount), formatMoney(c.received_amount), <StatusBadge status={c.status} />],
               }))}
             />
           ),
-          history: (
+          history: () => (
             <>
               {add(may.manageLeads, "Registrar interação", newInteraction)}
               <SimpleTable
@@ -198,7 +210,7 @@ export function LeadRecordPage() {
               />
             </>
           ),
-          tasks: (
+          tasks: () => (
             <>
               {add(may.manageLeads, "Criar tarefa", newTask)}
               <SimpleTable
@@ -214,7 +226,7 @@ export function LeadRecordPage() {
               />
             </>
           ),
-          audit: (
+          audit: () => (
             <SimpleTable
               head={["Data", "Entidade", "Acao", "Antes", "Depois", "Usuario"]}
               empty="Nenhum registro de auditoria."
@@ -228,7 +240,7 @@ export function LeadRecordPage() {
 
         return (
           <div className="card green-inner-card">
-            <header className="green-crm-page-header">
+            <header className="green-crm-page-header green-record-header">
               <h1>{lead.client_name}</h1>
               <div className="green-crm-title-actions">
                 <Link className="btn btn-default" to={`/green_crm/leads${rememberedLeadList.get(me.user.id)?.search ?? ""}`} title="Voltar para leads"><ArrowLeft size={16} /> Leads</Link>
@@ -245,16 +257,34 @@ export function LeadRecordPage() {
               </div>
             </header>
             {data.archived && <div className="alert alert-warning m-3" role="status">Oportunidade excluída: aberta somente para consulta do histórico.</div>}
-            <ul className="nav nav-tabs green-lead-tabs" role="tablist">
-              {tabs.map(([key, label]) => (
-                <li key={key} className="nav-item">
-                  <button type="button" role="tab" aria-selected={tab === key} className={`nav-link ${tab === key ? "active" : ""}`} onClick={() => setSearch((current) => { current.set("aba", key); return current; }, { replace: true })}>
-                    {label}
-                  </button>
-                </li>
+            <dl className="green-lead-summary" aria-label="Resumo da oportunidade">
+              <div><dt>Responsável</dt><dd><User size={14} aria-hidden /> {lead.owner_name || "Sem responsável (na triagem)"}</dd></div>
+              <div><dt>Etapa</dt><dd><StatusBadge status={lead.status_title} /></dd></div>
+              <div><dt>Temperatura</dt><dd><TemperatureBadge value={lead.temperature} /></dd></div>
+              <div><dt>Última interação</dt><dd>{summary.last_interaction ? `${formatDate(summary.last_interaction.created_at, true)} · ${summary.last_interaction.subject}` : "Nenhuma conversa registrada"}</dd></div>
+              <div className={summary.next_action?.overdue ? "is-overdue" : ""}>
+                <dt>Próxima ação</dt>
+                <dd>{summary.next_action ? `${summary.next_action.title}${summary.next_action.due ? ` · ${formatDate(summary.next_action.due, true)}` : ""}${summary.next_action.overdue ? " · atrasada" : ""}` : "Nada marcado"}</dd>
+              </div>
+            </dl>
+            <div className="green-lead-tabs green-record-tabs" role="tablist" aria-label="Seções da ficha">
+              {groups.map(([group, tabs]) => (
+                <div key={group} className="green-tab-group" role="presentation">
+                  <span className="green-tab-caption" aria-hidden>{group}</span>
+                  <div className="green-tab-buttons" role="presentation">
+                    {tabs.map(([key, label]) => (
+                      <button key={key} type="button" role="tab" aria-selected={current === key} className={`nav-link ${current === key ? "active" : ""}`} onClick={() => setSearch((params) => { params.set("aba", key); return params; }, { replace: true })}>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               ))}
-            </ul>
-            <div className="green-crm-content-panel" role="tabpanel">{(tabs.some(([key]) => key === tab) && panels[tab]) || panels.summary}</div>
+            </div>
+            <div className="green-crm-content-panel" role="tabpanel">
+              {record.error && <div className="alert alert-danger" role="alert">{(record.error as Error).message}</div>}
+              {data.tab !== tab ? <p className="text-off" role="status">Carregando…</p> : panels[current]!()}
+            </div>
           </div>
         );
       }}

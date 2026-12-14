@@ -439,6 +439,7 @@ export async function saveInteraction(database: Db, viewer: Viewer, leadId: numb
   const userId = viewer.id;
   const subject = String(input.subject ?? "").trim();
   if (!leadId || !subject) throw new BusinessError("Informe o lead e o assunto.");
+  const next = parseDateTimeInput(input.next_followup_at);
   return database.tx(async (db) => {
     await requireLead(db, viewer, leadId);
     const id = await db.insert("interactions", {
@@ -450,7 +451,8 @@ export async function saveInteraction(database: Db, viewer: Viewer, leadId: numb
       updated_by: userId,
     });
     await db.exec("update green.leads set last_interaction_at=now(), first_contact_at=coalesce(first_contact_at, now()) where id=$1", [leadId]);
-    await audit(db, "lead", leadId, "interaction_added", null, { subject }, userId);
+    if (next) await db.exec("update green.leads set next_followup_at=$2, updated_by=$3 where id=$1", [leadId, next, userId]);
+    await audit(db, "lead", leadId, "interaction_added", null, { subject, ...(next && { next_followup_at: next }) }, userId);
     return id;
   });
 }
