@@ -6,10 +6,12 @@ export class ApiError extends Error {
 
 let tokenProvider: () => Promise<string | null> = async () => null;
 let unauthorized: (message: string) => void = () => {};
+let forbidden: () => void = () => {};
 
-export function configureApi(options: { token: () => Promise<string | null>; onUnauthorized: (message: string) => void }) {
+export function configureApi(options: { token: () => Promise<string | null>; onUnauthorized: (message: string) => void; onForbidden: () => void }) {
   tokenProvider = options.token;
   unauthorized = options.onUnauthorized;
+  forbidden = options.onForbidden;
 }
 
 export async function api<T = any>(path: string, options: { method?: string; body?: unknown; form?: FormData } = {}): Promise<T> {
@@ -29,6 +31,8 @@ export async function api<T = any>(path: string, options: { method?: string; bod
   if (!response.ok || data?.success === false) {
     // 401: sessão expirada. 403 no_access: conta desativada, sem perfil ou sessão revogada.
     if (response.status === 401 || data?.code === "no_access") unauthorized(data?.code === "no_access" ? data.message : "");
+    // Recusa com a sessão válida: o acesso pode ter mudado desde que a tela foi aberta.
+    else if (response.status === 403) forbidden();
     throw new ApiError(data?.message ?? "Não foi possível concluir a operação.", response.status, data);
   }
   return data as T;

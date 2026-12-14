@@ -67,6 +67,7 @@ export const ACCESS: Record<string, Rule> = {
   "POST /api/users/:id/exceptions": ADMIN,
   "POST /api/exceptions/:id/revoke": ADMIN,
   "GET /api/access/report": ADMIN,
+  "GET /api/access/history": ADMIN,
   "GET /api/teams": ADMIN,
   "POST /api/teams": ADMIN,
   "POST /api/teams/:id/members": ADMIN,

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { createRemoteJWKSet, jwtVerify, SignJWT, type JWTPayload } from "jose";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { abilities } from "@green/domain";
@@ -88,9 +89,14 @@ export function publicAuthRoutes(app: FastifyInstance, db: Database, config: Con
   });
 }
 
+const accessStamp = (user: SessionUser) =>
+  createHash("sha256").update(JSON.stringify([user.isAdmin, abilities(user), user.scopes, [...user.teams].sort()])).digest("hex").slice(0, 16);
+
 export function sessionRoutes(app: FastifyInstance) {
   app.get("/me", async (request) => ({
     user: { id: request.user.id, name: request.user.name, email: request.user.email, isAdmin: request.user.isAdmin },
     abilities: abilities(request.user),
+    // Muda quando muda o que a pessoa pode fazer ou enxergar: a tela descarta o que tinha guardado.
+    stamp: accessStamp(request.user),
   }));
 }

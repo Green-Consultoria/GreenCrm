@@ -73,7 +73,8 @@ export function FormModal({
 }: {
   title: string;
   onClose: () => void;
-  onSubmit: () => Promise<{ message?: string } | void>;
+  /** Devolver false mantém o formulário aberto (a pessoa desistiu na confirmação). */
+  onSubmit: () => Promise<{ message?: string } | void | false>;
   children: ReactNode;
   submitLabel?: string;
   size?: "md" | "lg" | "xl";
@@ -92,6 +93,7 @@ export function FormModal({
     setError("");
     try {
       const result = await onSubmit();
+      if (result === false) return setBusy(false);
       if (result?.message) toast(result.message);
       onClose();
       await queryClient.invalidateQueries();
@@ -117,26 +119,40 @@ export function FormModal({
   );
 }
 
+export interface Confirmation {
+  title: string;
+  label: string;
+  /** O que vai acontecer, quando o título não basta. */
+  body?: ReactNode;
+}
+
+export function useConfirm() {
+  const modal = useModal();
+  return useCallback(
+    ({ title, label, body }: Confirmation) =>
+      new Promise<boolean>((resolve) => {
+        modal((close) => (
+          <Modal title={title} size="md" onClose={() => { close(); resolve(false); }}>
+            {body && <div className="modal-body">{body}</div>}
+            <div className="modal-footer">
+              <button type="button" className="btn btn-default" onClick={() => { close(); resolve(false); }}>Voltar</button>
+              <button type="button" className="btn btn-danger" onClick={() => { close(); resolve(true); }}>{label}</button>
+            </div>
+          </Modal>
+        ));
+      }),
+    [modal],
+  );
+}
+
 /** Executa uma ação de linha (sem formulário), com confirmação opcional. */
 export function useAction() {
   const queryClient = useQueryClient();
   const toast = useToast();
-  const modal = useModal();
+  const confirm = useConfirm();
   return useCallback(
-    async (run: () => Promise<{ message?: string } | void>, confirmation?: { title: string; label: string }) => {
-      if (confirmation) {
-        const accepted = await new Promise<boolean>((resolve) => {
-          modal((close) => (
-            <Modal title={confirmation.title} size="md" onClose={() => { close(); resolve(false); }}>
-              <div className="modal-footer">
-                <button type="button" className="btn btn-default" onClick={() => { close(); resolve(false); }}>Voltar</button>
-                <button type="button" className="btn btn-danger" onClick={() => { close(); resolve(true); }}>{confirmation.label}</button>
-              </div>
-            </Modal>
-          ));
-        });
-        if (!accepted) return false;
-      }
+    async (run: () => Promise<{ message?: string } | void>, confirmation?: Confirmation) => {
+      if (confirmation && !(await confirm(confirmation))) return false;
       try {
         const result = await run();
         if (result?.message) toast(result.message);
@@ -148,7 +164,7 @@ export function useAction() {
         await queryClient.invalidateQueries();
       }
     },
-    [queryClient, toast, modal],
+    [queryClient, toast, confirm],
   );
 }
 

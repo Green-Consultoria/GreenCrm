@@ -1,8 +1,9 @@
-import { createContext, useContext, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Abilities } from "@green/domain";
 import { api, ApiError, configureApi } from "./api";
+import { forgetLocalData } from "./memory";
 
 interface AppConfig {
   authMode: "local" | "supabase";
@@ -14,7 +15,11 @@ interface AppConfig {
 export interface Me {
   user: { id: number; name: string; email: string; isAdmin: boolean };
   abilities: Abilities;
+  stamp: string;
 }
+
+/** De quanto em quanto tempo a tela confere se o acesso mudou. */
+const RECHECK_MS = 60_000;
 
 const SessionContext = createContext<{ me: Me; logout: () => void } | null>(null);
 export const useSession = () => useContext(SessionContext)!;
@@ -42,6 +47,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const reset = () => {
     sessionStorage.removeItem(KEY);
     queryClient.clear();
+    forgetLocalData();
     setMe(null);
     setStatus("login");
   };
@@ -62,6 +68,41 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  /** Cargo, exceção ou equipe mudou: descarta o que foi carregado com o acesso antigo. */
+  const current = useRef<Me | null>(null);
+  current.current = me;
+  const checking = useRef(false);
+  const recheck = async () => {
+    if (!current.current || checking.current) return;
+    checking.current = true;
+    try {
+      const next = await api<Me>("/me");
+      const before = current.current;
+      if (before && (next.stamp !== before.stamp || next.user.id !== before.user.id)) {
+        current.current = next;
+        forgetLocalData();
+        setMe(next);
+        await queryClient.resetQueries();
+      }
+    } catch {
+      /* sessão encerrada é tratada pela própria chamada; sem rede, tenta na próxima */
+    } finally {
+      checking.current = false;
+    }
+  };
+
+  useEffect(() => {
+    const visible = () => document.visibilityState === "visible" && void recheck();
+    const timer = window.setInterval(visible, RECHECK_MS);
+    window.addEventListener("focus", visible);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", visible);
+    };
+    // recheck só usa referências e setters estáveis.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     if (!config) return;
     configureApi({
@@ -71,6 +112,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setError(message);
         reset();
       },
+      onForbidden: () => void recheck(),
     });
     const subscription = supabase?.auth.onAuthStateChange((event) => {
       if (event === "PASSWORD_RECOVERY") setStatus("recovery");

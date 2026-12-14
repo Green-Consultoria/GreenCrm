@@ -92,6 +92,23 @@ export async function accessReport(db: Db) {
   return { people, admins };
 }
 
+export const HISTORY_LIMIT = 200;
+
+/** Quem mudou o quê em pessoas, cargos e equipes, do mais recente para o mais antigo. */
+export const accessHistory = (db: Db) =>
+  db.query(
+    `select a.id, a.created_at, a.entity_type, a.entity_id, a.action, a.old_data, a.new_data,
+            nullif(trim(u.first_name || ' ' || u.last_name), '') as user_name,
+            case a.entity_type
+              when 'user' then (select trim(first_name || ' ' || last_name) from green.profiles where id=a.entity_id)
+              when 'role' then (select name from green.access_roles where id=a.entity_id)
+              else (select name from green.teams where id=a.entity_id)
+            end as subject_name
+       from green.audit_logs a left join green.profiles u on u.id=a.user_id
+      where not a.deleted and a.entity_type in ('user','role','team')
+      order by a.id desc limit ${HISTORY_LIMIT}`,
+  );
+
 const LEVEL_ORDER: ScopeLevel[] = ["none", "own", "teams", "all"];
 
 function compare(before: EffectiveAccess, after: EffectiveAccess) {

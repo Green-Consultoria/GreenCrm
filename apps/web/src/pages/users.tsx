@@ -1,13 +1,15 @@
 /** Usuários, cargos e permissões (no legado: papéis do RISE com os blocos "Green CRM" e "Leads Facebook"). */
 import { useState } from "react";
+import { useSearchParams } from "react-router";
 import { CirclePlus, LogOut, Pencil, ShieldCheck, Trash2 } from "lucide-react";
 import { ALL_PERMISSION_KEYS, effectivePermissions, grants, GREEN_PERMISSIONS, META_PERMISSIONS, type PermissionKey } from "@green/domain";
 import { del, post } from "../api";
 import { DataTable, type Column } from "../table";
-import { Badge, Field, FormModal, IconButton, Options, Page, useAction, useApi, useFields, useModal, useToast } from "../ui";
-import { AccessModal, AccessReview, changeLabel, ScopeSelects, TeamsPanel } from "./access";
+import { Badge, Field, FormModal, IconButton, Options, Page, useAction, useApi, useConfirm, useFields, useModal, useToast } from "../ui";
+import { AccessHistory, AccessModal, AccessReview, changeLabel, ScopeSelects, TeamsPanel } from "./access";
 
 const GROUPS = [["Green CRM:", GREEN_PERMISSIONS], ["Leads Facebook:", META_PERMISSIONS]] as const;
+const TABS = [["pessoas", "Pessoas"], ["cargos", "Cargos"], ["equipes", "Equipes"], ["historico", "Histórico"]] as const;
 
 interface Role { id: number; name: string; permissions: Record<string, unknown>; scopes: Record<string, string>; users: number }
 const filled = (scopes: Record<string, string>) => Object.fromEntries(Object.entries(scopes).filter(([, level]) => level));
@@ -43,6 +45,7 @@ function Checks({ granted, onChange }: { granted: Set<PermissionKey>; onChange: 
 
 function UserModal({ row, roles, passwordLogin, onClose }: { row?: any; roles: Role[]; passwordLogin: boolean; onClose: () => void }) {
   const toast = useToast();
+  const confirm = useConfirm();
   const f = useFields(row ? { ...row, auth_user_id: row.auth_user_id ?? "", is_admin: row.is_admin ? 1 : 0 } : { status: "active", is_admin: 0 });
   const [roleId, setRoleId] = useState<number>(row?.role_id ?? 0);
   const [granted, setGranted] = useState(() => (row && !row.role_id ? allowed(row.permissions) : new Set<PermissionKey>()));
@@ -87,11 +90,23 @@ function UserModal({ row, roles, passwordLogin, onClose }: { row?: any; roles: R
       toast((e as Error).message, "danger");
     }
   };
+  /** Mudança no que a pessoa pode fazer, na situação ou na senha só grava depois de confirmada. */
+  const confirmSensitive = async () => {
+    if (!row) return !Number(is_admin) || confirm({ title: "Criar um administrador?", label: "Criar", body: <p>{first_name} terá acesso total a todas as carteiras, valores e usuários.</p> });
+    const changes = await post<{ gains: string[]; losses: string[] }>("/users/simulate", payload());
+    const notes = [
+      status !== row.status && (status === "active" ? "A conta volta a entrar." : "A conta deixa de entrar."),
+      !!password && "A senha será trocada.",
+      !!changes.gains.length && `Passa a poder: ${changes.gains.map(changeLabel).join("; ")}.`,
+      !!changes.losses.length && `Deixa de poder: ${changes.losses.map(changeLabel).join("; ")}.`,
+    ].filter(Boolean) as string[];
+    return !notes.length || confirm({ title: `Confirmar a mudança de acesso de ${row.first_name}?`, label: "Confirmar", body: <ul className="mb-0">{notes.map((n) => <li key={n}>{n}</li>)}</ul> });
+  };
   return (
     <FormModal
       title={row ? "Editar usuário" : "Novo usuário"}
       onClose={onClose}
-      onSubmit={() => post("/users", payload())}
+      onSubmit={async () => ((await confirmSensitive()) ? post("/users", payload()) : false)}
     >
       <Field label="Nome" col={6}><input className="form-control" required {...f.bind("first_name")} /></Field>
       <Field label="Sobrenome" col={6}><input className="form-control" {...f.bind("last_name")} /></Field>
@@ -146,11 +161,17 @@ function RoleModal({ role, onClose }: { role?: Role; onClose: () => void }) {
   const [granted, setGranted] = useState(() => (role ? allowed(role.permissions) : new Set<PermissionKey>()));
   const [scopes, setScopes] = useState<Record<string, string>>(() => role?.scopes ?? { carteira: "own", vendas: "own", financeiro: "none" });
   const [scopesTouched, setScopesTouched] = useState(!role);
+  const confirm = useConfirm();
+  const save = async () => {
+    // Cargo em uso muda o acesso de outras pessoas na hora.
+    if (role?.users && !(await confirm({ title: `Salvar o cargo ${role.name}?`, label: "Confirmar", body: <p>Vale imediatamente para {role.users} pessoa(s) com este cargo.</p> }))) return false;
+    return post("/roles", { id: role?.id, name: f.values.name, permissions: [...granted], ...(scopesTouched ? { scopes: filled(scopes) } : {}) });
+  };
   return (
     <FormModal
       title={role ? "Editar cargo" : "Novo cargo"}
       onClose={onClose}
-      onSubmit={() => post("/roles", { id: role?.id, name: f.values.name, permissions: [...granted], ...(scopesTouched ? { scopes: filled(scopes) } : {}) })}
+      onSubmit={save}
     >
       <Field label="Nome do cargo" hint="Quem tem este cargo recebe estas permissões, salvo as exceções de cada pessoa."><input className="form-control" required maxLength={120} {...f.bind("name")} /></Field>
       <ScopeSelects value={scopes} onChange={(next) => { setScopes(next); setScopesTouched(true); }} />
@@ -165,6 +186,8 @@ export function UsersPage() {
   const modal = useModal();
   const action = useAction();
   const toast = useToast();
+  const [search, setSearch] = useSearchParams();
+  const tab = TABS.find(([key]) => key === search.get("aba"))?.[0] ?? "pessoas";
   const edit = (row?: any) => modal((close) => <UserModal row={row} roles={roles.data?.data ?? []} passwordLogin={!!list.data?.password_login} onClose={close} />);
   const editRole = (role?: Role) => modal((close) => <RoleModal role={role} onClose={close} />);
   const roleName = (id: number | null) => roles.data?.data.find((r) => r.id === id)?.name ?? "-";
@@ -183,7 +206,7 @@ export function UsersPage() {
         <div className="green-crm-action-group">
           <IconButton title={`Editar ${u.first_name}`} onClick={() => edit(u)}><Pencil size={16} /></IconButton>
           <IconButton title={`Ver acesso de ${u.first_name}`} onClick={() => modal((close) => <AccessModal userId={u.id} onClose={close} />)}><ShieldCheck size={16} /></IconButton>
-          <IconButton title={`Encerrar sessões de ${u.first_name}`} onClick={() => action(async () => toast((await post(`/users/${u.id}/revoke`, {})).message))}><LogOut size={16} /></IconButton>
+          <IconButton title={`Encerrar sessões de ${u.first_name}`} onClick={() => action(async () => toast((await post(`/users/${u.id}/revoke`, {})).message), { title: `Encerrar as sessões de ${u.first_name}?`, label: "Encerrar", body: <p>A pessoa precisará entrar de novo em todos os aparelhos.</p> })}><LogOut size={16} /></IconButton>
         </div>
       ),
     },
@@ -214,12 +237,23 @@ export function UsersPage() {
         </>
       }
     >
-      <div className="green-crm-content-panel">
-        <AccessReview />
-        <DataTable columns={columns} rows={list.data?.data} error={list.error} onRefresh={() => list.refetch()} />
-        <h2 className="h5 mt-4">Cargos</h2>
-        <DataTable columns={roleColumns} rows={roles.data?.data} error={roles.error} onRefresh={() => roles.refetch()} emptyText="Nenhum cargo cadastrado." />
-        <TeamsPanel people={list.data?.data ?? []} />
+      <ul className="nav nav-tabs green-lead-tabs" role="tablist">
+        {TABS.map(([key, label]) => (
+          <li key={key} className="nav-item">
+            <button type="button" role="tab" aria-selected={tab === key} className={`nav-link ${tab === key ? "active" : ""}`} onClick={() => setSearch({ aba: key }, { replace: true })}>{label}</button>
+          </li>
+        ))}
+      </ul>
+      <div className="green-crm-content-panel" role="tabpanel">
+        {tab === "pessoas" && (
+          <>
+            <AccessReview />
+            <DataTable columns={columns} rows={list.data?.data} error={list.error} onRefresh={() => list.refetch()} />
+          </>
+        )}
+        {tab === "cargos" && <DataTable columns={roleColumns} rows={roles.data?.data} error={roles.error} onRefresh={() => roles.refetch()} emptyText="Nenhum cargo cadastrado." />}
+        {tab === "equipes" && <TeamsPanel people={list.data?.data ?? []} />}
+        {tab === "historico" && <AccessHistory />}
       </div>
     </Page>
   );

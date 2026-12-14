@@ -9,6 +9,7 @@ POST;/api/users/simulate;ADMIN;users.simular;Admin de identidade com auditoria. 
 POST;/api/users/:id/exceptions;ADMIN;users.excecionar;Admin de identidade com auditoria. Exige validade e motivo;g09-matriz-rotas
 POST;/api/exceptions/:id/revoke;ADMIN;users.excecionar;Admin de identidade com auditoria;g09-matriz-rotas
 GET;/api/access/report;ADMIN;users.ler;Admin de identidade com auditoria;g09-matriz-rotas
+GET;/api/access/history;ADMIN;users.ler;Admin de identidade com auditoria. Últimas 200 mudanças;g09-matriz-rotas
 GET;/api/teams;ADMIN;teams.ler;Admin de identidade com auditoria;g09-matriz-rotas
 POST;/api/teams;ADMIN;teams.gravar;Admin de identidade com auditoria;g09-matriz-rotas
 POST;/api/teams/:id/members;ADMIN;teams.gravar;Admin de identidade com auditoria;g09-matriz-rotas

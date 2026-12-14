@@ -72,6 +72,13 @@ export async function saveProfile(database: Db, input: Record<string, unknown>, 
     const status = input.status === "inactive" ? "inactive" : "active";
     // Evita que o administrador se tranque fora.
     if (id === actorId && (!isAdmin || status !== "active")) throw new BusinessError("Você não pode remover o próprio acesso de administrador.");
+    // Dois administradores rebaixando um ao outro ao mesmo tempo não podem deixar o sistema sem nenhum.
+    if (old?.is_admin && old.status === "active" && (!isAdmin || status !== "active")) {
+      await db.query("select pg_advisory_xact_lock(hashtextextended('green:administradores', 0))");
+      if (!(await db.one("select 1 from green.profiles where is_admin and status='active' and not deleted and id<>$1 limit 1", [id]))) {
+        throw new BusinessError("É preciso manter pelo menos um administrador ativo.", 409);
+      }
+    }
 
     // Pedido sem o campo não mexe no cargo; campo vazio tira o cargo.
     const roleId = input.role_id === undefined ? (old?.role_id ?? null) : toInt(input.role_id) || null;

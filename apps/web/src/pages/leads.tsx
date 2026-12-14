@@ -5,6 +5,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, CirclePlus, Download, Eye, FileText, Pencil, Printer, RefreshCw, Search, ShoppingCart, Trash2, UserRoundPlus, X } from "lucide-react";
 import { formatDate, formatDocument, formatNumber, MONTH_NAMES, TEMPERATURES } from "@green/domain";
 import { api, qs } from "../api";
+import { rememberedLeadFilters } from "../memory";
 import { useSession } from "../session";
 import { toCsv } from "../table";
 import { Field, IconButton, Options, Page, StatusBadge, TemperatureBadge, useFields, useLookups, useModal, useToast } from "../ui";
@@ -19,7 +20,6 @@ const URL_FILTERS = ["status_id", "temperature", "source_id", "operator_id", "re
 const SIZES = [25, 50, 100];
 
 /** Os demais (nome, telefone, documento…) não vão para o endereço: ficam só na memória desta aba, por pessoa. */
-const remembered = new Map<number, Record<string, string>>();
 
 const money = (v: unknown) => formatNumber(v as string);
 const leadLabel = (row: any) => row.client_code || row.lead_code || `LEAD-${row.id}`;
@@ -79,12 +79,12 @@ export function LeadsPage() {
   const dir = params.get("dir") === "asc" ? "asc" : "desc";
   const limit = SIZES.includes(Number(params.get("limit"))) ? Number(params.get("limit")) : 25;
 
-  const [texts, setTexts] = useState<Record<string, string>>(() => remembered.get(me.user.id) ?? {});
+  const [texts, setTexts] = useState<Record<string, string>>(() => rememberedLeadFilters.get(me.user.id) ?? {});
   const [term, setTerm] = useState(texts.search ?? "");
   const form = useFields({ ...texts, ...chosen });
 
   const applyTexts = (next: Record<string, string>) => {
-    remembered.set(me.user.id, next);
+    rememberedLeadFilters.set(me.user.id, next);
     setTexts(next);
   };
   const applyUrl = (changes: Record<string, string>) =>

@@ -206,3 +206,28 @@ export function AccessReview() {
     </details>
   );
 }
+
+const ACTIONS: Record<string, string> = {
+  user_created: "Pessoa criada", user_updated: "Pessoa alterada", password_set: "Senha redefinida", sessions_revoked: "Sessões encerradas",
+  access_exception_added: "Exceção registrada", access_exception_revoked: "Exceção encerrada",
+  role_created: "Cargo criado", role_updated: "Cargo alterado", role_deleted: "Cargo removido",
+  team_created: "Equipe criada", team_updated: "Equipe alterada", team_member_added: "Pessoa incluída na equipe", team_member_removed: "Vínculo encerrado",
+};
+
+export function AccessHistory() {
+  const history = useApi<{ data: any[] }>("/access/history");
+  return (
+    <section aria-label="Histórico de acessos">
+      {history.error && <div className="alert alert-danger" role="alert">{(history.error as Error).message}</div>}
+      <p className="text-off">As 200 mudanças mais recentes em pessoas, cargos e equipes.</p>
+      <SimpleTable
+        head={["Quando", "O quê", "Em", "Por", "Antes", "Depois"]}
+        empty="Nenhuma mudança registrada."
+        rows={(history.data?.data ?? []).map((a) => ({
+          key: a.id,
+          cells: [formatDate(a.created_at, true), ACTIONS[a.action] ?? a.action, a.subject_name ?? `#${a.entity_id}`, a.user_name ?? "Sistema", <pre className="mb-0">{a.old_data}</pre>, <pre className="mb-0">{a.new_data}</pre>],
+        }))}
+      />
+    </section>
+  );
+}

@@ -29,6 +29,7 @@ export function userRoutes(app: FastifyInstance, db: Database, config: Config) {
     return done("Exceção encerrada.");
   });
   app.get("/access/report", async () => grants.accessReport(db));
+  app.get("/access/history", async () => ({ data: await grants.accessHistory(db) }));
 
   app.get("/teams", async () => teams.listTeams(db));
   app.post("/teams", async (r) => saved(await teams.saveTeam(db, body(r), r.user.id), "Equipe salva."));
