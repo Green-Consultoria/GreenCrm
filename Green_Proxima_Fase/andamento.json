@@ -227,9 +227,9 @@
     "id": "G29",
     "fase": "04",
     "nome": "Conversão e venda direta",
-    "estado": "em_curso",
-    "evidencia": "D-037; tests/e2e/j12-equipe.spec.ts",
-    "proxima_acao": "Resumo antes de confirmar e venda direta unificada."
+    "estado": "em_revisao",
+    "evidencia": "docs/evolucao/G29.md; F07; D-070; tests/integration/g29-conversao.test.ts; tests/e2e/j26-conversao.spec.ts",
+    "proxima_acao": "Operação confirmar quem acompanha a fila A configurar."
   },
   {
     "id": "G30",
