@@ -37,8 +37,12 @@ const COMMISSION_FIELDS = [
 /** Linhas que o formulário de venda acrescenta às observações. */
 export const COMMISSION_NOTE = /^(Multiplicador de comissao total informado|Bonus informado):/;
 
-/** Sem permissão de ver comissões, a venda sai sem os campos e sem as observações que os repetem. */
+/**
+ * Sem permissão de ver comissões, a venda sai sem os campos e sem as observações que os repetem. Quem não
+ * acessa a carteira (financeiro, implantação) recebe o necessário da venda, sem as observações comerciais.
+ */
 function redactSale(viewer: Viewer, sale: Row): Row {
+  if (viewer.scopes.carteira === "none") sale = { ...sale, notes: null };
   if (can(viewer, "green_crm_view_commissions")) return sale;
   const clean = Object.fromEntries(Object.entries(sale).filter(([key]) => !COMMISSION_FIELDS.includes(key)));
   if (clean.notes) clean.notes = String(clean.notes).split("\n").filter((line) => !COMMISSION_NOTE.test(line)).join("\n").trim() || null;

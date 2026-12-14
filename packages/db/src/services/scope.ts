@@ -21,11 +21,11 @@ function owned(w: Where, viewer: Viewer, level: ScopeLevel, owners: string[], te
   return `${own} or ${team} = any(${teams}) or (${team} is null and ${owners[0]} in (${members(teams)}))`;
 }
 
-/** Oportunidades. A fila sem dono e sem equipe aparece para quem distribui. */
+/** Oportunidades. A fila sem dono e sem equipe aparece para o gerente que distribui. */
 export function leadWhere(w: Where, viewer: Viewer, alias = "l"): string {
   const level = viewer.scopes.carteira;
   const sql = owned(w, viewer, level, [`${alias}.owner_id`], `${alias}.team_id`);
-  if (level !== "teams" || !can(viewer, "green_crm_transfer_leads")) return sql;
+  if (level !== "teams" || !viewer.teams.length || !can(viewer, "green_crm_transfer_leads")) return sql;
   return `${sql} or (${alias}.owner_id is null and ${alias}.team_id is null)`;
 }
 

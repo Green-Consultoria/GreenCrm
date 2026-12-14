@@ -59,7 +59,12 @@ export async function createTestApp(env: Record<string, string> = {}) {
   // Sem dizer o alcance, o teste trata de permissão: a pessoa enxerga tudo, como antes da divisão por carteira.
   async function login(user: Partial<NewUser> & { email: string }) {
     const id = await createUser(database.owner, { firstName: user.email.split("@")[0]!, password: PASSWORD, scopes: ALL_SCOPES, ...user });
-    const response = await app.inject({ method: "POST", url: "/api/auth/local-login", payload: { email: user.email, password: PASSWORD } });
+    return signIn(user.email, id);
+  }
+
+  /** Sessão de quem já existe (cenários prontos). */
+  async function signIn(email: string, id = 0, password = PASSWORD) {
+    const response = await app.inject({ method: "POST", url: "/api/auth/local-login", payload: { email, password } });
     const token = response.json().token as string | undefined;
     const call = async (method: "GET" | "POST" | "DELETE", url: string, payload?: unknown) => {
       const res = await app.inject({ method, url, headers: token ? { authorization: `Bearer ${token}` } : {}, payload: payload as object | undefined });
@@ -72,6 +77,7 @@ export async function createTestApp(env: Record<string, string> = {}) {
     app,
     ...database,
     login,
+    signIn,
     admin: () => login({ email: "admin@example.test", isAdmin: true }),
     async close() {
       await app.close();

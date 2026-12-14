@@ -189,7 +189,7 @@ export async function ensureChecklist(db: Db, saleId: number, userId: number): P
 
 const AUDITED = [
   "lead_id", "quote_id", "quote_option_id", "client_id", "operator_id", "plan_id", "plan_name", "sale_date", "sale_value",
-  "commission_grade_id", "implantation_date", "fidelity_until", "contract_number", "consultant_id", "status", "implantation_status", "notes",
+  "commission_grade_id", "implantation_date", "fidelity_until", "contract_number", "consultant_id", "implantation_owner_id", "status", "implantation_status", "notes",
 ];
 
 const cancellationDetails = ({ cancelled, overdueKept }: { cancelled: number; overdueKept: number }) =>
@@ -239,6 +239,11 @@ export async function saveSale(database: Db, viewer: Viewer, input: Input, { can
     const consultantId = toInt(input.consultant_id) || old?.consultant_id || userId;
     if (consultantId !== userId && consultantId !== old?.consultant_id) await requireAssignee(db, viewer, consultantId, viewer.scopes.vendas);
     const gradeId = seesCommissions ? toInt(input.commission_grade_id) : 0;
+    // Quem acompanha a implantação: só muda quando o pedido informa.
+    const implantationOwner = input.implantation_owner_id === undefined ? (old?.implantation_owner_id ?? null) : toInt(input.implantation_owner_id) || null;
+    if (implantationOwner && implantationOwner !== userId && implantationOwner !== old?.implantation_owner_id) {
+      await requireAssignee(db, viewer, implantationOwner, viewer.scopes.vendas);
+    }
     if (gradeId && !(await db.one("select 1 from green.commission_grades where id=$1", [gradeId]))) throw new BusinessError("Grade inválida.");
 
     const data: Row = {
@@ -256,10 +261,14 @@ export async function saveSale(database: Db, viewer: Viewer, input: Input, { can
       fidelity_until: fidelityUntil,
       contract_number: text(input.contract_number),
       consultant_id: consultantId,
+      implantation_owner_id: implantationOwner,
       team_id: old && consultantId === old.consultant_id ? old.team_id : (lead?.team_id ?? (await teamOf(db, consultantId))),
       status: oneOf(input.status, SALE_STATUS, "Vendida"),
       implantation_status: implantationStatus,
-      notes: seesCommissions
+      // Quem não vê as observações comerciais também não as apaga ao salvar.
+      notes: viewer.scopes.carteira === "none" && old
+        ? old.notes
+        : seesCommissions
         ? notesWithManualFields(String(input.notes ?? "").trim(), input) || null
         : [String(input.notes ?? "").trim(), ...String(old?.notes ?? "").split("\n").filter((line) => COMMISSION_NOTE.test(line))].filter(Boolean).join("\n") || null,
       updated_by: userId,
