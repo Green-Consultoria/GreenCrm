@@ -1,0 +1,426 @@
+[
+  {
+    "id": "G01",
+    "fase": "00",
+    "nome": "Reproduzir a base",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G02",
+    "fase": "00",
+    "nome": "Inventariar a interface",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G03",
+    "fase": "00",
+    "nome": "Criar dados de referência",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G04",
+    "fase": "00",
+    "nome": "Proteger a evolução",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G05",
+    "fase": "01",
+    "nome": "Mapear concessões existentes",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G06",
+    "fase": "01",
+    "nome": "Equipes e vínculos",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G07",
+    "fase": "01",
+    "nome": "Política central",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G08",
+    "fase": "01",
+    "nome": "Primeira fatia real de leads",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G09",
+    "fase": "01",
+    "nome": "Expandir para todo o CRM",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G10",
+    "fase": "01",
+    "nome": "Redesenhar Usuários e acessos",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G11",
+    "fase": "01",
+    "nome": "Transferir carteira",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G12",
+    "fase": "01",
+    "nome": "Proteger dados privados",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G13",
+    "fase": "02",
+    "nome": "Fundação visual",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G14",
+    "fase": "02",
+    "nome": "Login e sessão",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G15",
+    "fase": "02",
+    "nome": "Navegação por função",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G16",
+    "fase": "02",
+    "nome": "Meu dia",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G17",
+    "fase": "02",
+    "nome": "Tabelas e filtros",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G18",
+    "fase": "02",
+    "nome": "Ficha do cliente",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G19",
+    "fase": "02",
+    "nome": "Qualidade visual",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G20",
+    "fase": "03",
+    "nome": "Entrada Meta",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G21",
+    "fase": "03",
+    "nome": "Triagem de duplicidade",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G22",
+    "fase": "03",
+    "nome": "Distribuição assistida",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G23",
+    "fase": "03",
+    "nome": "Prazos de contato",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G24",
+    "fase": "03",
+    "nome": "Funil comercial",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G25",
+    "fase": "03",
+    "nome": "Agenda e tarefas",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G26",
+    "fase": "03",
+    "nome": "Qualidade cadastral",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G27",
+    "fase": "04",
+    "nome": "Cadastros comerciais",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G28",
+    "fase": "04",
+    "nome": "Comparador de cotações",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G29",
+    "fase": "04",
+    "nome": "Conversão e venda direta",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G30",
+    "fase": "04",
+    "nome": "Implantação",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G31",
+    "fase": "04",
+    "nome": "Reajustes e renovação",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G32",
+    "fase": "05",
+    "nome": "Grades de comissão",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G33",
+    "fase": "05",
+    "nome": "Agenda financeira",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G34",
+    "fase": "05",
+    "nome": "Baixa e reversão",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G35",
+    "fase": "05",
+    "nome": "Importação e conciliação",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G36",
+    "fase": "05",
+    "nome": "Dashboard por perfil",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G37",
+    "fase": "05",
+    "nome": "Marketing e retorno",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G38",
+    "fase": "05",
+    "nome": "Fechamento mensal",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G39",
+    "fase": "06",
+    "nome": "Consultas em volume",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G40",
+    "fase": "06",
+    "nome": "Fila e resiliência",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G41",
+    "fase": "06",
+    "nome": "Operação segura",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G42",
+    "fase": "06",
+    "nome": "Privacidade e recuperação",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G43",
+    "fase": "06",
+    "nome": "Qualidade de release",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G44",
+    "fase": "07",
+    "nome": "Ambiente isolado",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G45",
+    "fase": "07",
+    "nome": "Meta de teste",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G46",
+    "fase": "07",
+    "nome": "Ensaio de migração",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G47",
+    "fase": "07",
+    "nome": "Piloto assistido",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G48",
+    "fase": "07",
+    "nome": "Corte e retorno",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G49",
+    "fase": "07",
+    "nome": "Acompanhamento",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G50",
+    "fase": "08",
+    "nome": "Central de comunicação",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G51",
+    "fase": "08",
+    "nome": "Automação comercial",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G52",
+    "fase": "08",
+    "nome": "Assistência por IA",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  },
+  {
+    "id": "G53",
+    "fase": "08",
+    "nome": "Portal e documentos",
+    "estado": "pendente",
+    "evidencia": "",
+    "proxima_acao": ""
+  }
+]

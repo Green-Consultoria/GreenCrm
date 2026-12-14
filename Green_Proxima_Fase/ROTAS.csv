@@ -1,0 +1,105 @@
+Método;Rota atual;Regra atual em access.ts;Ação proposta mínima;Alcance e condições adicionais;Teste
+GET;/api/me;SESSION;me.ler;Própria sessão;pendente
+GET;/api/lookups;VIEW;lookups.ler;Filtrar opções por finalidade e equipe;pendente
+GET;/api/users;ADMIN;users.ler;Admin de identidade com auditoria;pendente
+POST;/api/users;ADMIN;users.gravar;Admin de identidade com auditoria;pendente
+POST;/api/users/:id/revoke;ADMIN;users.revogar;Admin de identidade com auditoria;pendente
+GET;/api/roles;ADMIN;users.ler;Admin de identidade com auditoria;pendente
+POST;/api/roles;ADMIN;users.gravar;Admin de identidade com auditoria;pendente
+DELETE;/api/roles/:id;ADMIN;users.excluir;Admin de identidade com auditoria;pendente
+GET;/api/settings/statuses;VIEW;settings.ler;Catálogo permitido. Escrita administrativa;pendente
+GET;/api/settings/operators;VIEW;settings.ler;Catálogo permitido. Escrita administrativa;pendente
+GET;/api/settings/plans;VIEW;settings.ler;Catálogo permitido. Escrita administrativa;pendente
+POST;/api/settings/statuses;SETTINGS;settings.gravar;Catálogo permitido. Escrita administrativa;pendente
+POST;/api/settings/operators;SETTINGS;settings.gravar;Catálogo permitido. Escrita administrativa;pendente
+POST;/api/settings/plans;SETTINGS;settings.gravar;Catálogo permitido. Escrita administrativa;pendente
+GET;/api/leads;VIEW;leads.ler;Dono ou equipe da oportunidade. Dados de cliente compartilhado mínimos;pendente
+GET;/api/leads/:id;VIEW;leads.ler;Dono ou equipe da oportunidade. Dados de cliente compartilhado mínimos;pendente
+GET;/api/leads/:id/form;VIEW;leads.ler;Dono ou equipe da oportunidade. Dados de cliente compartilhado mínimos;pendente
+POST;/api/leads;LEADS;leads.gravar;Dono ou equipe da oportunidade. Dados de cliente compartilhado mínimos;pendente
+DELETE;/api/leads/:id;LEADS;leads.excluir;Dono ou equipe da oportunidade. Dados de cliente compartilhado mínimos;pendente
+POST;/api/contacts;LEADS;leads.gravar;Dono ou equipe da oportunidade. Dados de cliente compartilhado mínimos;pendente
+DELETE;/api/contacts/:id;LEADS;leads.excluir;Dono ou equipe da oportunidade. Dados de cliente compartilhado mínimos;pendente
+POST;/api/leads/:id/lives;LEADS;leads.gravar;Dono ou equipe da oportunidade. Dados de cliente compartilhado mínimos;pendente
+POST;/api/leads/:id/interactions;LEADS;leads.gravar;Dono ou equipe da oportunidade. Dados de cliente compartilhado mínimos;pendente
+POST;/api/leads/:id/tasks;LEADS;tasks.gravar;Responsável e acesso à oportunidade quando vinculada;pendente
+POST;/api/tasks/:id/complete;LEADS;tasks.concluir;Responsável e acesso à oportunidade quando vinculada;pendente
+GET;/api/tasks;VIEW;tasks.ler;Responsável e acesso à oportunidade quando vinculada;pendente
+GET;/api/tasks/options;VIEW;tasks.ler;Responsável e acesso à oportunidade quando vinculada;pendente
+GET;/api/tasks/:id;VIEW;tasks.ler;Responsável e acesso à oportunidade quando vinculada;pendente
+POST;/api/tasks;LEADS;tasks.gravar;Responsável e acesso à oportunidade quando vinculada;pendente
+POST;/api/tasks/:id/status;LEADS;tasks.gravar;Responsável e acesso à oportunidade quando vinculada;pendente
+DELETE;/api/tasks/:id;LEADS;tasks.excluir;Responsável e acesso à oportunidade quando vinculada;pendente
+GET;/api/kanban;VIEW;kanban.ler;Escopo de leads em cada coluna e contagem;pendente
+POST;/api/kanban/move;LEADS;kanban.mover;Escopo de leads em cada coluna e contagem;pendente
+GET;/api/quotes;VIEW;quotes.ler;Via lead. Converter exige também criar venda;pendente
+GET;/api/quotes/:id;VIEW;quotes.ler;Via lead. Converter exige também criar venda;pendente
+GET;/api/quote-options/:id;VIEW;quotes.ler;Via lead. Converter exige também criar venda;pendente
+POST;/api/quotes;SALES;quotes.gravar;Via lead. Converter exige também criar venda;pendente
+POST;/api/quote-options;SALES;quotes.gravar;Via lead. Converter exige também criar venda;pendente
+DELETE;/api/quote-options/:id;SALES;quotes.excluir;Via lead. Converter exige também criar venda;pendente
+POST;/api/quote-options/:id/select;SALES;quotes.selecionar;Via lead. Converter exige também criar venda;pendente
+POST;/api/quotes/:id/send;SALES;quotes.marcar_envio;Via lead. Converter exige também criar venda;pendente
+POST;/api/quotes/:id/accept;SALES;quotes.aceitar;Via lead. Converter exige também criar venda;pendente
+POST;/api/quotes/:id/convert;SALES;quotes.converter;Via lead. Converter exige também criar venda;pendente
+GET;/api/sales;VIEW;sales.ler;Consultor e equipe da venda. Checklist herda venda;pendente
+GET;/api/sales/form;VIEW;sales.ler;Consultor e equipe da venda. Checklist herda venda;pendente
+GET;/api/sales/search-leads;VIEW;leads.ler;Dono ou equipe da oportunidade. Dados de cliente compartilhado mínimos e contexto de vendas autorizado;pendente
+POST;/api/sales/search-leads;VIEW;leads.ler;Dono ou equipe da oportunidade. Dados de cliente compartilhado mínimos e contexto de vendas autorizado;pendente
+GET;/api/sales/search-clients;VIEW;leads.ler;Dono ou equipe da oportunidade. Dados de cliente compartilhado mínimos e contexto de vendas autorizado;pendente
+POST;/api/sales/search-clients;VIEW;leads.ler;Dono ou equipe da oportunidade. Dados de cliente compartilhado mínimos e contexto de vendas autorizado;pendente
+GET;/api/sales/:id/checklist;VIEW;sales.ler;Consultor e equipe da venda. Checklist herda venda;pendente
+POST;/api/sales/preview-commission;VIEW;commissions.ler;Via venda e autorização financeira. Preservar consultor histórico e acesso à venda;pendente
+POST;/api/sales;SALES;sales.gravar;Consultor e equipe da venda. Checklist herda venda;pendente
+POST;/api/sales/:id/cancel;SALES;sales.cancelar;Consultor e equipe da venda. Checklist herda venda;pendente
+POST;/api/checklist/:id;SALES;sales.gravar;Consultor e equipe da venda. Checklist herda venda;pendente
+POST;/api/sales/:id/recalculate;RECALCULATE;sales.recalcular;Consultor e equipe da venda. Checklist herda venda;pendente
+GET;/api/commissions;VIEW;commissions.ler;Via venda e autorização financeira. Preservar consultor histórico;pendente
+GET;/api/commissions/summary;VIEW;commissions.ler;Via venda e autorização financeira. Preservar consultor histórico;pendente
+GET;/api/commissions/:id;VIEW;commissions.ler;Via venda e autorização financeira. Preservar consultor histórico;pendente
+GET;/api/sales/:id/commissions;VIEW;commissions.ler;Via venda e autorização financeira. Preservar consultor histórico e acesso à venda;pendente
+POST;/api/commissions/generate;COMMISSIONS;commissions.gerar;Via venda e autorização financeira. Preservar consultor histórico;pendente
+POST;/api/commissions/adjustment;COMMISSIONS;commissions.ajustar;Via venda e autorização financeira. Preservar consultor histórico;pendente
+POST;/api/commissions/:id/payment;COMMISSIONS;commissions.baixar;Via venda e autorização financeira. Preservar consultor histórico;pendente
+POST;/api/commissions/:id/cancel;COMMISSIONS;commissions.cancelar;Via venda e autorização financeira. Preservar consultor histórico;pendente
+POST;/api/commissions/:id/reverse;COMMISSIONS;commissions.estornar;Via venda e autorização financeira. Preservar consultor histórico;pendente
+GET;/api/grades;VIEW;grades.ler;Perfil financeiro autorizado;pendente
+GET;/api/grades/:id;VIEW;grades.ler;Perfil financeiro autorizado;pendente
+GET;/api/grade-versions/:id;VIEW;grades.ler;Perfil financeiro autorizado;pendente
+GET;/api/grade-rules/:id;VIEW;grades.ler;Perfil financeiro autorizado;pendente
+POST;/api/grades;GRADES;grades.gravar;Perfil financeiro autorizado;pendente
+POST;/api/grades/:id/inactivate;GRADES;grades.inativar;Perfil financeiro autorizado;pendente
+POST;/api/grade-versions;GRADES;grades.gravar;Perfil financeiro autorizado;pendente
+POST;/api/grade-versions/:id/duplicate;GRADES;grades.duplicar;Perfil financeiro autorizado;pendente
+POST;/api/grade-versions/:id/inactivate;GRADES;grades.inativar;Perfil financeiro autorizado;pendente
+POST;/api/grade-rules;GRADES;grades.gravar;Perfil financeiro autorizado;pendente
+DELETE;/api/grade-rules/:id;GRADES;grades.excluir;Perfil financeiro autorizado;pendente
+POST;/api/grade-rules/:id/inactivate;GRADES;grades.inativar;Perfil financeiro autorizado;pendente
+GET;/api/dashboard;VIEW;dashboard.ler;Escopo de cada indicador antes do agregado;pendente
+GET;/api/renewals;VIEW;renewals.ler;Venda autorizada e atribuição da carteira;pendente
+POST;/api/renewals/followup;LEADS;renewals.agendar;Venda autorizada e atribuição da carteira;pendente
+GET;/api/data-quality;VIEW;data-quality.ler;Somente problemas dos domínios autorizados;pendente
+GET;/api/ads/roi;VIEW;ads.ler;Campanha permitida. ROI agregado sem carteira nominal;pendente
+GET;/api/ads/options;VIEW;ads.ler;Campanha permitida. ROI agregado sem carteira nominal;pendente
+GET;/api/ads/:kind;VIEW;ads.ler;Campanha permitida. ROI agregado sem carteira nominal;pendente
+GET;/api/ads/:kind/:id;SETTINGS;ads.ler;Campanha permitida. ROI agregado sem carteira nominal;pendente
+POST;/api/ads/:kind;SETTINGS;ads.gravar;Campanha permitida. ROI agregado sem carteira nominal;pendente
+DELETE;/api/ads/:kind/:id;SETTINGS;ads.excluir;Campanha permitida. ROI agregado sem carteira nominal;pendente
+POST;/api/imports/preview;IMPORT;imports.gravar;Lote próprio ou auditor autorizado. Conferir direitos nos três domínios e restrição às carteiras de destino;pendente
+POST;/api/imports/preview/:previewId/confirm;IMPORT;imports.confirmar;Lote próprio ou auditor autorizado. Conferir direitos nos três domínios e restrição às carteiras de destino;pendente
+GET;/api/imports/:id;VIEW;imports.ler;Lote próprio ou auditor autorizado. Conferir direitos nos três domínios;pendente
+GET;/api/passwords;VAULT;passwords.ler;ACL do cofre e permissão específica;pendente
+GET;/api/passwords/options;VAULT;passwords.ler;ACL do cofre e permissão específica;pendente
+GET;/api/passwords/:id;VAULT_MANAGE;passwords.ler;ACL do cofre e permissão específica;pendente
+POST;/api/passwords;VAULT_MANAGE;passwords.gravar;ACL do cofre e permissão específica;pendente
+DELETE;/api/passwords/:id;"say(VAULT_MANAGE, ""Sem permissão."")";passwords.excluir;ACL do cofre e permissão específica;pendente
+POST;/api/passwords/:id/reveal;VAULT_REVEAL;passwords.revelar;ACL do cofre e permissão específica;pendente
+POST;/api/passwords/:id/copy;VAULT_REVEAL;passwords.copiar;ACL do cofre e permissão específica;pendente
+GET;/api/meta/overview;META;meta.ler;Fila autorizada ou administração explícita. Separar dados brutos;pendente
+GET;/api/meta/leads;META;meta.ler;Fila autorizada ou administração explícita. Separar dados brutos;pendente
+GET;/api/meta/leads/:id;META;meta.ler;Fila autorizada ou administração explícita. Separar dados brutos;pendente
+POST;/api/meta/sync;META_SYNC;meta.sincronizar;Fila autorizada ou administração explícita. Separar dados brutos;pendente
+POST;/api/meta/reprocess;"say(META_SYNC, ""Você não tem permissão para reprocessar."")";meta.reprocessar;Fila autorizada ou administração explícita. Separar dados brutos;pendente
+GET;/api/meta/settings;ADMIN;meta.ler;Administrador autorizado;pendente
+POST;/api/meta/settings;ADMIN;meta.gravar;Administrador autorizado;pendente
+POST;/api/meta/requeue;ADMIN;meta.reenfileirar;Administrador autorizado;pendente

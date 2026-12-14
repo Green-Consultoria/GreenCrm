@@ -1,0 +1,1325 @@
+<!DOCTYPE html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Green • Plano de produto</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f6f7f3;color:#22382d;font:16px/1.65 system-ui}header{background:#143629;color:white;padding:44px 6vw}header div{font:normal clamp(31px,4vw,55px) Georgia;margin:20px auto}header span{color:#d1e9ad;text-transform:uppercase;font-size:12px;letter-spacing:2px}header p{color:#dce9dd;max-width:780px}nav{display:flex;gap:20px;overflow:auto;padding:14px 6vw;border-bottom:1px solid #d4dfd4;position:sticky;top:0;background:white;white-space:nowrap}a{color:#315832;font-weight:600;text-decoration:none}a:hover{text-decoration:underline}main{margin:auto;padding:0 6vw 90px;max-width:1420px}h1,h2,h3{line-height:1.22;scroll-margin-top:90px}h1{color:#1f462b;font:normal 38px Georgia;margin-top:60px;padding-top:30px;border-top:2px solid #67865e}h2{margin-top:42px;font-size:23px}h3{margin:32px 0 8px;color:#305838;font-size:19px}p,li{max-width:970px}li{padding:5px}table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.5;min-width:715px}th,td{text-align:left;vertical-align:top;padding:13px 16px;border-bottom:1px solid #e1e9de}th{background:#254731;color:white}td:first-child{font-weight:650;color:#274532;min-width:100px}tr:nth-child(even){background:#f0f5ee}div.t{overflow:auto;background:white;border-radius:12px;border:1px solid #dbe5d9}col{width:auto!important}code{overflow-wrap:anywhere} @media print{nav{display:none}tr,h2,h3{break-inside:avoid}h3,h2{break-after:avoid}div.t{overflow:visible}table{min-width:0;font-size:10px}main{padding:0}td,th{padding:6px}h1{break-before:page}}
+</style><header><span>Green Consultoria　/　Produto e engenharia　/　13 dez 2026</span><div>Do primeiro contato à renovação</div><p>Uma carteira por responsável, um histórico por negócio e um próximo passo visível em cada tela.</p><b>18 achados　 ·　 53 entregas　 ·　 104 regras de acesso mapeadas</b></header><nav><a href="#p0">Plano</a><a href="#p1">Revisão das telas</a><a href="#p2">Entregas e aceite</a><a href="#p3">Execução</a></nav><main><h1 id="p0">Green CRM | Plano de
+produto e engenharia</h1>
+<p><strong>Revisão de 13/12/2026 • Green Consultoria • Base
+Green_Crm(1).zip</strong></p>
+<p>A Green deve saber quem recebeu cada oportunidade, o que ficou
+combinado com o cliente, qual contrato nasceu daquela conversa e quanto
+ainda falta receber. O consultor deve conseguir dar o próximo passo a
+partir da própria ficha. A gerência precisa enxergar atrasos e
+distribuição de trabalho sem abrir registro por registro.</p>
+<h2 id="1-a-primeira-entrega-que-vale-demonstrar">1. A primeira entrega
+que vale demonstrar</h2>
+<p>Uma solicitação de teste chega da Meta. A gerente vê o item em
+triagem e atribui a Ana. Caio não recebe nenhum dado desse lead. Ana
+registra contato, agenda retorno, compara duas opções e aceita a
+escolhida. Ao converter, a venda correta abre imediatamente com a
+implantação pendente. O financeiro vê que falta configurar a comissão. A
+gerente confere a evolução na carteira sem acessar o cofre privado.
+Repetir o evento e a conversão não duplica nenhum registro.</p>
+<p>O primeiro marco é essa demonstração usando a base local. A segunda
+etapa estende a mesma lógica ao restante das telas. A autorização
+completa precisa estar concluída antes de expor dados reais. A prévia
+HTML demonstra apenas a experiência pretendida com dados fictícios.</p>
+<h3 id="materiais-de-trabalho">Materiais de trabalho</h3>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Arquivo</th>
+<th>Uso</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>ESTEIRA.md</td>
+<td>18 achados, trechos do código, correções e testes da conexão entre
+telas</td>
+</tr>
+<tr class="even">
+<td>ENTREGAS.md</td>
+<td>53 entregas com critério de aceite. G01–49 compõem a evolução
+principal. G50–53 são opções posteriores</td>
+</tr>
+<tr class="odd">
+<td>ROTAS.csv</td>
+<td>104 regras autenticadas do mapa ACCESS do ZIP e proposta de
+autorização por recurso. Revisar ações compostas</td>
+</tr>
+<tr class="even">
+<td>Previa_Green.html</td>
+<td>Protótipo offline de operação por perfil, funil, conversão e
+passagem ao financeiro</td>
+</tr>
+<tr class="odd">
+<td>EXECUCAO.md e INICIAR.txt</td>
+<td>Instruções para trabalhar sobre o projeto existente sem reiniciar a
+migração</td>
+</tr>
+<tr class="even">
+<td>andamento.json</td>
+<td>Progresso deste novo ciclo. Todos os itens começam pendentes de
+validação</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="2-base-e-limites">2. Base e limites</h2>
+<p>Preservar React, Vite, TypeScript, Fastify, pg, PostgreSQL, Supabase
+Auth, web e worker separados e a estrutura atual de testes. Preservar os
+comandos, o código de cliente, as máscaras e os registros históricos.
+Manter as URLs antigas como atalhos válidos. O inventário legado de 129
+rotas PHP não corresponde às 104 entradas autenticadas de access.ts. São
+duas medidas distintas. Não restaurar os três parciais inativos do
+legado.</p>
+<p>A auditoria local já registra correções de privacidade do cofre,
+permissões de escrita e comissões. Revalidá-las. A política de acesso do
+papel green_api no banco é ampla. Uma conexão com esse papel não
+diferencia sozinha dois consultores. A camada de serviços precisa
+restringir a consulta por pessoa e carteira. Não dar acesso direto ao
+navegador às tabelas internas.</p>
+<p>A análise atual cobre arquivos e capturas de testes, sem validar
+implantação real. O estado das credenciais, o ambiente externo, o banco
+real e a correspondência visual completa permanecem desconhecidos. Sem
+estimar percentual de prontidão a partir de testes documentais.</p>
+<h2 id="3-modelo-comercial-e-progressão">3. Modelo comercial e
+progressão</h2>
+<p><strong>Pessoa ou empresa</strong> tem um cadastro mestre, contatos e
+várias oportunidades. <strong>Oportunidade</strong> guarda necessidade,
+vidas, origem, responsável e etapa. <strong>Cotação</strong> tem versões
+e opções. <strong>Venda</strong> é o registro do contrato mesmo quando
+não houve lead. <strong>Implantação</strong> pertence à venda.
+<strong>Parcela</strong> pertence à venda e conserva a regra que a
+originou. <strong>Reajuste</strong> é um ciclo de contato por contrato
+ou uma intenção pré-venda por oportunidade. Não criar uma segunda tabela
+de contratos com os mesmos valores de sales.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Momento</th>
+<th>Condição para avançar</th>
+<th>Resultado persistido</th>
+<th>Próximo destino</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Captura</td>
+<td>Evento válido e único ou entrada manual</td>
+<td>Cliente identificado ou conflito para revisão, origem e horário</td>
+<td>Triagem</td>
+</tr>
+<tr class="even">
+<td>Triagem</td>
+<td>Responsável elegível</td>
+<td>Atribuição com data e motivo</td>
+<td>Meu dia do consultor</td>
+</tr>
+<tr class="odd">
+<td>Atendimento</td>
+<td>Contato humano registrado com resultado</td>
+<td>Histórico, primeira tentativa e próximo compromisso</td>
+<td>Agenda ou qualificação</td>
+</tr>
+<tr class="even">
+<td>Qualificação</td>
+<td>Necessidade mínima identificada</td>
+<td>Contexto e vidas pertinentes. Não bloquear com dado opcional</td>
+<td>Nova cotação</td>
+</tr>
+<tr class="odd">
+<td>Proposta</td>
+<td>Opções válidas, preço, data e vigência</td>
+<td>Versão apresentada e retorno agendado</td>
+<td>Comparador</td>
+</tr>
+<tr class="even">
+<td>Aceite</td>
+<td>Escolha confirmada, cotação válida, oportunidade aberta</td>
+<td>Registro da opção, valor, autor e data</td>
+<td>Revisão da venda</td>
+</tr>
+<tr class="odd">
+<td>Venda</td>
+<td>Conferir cliente, responsável, preço e vínculo</td>
+<td>Venda, histórico de ganho, checklist e avaliação da grade na mesma
+transação local</td>
+<td>Detalhe da venda</td>
+</tr>
+<tr class="even">
+<td>Implantação</td>
+<td>Itens definidos como obrigatórios concluídos</td>
+<td>Data efetiva e histórico de reabertura</td>
+<td>Contrato ativo e carteira de reajustes</td>
+</tr>
+<tr class="odd">
+<td>Financeiro</td>
+<td>Grade válida ou agenda manual autorizada</td>
+<td>Previsão e parcelas. Sem regra vira pendência, não valor zerado</td>
+<td>Conciliação</td>
+</tr>
+<tr class="even">
+<td>Renovação</td>
+<td>Ciclo devido com responsável</td>
+<td>Um compromisso por ciclo e nova oportunidade ligada à anterior se
+houver negociação</td>
+<td>Agenda e ficha</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Estados independentes.</strong> Concluir a venda encerra a
+oportunidade ganha. Implantação e financeiro avançam em paralelo. Uma
+venda cancelada deixa o estoque ativo, mas conserva a história do ganho
+e os recebimentos. Oportunidade perdida exige motivo. Reabertura é um
+comando com justificativa. Nova demanda do mesmo cliente cria outra
+oportunidade. Uma venda direta dispensa oportunidade artificial. Quando
+o cliente tem vários contratos, cada vencimento mantém seu próprio
+ciclo.</p>
+<p><strong>Entrada de dados.</strong> Registrar tentativa, contato
+efetivo e interação interna separadamente. Distinguir data do evento da
+data de cadastro. Datas civis seguem a competência local, instantes
+ficam em UTC com apresentação em America/Sao_Paulo. Usar um ID de
+correlação entre evento, oportunidade, venda e parcela. Não gravar
+conversas privadas ou segredos em logs.</p>
+<h2 id="4-arquitetura-de-telas">4. Arquitetura de telas</h2>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Área</th>
+<th>Conteúdo essencial</th>
+<th>Ação principal e continuidade</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Meu dia</td>
+<td>Atrasadas, aguardando primeiro contato, hoje e bloqueios</td>
+<td>Abrir o primeiro atendimento elegível. Concluir ou reagendar sem
+sair da fila</td>
+</tr>
+<tr class="even">
+<td>Oportunidades</td>
+<td>Lista e funil com o mesmo conjunto, etapa, consultor, temperatura,
+origem e próximo passo</td>
+<td>Abrir ficha, registrar interação, mover etapa ou transferir com
+autorização</td>
+</tr>
+<tr class="odd">
+<td>Ficha</td>
+<td>Cabeçalho fixo com identidade, responsável, próximo retorno e trilha
+de origem</td>
+<td>Uma ação destacada por etapa. Voltar preserva seleção, rolagem e
+filtros</td>
+</tr>
+<tr class="even">
+<td>Agenda</td>
+<td>Dia, semana e lista. Identificar atraso e finalidade com texto e
+cor</td>
+<td>Concluir com resultado, reagendar ou abrir origem</td>
+</tr>
+<tr class="odd">
+<td>Cotações</td>
+<td>Rascunhos, enviadas sem retorno, aceitas sem venda e expirando</td>
+<td>Abrir o mesmo comparador da ficha. Exibir mudanças de versão</td>
+</tr>
+<tr class="even">
+<td>Vendas</td>
+<td>Lista de contratos, pendências de implantação e detalhe com
+abas</td>
+<td>Abrir checklist, comissão autorizada e ciclo de renovação por
+ID</td>
+</tr>
+<tr class="odd">
+<td>Reajustes</td>
+<td>Próximos vencimentos por contrato e oportunidades por mês de
+reajuste em grupos distintos</td>
+<td>Agendar, contatar ou abrir oportunidade de renovação vinculada</td>
+</tr>
+<tr class="even">
+<td>Financeiro</td>
+<td>Agenda, divergências, recebimentos, ajustes e fechamento</td>
+<td>Abrir parcela com memória de cálculo, saldo e venda
+correspondente</td>
+</tr>
+<tr class="odd">
+<td>Aquisição</td>
+<td>Captação, fila técnica e resultado por campanha. Mostrar contagens
+de novos, vinculados, repetidos e falhos</td>
+<td>Abrir falha, reprocessar quando autorizado ou navegar até a
+oportunidade permitida</td>
+</tr>
+<tr class="even">
+<td>Gestão</td>
+<td>Período e filtros globais, tendência e recorte por equipe</td>
+<td>Explicar fórmula e abrir registros autorizados do número</td>
+</tr>
+<tr class="odd">
+<td>Qualidade</td>
+<td>Pendências de dados por gravidade, idade e responsável</td>
+<td>Abrir no campo correto, salvar e avançar para a próxima</td>
+</tr>
+<tr class="even">
+<td>Administração</td>
+<td>Equipes, pessoas, cargos, operadoras, planos, etapas, grades e
+parâmetros de integração</td>
+<td>Revisar impacto antes de salvar, auditar e reverter mudança de
+configuração</td>
+</tr>
+<tr class="odd">
+<td>Cofre</td>
+<td>Equipe e privados compartilhados. Mascaramento padrão</td>
+<td>Revelar ou copiar com autorização específica, tempo limitado e
+auditoria</td>
+</tr>
+</tbody>
+</table></div>
+<p>Na ficha manter as onze funções em grupos. Visão geral contém Resumo
+e Necessidade. Cadastro reúne Dados do cliente, Contatos e Vidas.
+Negócios reúne Cotações, Vendas e Comissões permitidas. Atividade reúne
+Histórico e Tarefas. Auditoria tem permissão própria. Uma aba sem acesso
+sai do menu e do corpo da resposta. Não ocultar dados apenas com
+CSS.</p>
+<h3 id="direção-visual">Direção visual</h3>
+<p>Identidade Green com lateral #203C2B, cor institucional #2D4E23,
+superfícies #FFFFFF, fundo #F4F6F2, texto #182C22 e apoio #52665A. Verde
+realça decisões. Âmbar indica prazo e vermelho fica reservado a atraso,
+falha ou cancelamento. Usar ícones Lucide já adotados. Texto de corpo de
+14–16 px e títulos de 24–30 px. Espaçamentos de 4, 8, 12, 16, 24 e 32
+px. Restringir vidro fosco à navegação quando o contraste permitir.</p>
+<p>Cabeçalho com caminho, contexto e conta. Usar no máximo uma ação
+primária por área. Filtros secundários recolhidos, busca e filtros
+ativos visíveis. Mesmas colunas de identidade em listas relacionadas.
+Valores numéricos alinhados à direita. Evitar empilhar janelas. Modal
+curto para ação pontual, painel lateral para leitura e página própria
+para comparações longas. Em celular, lista em cartões, painel em tela
+inteira e alternativa por botão para arrastar. Manter foco visível,
+retorno de foco e rótulos em ícones.</p>
+<h2 id="5-quem-vê-e-quem-opera">5. Quem vê e quem opera</h2>
+<p>Matriz inicial proposta para validação com a Green. Tratar perfil
+administrativo técnico e acesso comercial como concessões separadas. O
+admin atual tem acesso amplo, portanto a mudança exige simulação e
+migração assistida. Manter sempre um administrador de identidade válido
+e nunca ampliar acesso ao cofre privado.</p>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Perfil</th>
+<th>Carteira comercial</th>
+<th>Valores e comissões</th>
+<th>Pode operar</th>
+<th>Restrições iniciais</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Consultor</td>
+<td>Própria</td>
+<td>Preço da proposta e venda própria. Comissão própria apenas se
+concedida</td>
+<td>Atender, cotar e converter</td>
+<td>Sem baixa, carteira de colegas ou exportação global</td>
+</tr>
+<tr class="even">
+<td>Gerente</td>
+<td>Equipes geridas</td>
+<td>Vendas da equipe. Comissão da equipe só com concessão</td>
+<td>Distribuir, acompanhar e transferir no alcance permitido</td>
+<td>Sem dados de outra equipe, segredos ou baixa por padrão</td>
+</tr>
+<tr class="odd">
+<td>Implantação</td>
+<td>Contratos designados</td>
+<td>Apenas dados contratuais necessários</td>
+<td>Conferir e atualizar itens</td>
+<td>Sem carteira completa ou agenda de comissões</td>
+</tr>
+<tr class="even">
+<td>Financeiro</td>
+<td>Venda e identificação mínimas</td>
+<td>Recebimentos e conciliação autorizados</td>
+<td>Baixar, ajustar e revisar exceções conforme ação</td>
+<td>Sem vidas, observações comerciais e cofre por padrão</td>
+</tr>
+<tr class="odd">
+<td>Marketing</td>
+<td>Agregados de campanhas permitidas</td>
+<td>Gasto e retorno agregado</td>
+<td>Acompanhar campanha e entrada</td>
+<td>Sem nomes e contatos por padrão. Suporte Meta é permissão
+adicional</td>
+</tr>
+<tr class="even">
+<td>Direção</td>
+<td>Consolidado autorizado</td>
+<td>Indicadores e detalhes concedidos</td>
+<td>Revisar resultados</td>
+<td>Sem administração de contas automática</td>
+</tr>
+<tr class="odd">
+<td>Administrador técnico</td>
+<td>Sem concessão comercial automática no desenho futuro</td>
+<td>Apenas se concedido</td>
+<td>Identidades, equipes, configuração e monitoramento</td>
+<td>Não ganha direito a segredos privados nem personificação
+irrestrita</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Decisão de autorização.</strong> Conta ativa → recurso → ação
+→ alcance → campos → condição do registro. Negar ausência de regra nova.
+Resolver herança do cargo e exceção individual explícita com validade e
+motivo. Limites duros de privacidade, inatividade e incompatibilidade de
+vínculos prevalecem. Definir alcances nenhum, próprio, equipes nomeadas
+e geral. Exigir permissões específicas para exportar, ver valores,
+baixar, recalcular, transferir, revelar, copiar, reprocessar e conceder
+direitos.</p>
+<p><strong>Consulta.</strong> Derivar ator no backend. Aplicar
+predicados parametrizados antes de contar, ordenar, agrupar, paginar e
+serializar. O filtro do navegador só reduz a população. Validar o pai e
+o destino de uma escrita na mesma transação. O escopo de uma
+oportunidade não libera outras do mesmo CPF ou CNPJ. Tarefa vinculada
+requer acesso ao pai. Parcela herda venda mais autorização financeira.
+Cadastro mestre compartilhado tem edição restrita e trilha. Para itens
+fora do alcance, responder sem revelar se o registro existe. Invalidar
+caches ao trocar conta, equipe, cargo ou responsável.</p>
+<h2 id="6-especificação-técnica-incremental">6. Especificação técnica
+incremental</h2>
+<ul>
+<li>Manter apps/api/src/access.ts como registro de políticas e
+packages/domain/src/permissions.ts como vocabulário tipado. Criar
+contexto obrigatório nas consultas de negócio. Tratar worker, migração e
+uso interativo com identidades distintas. Criar testes que falhem quando
+uma rota nova não tiver regra de leitura e escrita aplicável.</li>
+<li>Versionar a partir da próxima migração livre após 0007 no ZIP. Não
+editar migrações aplicadas. Primeiro criar estrutura aditiva, popular
+com relatório de ambiguidades, comparar, ativar e só depois remover
+legado. Conferir versão esperada em health e preflight.</li>
+<li>Estruturas propostas, sujeitas a reaproveitamento no schema atual.
+Equipes, membros com vigência, alcance de perfil por recurso, exceções
+por usuário, transferências e eventos de etapa. Registrar equipe
+responsável da oportunidade e equipe histórica da venda. Usar
+leads.owner_id, sales.consultant_id e tasks.responsible_id existentes.
+Itens sem dono exigem fila explícita.</li>
+<li>Acrescentar identidade de ciclo de renovação e vínculo de tarefa com
+venda quando necessário. Para ação automática, unicidade por origem,
+objeto, finalidade e ciclo ativo. Permitir novas tentativas de
+atendimento deliberadas sem confundir com reenvio da mesma
+requisição.</li>
+<li>Contratos sugeridos na evolução das APIs existentes. GET /api/leads
+com cursor, limite, ordenação e filtros permitidos retorna items,
+nextCursor e total autorizado. POST /api/leads/:id/transfer recebe
+destino, motivo e versão esperada. POST /api/quotes/:id/convert preserva
+id, retorna próxima ação e estado de comissão permitido. GET
+/api/sales/:id abre o detalhe. POST /api/renewals/followup aceita
+contexto de contrato ou de oportunidade com validação de consistência.
+Atualizar todos os consumidores ou versionar contratos durante a
+transição.</li>
+<li>Comandos críticos usam chave de operação e versão esperada.
+Repetição idêntica devolve resultado anterior. Mesma chave com conteúdo
+divergente exige revisão. Tratar estado desatualizado com conflito e
+nova leitura. Usar transação para negócio e eventos de auditoria. Para
+efeitos assíncronos, registrar trabalho durável antes de confirmar.
+Reaproveitar fila Meta existente.</li>
+<li>Paginar por ordem estável com ID de desempate. Proposta inicial de
+25 itens por lista e 15 por coluna do funil. Validar índices com planos
+de execução em massa sintética. Medir p95 com 20 consultas simultâneas
+em ambiente registrado. Metas propostas de até 500 ms para listas usuais
+e 1,5 s para painel filtrado após aquecimento. Avaliar separadamente
+latência externa. Não são resultados medidos.</li>
+<li>Configurar limites de requisição, tempo e tamanho por tipo de
+trabalho. Registro de acesso sensível com ator, motivo, recurso, horário
+e resultado. Não incluir documentos, conteúdo do cofre, payload integral
+ou token na telemetria. Revisar retenção e base de tratamento com
+responsáveis por privacidade antes de processar dados reais.</li>
+</ul>
+<h2 id="7-dicionário-de-gestão">7. Dicionário de gestão</h2>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Indicador</th>
+<th>Regra proposta</th>
+<th>Data de referência</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Entradas</td>
+<td>Oportunidades distintas criadas. Reentregas técnicas não somam</td>
+<td>Criação da oportunidade</td>
+</tr>
+<tr class="even">
+<td>Tempo de primeira ação</td>
+<td>Primeira tentativa humana menos entrada. Mostrar mediana e p90, sem
+contato em coluna própria</td>
+<td>Coorte de entrada e calendário definido</td>
+</tr>
+<tr class="odd">
+<td>Atendimento efetivo</td>
+<td>Leads com resposta ou conversa registrada divididos pelos
+elegíveis</td>
+<td>Coorte de entrada com janela explícita</td>
+</tr>
+<tr class="even">
+<td>Conversão</td>
+<td>Oportunidades com ao menos uma venda válida sobre oportunidades
+elegíveis da mesma coorte</td>
+<td>Coorte de criação e data de corte. Venda direta em grupo
+separado</td>
+</tr>
+<tr class="odd">
+<td>Produção comercial</td>
+<td>Soma de sale_value de vendas válidas. Distinguir mensalidade de
+receita da corretora</td>
+<td>Data da venda</td>
+</tr>
+<tr class="even">
+<td>Implantação</td>
+<td>Contratos implantados sobre contratos elegíveis, com pendentes
+destacados</td>
+<td>Coorte de venda e data efetiva de implantação</td>
+</tr>
+<tr class="odd">
+<td>Saldo de comissão</td>
+<td>Previsto vigente menos recebido aplicado com ajustes e reversões
+reconhecidos uma vez. Excedente aparece separado</td>
+<td>Competência. Caixa usa data de recebimento</td>
+</tr>
+<tr class="even">
+<td>Reajustes</td>
+<td>Ciclos contratuais a vencer e ciclos com retorno aberto</td>
+<td>Vencimento do contrato, separado de intenção por mês</td>
+</tr>
+<tr class="odd">
+<td>Custo por lead</td>
+<td>Gasto imputado à campanha dividido pelos leads atribuídos</td>
+<td>Mesmo intervalo e regra de atribuição</td>
+</tr>
+<tr class="even">
+<td>Retorno de mídia</td>
+<td>Comissão líquida recebida atribuída menos gasto, dividido pelo
+gasto. Mostrar base e janela</td>
+<td>Coorte atribuída e data de corte. Não é lucro total</td>
+</tr>
+</tbody>
+</table></div>
+<p>Denominador zero ou dado essencial ausente produz “indisponível”.
+Diferenciar vazio de zero. Cada indicador precisa de consulta
+reconciliável, explicação resumida e destino autorizado. Não mostrar
+lista nominal a quem só pode ver agregados. Montar amostra com 10
+oportunidades, 2 ganhas e 1 venda direta. Conversão da coorte deve ser
+20%, mesmo com 3 vendas válidas.</p>
+<h2 id="8-liberação-e-responsabilidades">8. Liberação e
+responsabilidades</h2>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Marco</th>
+<th>Evidência exigida</th>
+<th>Responsável sugerido</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Primeira demonstração</td>
+<td>Jornada inicial, comparação de perfis e capturas com dados
+sintéticos</td>
+<td>Desenvolvimento e líder comercial</td>
+</tr>
+<tr class="even">
+<td>Carteiras e telas</td>
+<td>Cobertura das regras de acesso, 18 achados revisados e telas
+verificadas por função</td>
+<td>TI, consultor e gerência</td>
+</tr>
+<tr class="odd">
+<td>Financeiro</td>
+<td>Casos de parcial, bônus, ausência de grade, recálculo, cancelamento,
+estorno e reativação</td>
+<td>Financeiro da Green</td>
+</tr>
+<tr class="even">
+<td>Homologação</td>
+<td>Supabase real isolado, imagem Docker, Railway web e worker, teste
+Meta e restauração</td>
+<td>TI com acesso autorizado</td>
+</tr>
+<tr class="odd">
+<td>Migração</td>
+<td>Relatório por tabela, competência e usuário. Sem diferenças não
+explicadas</td>
+<td>TI e financeiro</td>
+</tr>
+<tr class="even">
+<td>Produção</td>
+<td>Aprovação explícita, plano de reversão testado, contatos de suporte
+e horário de corte</td>
+<td>Responsável da Green</td>
+</tr>
+</tbody>
+</table></div>
+<p>Antes da virada: garantir recuperação de banco e chaves, pausar
+gravações antigas, drenar fila, migrar delta, verificar contagens e
+centavos, habilitar um consumidor, validar callback e executar venda
+sintética controlada em ambiente apropriado. Se houver exposição entre
+carteiras, diferença financeira sem explicação, perda de eventos ou
+falha de login, interromper a liberação, preservar delta, restaurar
+caminho anterior e reconciliar. Nunca simplesmente apagar gravações
+novas. Não desligar a VPS por antecipação.</p>
+<p><strong>Decisões ainda propostas</strong> • visibilidade das
+comissões próprias e da equipe, obrigatórios de implantação, SLA e
+expediente, regras de distribuição, aprovação de estorno, acesso
+histórico após transferência, definição de bônus e metas de recuperação.
+Trabalhar com parâmetros conservadores em ambiente de teste e validar
+com as áreas antes de ativar. Sem estimar datas ou prometer
+disponibilidade antes da primeira execução reproduzível.</p>
+<p><strong>Referências</strong> • apps/api/src/access.ts,
+packages/domain/src/permissions.ts,
+supabase/migrations/0004_security.sql, docs/AUDITORIA.md,
+docs/DIFERENCAS.md, docs/DEPLOY.md e docs/MIGRACAO.md no ZIP. <a
+href="https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html">OWASP
+Authorization Cheat Sheet</a> para negação padrão e verificação por
+solicitação.</p>
+<h1 id="p1">Revisão das conexões entre
+telas</h1>
+<p><strong>Base</strong> • Green_Crm(1).zip. Revisão estática do React,
+serviços e consultas. Os caminhos abaixo são relativos a
+apps/web/src/pages (W), packages/db/src/services (S) e
+apps/api/src/routes (A). São comportamentos encontrados ou riscos
+inferidos do código. Os testes propostos ainda precisam rodar no
+projeto. P0 bloqueia o piloto. P1 deve fechar antes da virada. P2 é
+melhoria posterior.</p>
+<h2 id="o-que-vale-preservar">O que vale preservar</h2>
+<ul>
+<li>Meta grava o vínculo com o lead. A lista e o modal permitem abrir a
+ficha. Um evento já vinculado tem tratamento de duplicidade.</li>
+<li>Leads e Kanban trabalham sobre as mesmas oportunidades. São duas
+formas úteis de trabalho, desde que usem a mesma política e
+transição.</li>
+<li>A ficha concentra o histórico e abre o comparador. Uma cotação pode
+ter opções e o conversor já impede uma segunda venda ativa da mesma
+cotação.</li>
+<li>Vendas abre Comissões com sale_id e Comissões lê o parâmetro e abre
+a venda. É a referência de navegação a reproduzir nos demais vínculos,
+respeitando permissões.</li>
+<li>O cancelamento já trata parcelas futuras. O cofre já tem controle
+particular de compartilhamento. Não remover essas proteções ao
+generalizar a política.</li>
+</ul>
+<h2 id="onde-a-operação-perde-o-fio">Onde a operação perde o fio</h2>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>ID</th>
+<th>Evidência encontrada</th>
+<th>Consequência e mudança exigida</th>
+<th>Como demonstrar</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>F01 P0</td>
+<td>S/meta.ts 116, 214, 276. Webhook passa 0 e o criador atribui userId
+ou nulo. Sincronização usa o operador.</td>
+<td>O canal técnico decide a carteira. Centralizar triagem. Registrar
+quem sincronizou separadamente do consultor.</td>
+<td>Mesmo formulário pelos dois caminhos obedece à mesma distribuição.
+Uma reentrega mantém o dono.</td>
+</tr>
+<tr class="even">
+<td>F02 P0</td>
+<td>W/meta.tsx 58 e 118 aponta para a ficha quando há vínculo. W e API
+separam Meta e CRM.</td>
+<td>Um usuário só de Meta pode receber destino indisponível. Calcular
+ações por registro, sem expor nome ou código indevido.</td>
+<td>Marketing agregado vê contagem e não vê link sem direito à
+ficha.</td>
+</tr>
+<tr class="odd">
+<td>F03 P0</td>
+<td>W/lead-modals.tsx 66 e S/leads.ts 153–165 aceitam status. S/tasks.ts
+136–158 bloqueia Vendido e exige motivo para perda no funil.</td>
+<td>A mesma alteração tem dois resultados. Extrair transição única com
+guardas, data, histórico, motivo e versão.</td>
+<td>Repetir pela ficha, funil, importador e serviço. Mesma decisão e um
+evento por transição.</td>
+</tr>
+<tr class="even">
+<td>F04 P0</td>
+<td>S/quotes.ts 145–167. O aceite resolve opção informada, selecionada
+ou primeira. Atualiza o lead sem verificar venda ativa.</td>
+<td>Pode selecionar opção equivocada ou reabrir negócio ganho. Exigir
+escolha explícita para múltiplas opções. Proteger terminais e congelar a
+versão aceita.</td>
+<td>Duas opções sem seleção pedem escolha. Cotação antiga não altera
+lead vendido.</td>
+</tr>
+<tr class="odd">
+<td>F05 P0</td>
+<td>W/quotes.tsx 75 e S/quotes.ts 47–51 permitem editar status. O
+comando aceitar executa outros efeitos.</td>
+<td>Alterar o seletor e acionar Aceitar são caminhos diferentes.
+Reservar mudança comercial aos comandos.</td>
+<td>Editar observação não muda etapa. Repetir aceite não duplica
+histórico. Cotação vencida exige revisão.</td>
+</tr>
+<tr class="even">
+<td>F06 P1</td>
+<td>A/commerce.ts 30–31 devolve ID. W/quotes.tsx 129 e 196 redireciona
+para a lista geral.</td>
+<td>Consultor perde a venda recém-criada. Abrir o detalhe pelo ID, com
+ação de implantação e pendência financeira.</td>
+<td>Com 100 vendas, as duas entradas abrem a venda exata. Voltar
+preserva a cotação.</td>
+</tr>
+<tr class="odd">
+<td>F07 P0</td>
+<td>S/quotes.ts 172–216 cria venda e checklist sem selecionar grade.
+S/sales.ts 247–262 trata grade no fluxo normal.</td>
+<td>Venda convertida pode ficar sem tratamento financeiro. Reutilizar
+finalização comum. Criar pendência atribuída quando falta grade, sem
+inventar comissão.</td>
+<td>Mesma grade e valores produzem agenda equivalente por cada caminho.
+Sem grade aparece na fila do financeiro.</td>
+</tr>
+<tr class="even">
+<td>F08 P0</td>
+<td>S/sales.ts 264–266 marca o lead vendido se houver vínculo, inclusive
+após tratamento de cancelamento. cancelSale usa outro caminho.</td>
+<td>O status comercial pode divergir do contrato. Separar histórico de
+ganho de contrato ativo. Nunca gerar novo ganho em edição de venda
+cancelada.</td>
+<td>Cancelar pelo formulário e pela ação produz o mesmo resultado.
+Segunda venda ativa do mesmo cliente segue intacta.</td>
+</tr>
+<tr class="odd">
+<td>F09 P0</td>
+<td>W/sales.tsx 262–266 expõe dois seletores e checklist. S/sales.ts
+342–359 considera o item final para concluir.</td>
+<td>É possível ter sinais contraditórios. Derivar implantação dos itens
+obrigatórios acordados. Cancelamento prevalece.</td>
+<td>Marcar só o último item não basta se houver obrigatório aberto.
+Reabrir registra motivo e data anterior.</td>
+</tr>
+<tr class="even">
+<td>F10 P1</td>
+<td>W/lead-record.tsx 183–206 lista vendas e parcelas como valores
+simples.</td>
+<td>A ficha mostra o resultado, mas exige outra busca. Vincular códigos
+à venda e à parcela com retorno à aba original.</td>
+<td>Da ficha à parcela e de volta em dois comandos, sem perder
+filtros.</td>
+</tr>
+<tr class="odd">
+<td>F11 P0</td>
+<td>S/renewals.ts 24, 86–90 e W/renewals.tsx 73–83. Venda direta aparece
+como Venda sem lead. Follow-up exige lead. A consulta escolhe um
+vencimento por lead.</td>
+<td>Contrato sem oportunidade fica sem ação e dois vencimentos podem
+virar uma linha. Permitir tarefa por contrato e agrupar por cliente sem
+suprimir contratos.</td>
+<td>Venda direta e dois contratos vinculados com datas diferentes geram
+três ciclos acionáveis, sem criar lead fictício.</td>
+</tr>
+<tr class="even">
+<td>F12 P1</td>
+<td>S/renewals.ts 92–103 usa toda interação como contato e qualquer
+tarefa futura como retorno. S/meta.ts também registra interação
+automática.</td>
+<td>Captação automática pode parecer contato humano. Tarefa
+administrativa pode esconder falta de retorno. Separar tipo, origem,
+resultado e finalidade.</td>
+<td>Importação e nota interna não param o relógio de contato. Tarefa de
+cadastro não substitui ligação agendada.</td>
+</tr>
+<tr class="odd">
+<td>F13 P1</td>
+<td>S/leads.ts 180 mantém next_followup_at. S/renewals.ts usa a tarefa
+futura com fallback para esse campo e insere follow-up sem verificar o
+ciclo.</td>
+<td>Duas agendas e tarefa repetida. Tornar tarefa comercial aberta a
+fonte de verdade, com projeção compatível e reconciliação das datas
+antigas.</td>
+<td>Reagendar, concluir e repetir a ação atualiza Hoje, ficha e
+reajustes de forma consistente.</td>
+</tr>
+<tr class="even">
+<td>F14 P0</td>
+<td>S/leads.ts 205–211 faz exclusão lógica isolada.</td>
+<td>Tarefas e vendas podem ficar ligadas a uma ficha oculta. Arquivar
+com prévia de impacto e destino para tarefas. Manter leitura histórica
+autorizada.</td>
+<td>Arquivar negócio com tarefas e venda não perde o histórico nem deixa
+ação sem destino.</td>
+</tr>
+<tr class="odd">
+<td>F15 P1</td>
+<td>W/dashboard.tsx reúne atalhos, cartões e blocos. W/tasks.tsx e ficha
+possuem entradas para tarefas.</td>
+<td>Unificar o trabalho no Meu dia e deixar indicadores de período em
+Gestão. Compartilhar formulário e comando de tarefa.</td>
+<td>Total de pendentes abre os mesmos IDs na agenda. Concluir em
+qualquer entrada atualiza as outras.</td>
+</tr>
+<tr class="even">
+<td>F16 P0</td>
+<td>apps/api/src/access.ts usa VIEW em várias leituras. S/leads.ts
+listLeads não recebe o ator. W/lead-record.tsx recebe conjuntos de
+vários domínios.</td>
+<td>Bloquear apenas o menu deixa campos de outros módulos na ficha.
+Autorizar cada conjunto e agregado antes de responder.</td>
+<td>Consultor sem financeiro não recebe parcelas, resumos financeiros ou
+dados de terceiro em nenhuma resposta.</td>
+</tr>
+<tr class="odd">
+<td>F17 P1</td>
+<td>docs/AUDITORIA.md registra métricas digitadas e calculadas em
+anúncios, e bônus e multiplicador manuais como observações.</td>
+<td>Diferenciar origem, valor calculado e ajuste autorizado. Não
+apresentar campos descritivos como cálculo.</td>
+<td>Interface identifica a origem de cada número. Bônus descritivo não
+altera previsão. Ajuste real requer fluxo auditado.</td>
+</tr>
+<tr class="even">
+<td>F18 P1</td>
+<td>S/tasks.ts 39–41 usa hoje por data, futuro por horário e vencido por
+instante.</td>
+<td>Uma tarefa vencida hoje pode entrar em duas contagens. Separar
+filtros analíticos da fila operacional, que precisa ser disjunta.</td>
+<td>Às 14h, tarefa aberta das 10h só entra em atrasadas, a das 16h só em
+hoje e a concluída apenas no histórico.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="sequência-obrigatória-de-correções">Sequência obrigatória de
+correções</h2>
+<ul>
+<li>Primeiro G01–08. Antecipar F01, F03 e F06 na demonstração inicial
+com G20, G24 e G29. Portal de entrada e conversão devem atravessar o
+sistema de ponta a ponta com massa sintética.</li>
+<li>Antes de expor carteiras, fechar G09–12 e F02, F14, F16. Cobrir
+respostas indiretas, buscas, exportação e caches.</li>
+<li>Antes da revisão visual final, resolver F04–05 e F07–13. F08, F09 e
+F11 dependem de confirmar regras de contratos. Implementar localmente
+com parâmetros documentados e evitar alterações históricas.</li>
+<li>Fechar F15, F17 e F18 com indicadores e agenda. Registrar no
+andamento de cada G relacionado a prova dos F. Não publicar com P0 em
+aberto.</li>
+</ul>
+<h2 id="o-que-juntar-e-o-que-separar">O que juntar e o que separar</h2>
+<div class="t"><table>
+<thead>
+<tr class="header">
+<th>Hoje</th>
+<th>Proposta</th>
+<th>Para que serve</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Leads e Funil</td>
+<td>Oportunidades com alternância Lista / Funil</td>
+<td>Mesma coleção, filtros preservados. Lista procura e prioriza. Funil
+movimenta.</td>
+</tr>
+<tr class="even">
+<td>Cliente, lead e ficha</td>
+<td>Cabeçalho da pessoa ou empresa e seletor de oportunidades
+autorizadas</td>
+<td>Identidade é única. Cada negócio tem dono, origem e história. Não
+criar outra base de clientes.</td>
+</tr>
+<tr class="odd">
+<td>Dashboard, tarefas e retornos</td>
+<td>Meu dia, Agenda e Gestão</td>
+<td>Meu dia ordena trabalho, Agenda organiza datas e Gestão explica
+tendência. Mesma consulta para o mesmo número.</td>
+</tr>
+<tr class="even">
+<td>Meta Ads e anúncios</td>
+<td>Aquisição com abas Entrada, Processamento e Desempenho</td>
+<td>Entrada responde quem chegou, processamento mostra falhas e
+campanhas explicam custo. Permissões independentes.</td>
+</tr>
+<tr class="odd">
+<td>Cotação na ficha e menu</td>
+<td>Um comparador em dois contextos</td>
+<td>O menu é fila de propostas. A ficha abre o mesmo componente já
+contextualizado.</td>
+</tr>
+<tr class="even">
+<td>Vendas e implantação</td>
+<td>Um detalhe de contrato e uma fila de pendências</td>
+<td>Checklist pertence ao contrato, sem novo cadastro.</td>
+</tr>
+<tr class="odd">
+<td>Comissão na ficha e financeiro</td>
+<td>Resumo permitido com link ao financeiro</td>
+<td>Uma única agenda de parcelas. Grade é configuração, baixa é
+operação.</td>
+</tr>
+<tr class="even">
+<td>Reajustes e tarefas</td>
+<td>Reajustes identifica ciclos. Agenda executa o contato.</td>
+<td>Cada compromisso tem um ID. Renovar cria negócio ligado ao
+anterior.</td>
+</tr>
+<tr class="odd">
+<td>Dados pendentes</td>
+<td>Fila de qualidade com link ao campo em erro</td>
+<td>Impedir edição concorrente por um segundo formulário.</td>
+</tr>
+<tr class="even">
+<td>Configurações e cofre</td>
+<td>Administração agrupada e cofre separado</td>
+<td>Gerir usuários não concede leitura das senhas privadas.</td>
+</tr>
+</tbody>
+</table></div>
+<h1 id="p2">Green | Caderno de
+desenvolvimento</h1>
+<p>As entregas descrevem o trabalho proposto. A ordem de início e as
+dependências estão no plano principal.</p>
+<h2 id="00--ponto-de-partida">00 · Ponto de partida</h2>
+<h3 id="g01--reproduzir-a-base">G01 · Reproduzir a base</h3>
+<p>Fixar SHA e versões de Node e pnpm. Registrar scripts, estado do Git
+e falhas anteriores. Manter intactos arquivos locais do usuário.</p>
+<p><strong>Aceite</strong> — Clone limpo sem .pgdata, .env, node_modules
+ou dist consegue gerar a massa e executar a suíte. Separar dependências
+externas.</p>
+<h3 id="g02--inventariar-a-interface">G02 · Inventariar a interface</h3>
+<p>Capturar cada rota, modal e aba com dados sintéticos em 1440, 1280,
+768 e 390 px. Relacionar V01–V54 e diferenças D-001 em diante.</p>
+<p><strong>Aceite</strong> — Cada rota antiga tem correspondência, ação
+principal e destino após salvar. V40–42 ficam dispensadas e
+rastreáveis.</p>
+<h3 id="g03--criar-dados-de-referência">G03 · Criar dados de
+referência</h3>
+<p>Montar duas equipes, dois consultores em cada, gerente de uma,
+financeiro, marketing, admin e conta desativada. Incluir mesmo cliente
+com oportunidades distintas, lead sem dono e venda direta.</p>
+<p><strong>Aceite</strong> — Seed repetível com IDs estáveis, datas
+controladas e totais esperados por perfil. Nenhum dado de produção.</p>
+<h3 id="g04--proteger-a-evolução">G04 · Proteger a evolução</h3>
+<p>Adicionar integração contínua com instalação travada, testes e build.
+Separar flags de ativação de telas das regras de acesso.</p>
+<p><strong>Aceite</strong> — Reverter apenas o visual preserva a nova
+autorização. Verificar que arquivos locais e segredos não entram na
+imagem ou no Git.</p>
+<h2 id="01--carteiras-e-permissões">01 · Carteiras e permissões</h2>
+<h3 id="g05--mapear-concessões-existentes">G05 · Mapear concessões
+existentes</h3>
+<p>Gerar matriz pessoa × cargo × exceção × ação efetiva. Identificar
+permissões ausentes liberadas pelo legado. Simular novo mapa antes de
+aplicar.</p>
+<p><strong>Aceite</strong> — Relatório distingue redução de acesso,
+ampliação e ambiguidade. Nenhuma ampliação automática e ao menos um
+administrador válido.</p>
+<h3 id="g06--equipes-e-vínculos">G06 · Equipes e vínculos</h3>
+<p>Criar equipes, vigência de membros e gerentes, fila de sem dono e
+histórico de transferências. Não usar apenas o nome do cargo como
+equipe.</p>
+<p><strong>Aceite</strong> — Pessoa saída perde acesso na consulta
+seguinte. Equipe sem responsável sinalizada. Mudanças de lotação não
+mudam vendas antigas.</p>
+<h3 id="g07--política-central">G07 · Política central</h3>
+<p>Evoluir permissions.ts, auth.ts e access.ts. Toda decisão combina
+sessão ativa, recurso, ação, alcance e campos. Exceção individual
+explícita prevalece sobre o cargo dentro dos limites do perfil
+autorizado.</p>
+<p><strong>Aceite</strong> — Cobrir negação, herança, exceção expirada e
+conflito. Rota sem política falha no registro. Perfil sem configuração
+não recebe acesso implícito.</p>
+<h3 id="g08--primeira-fatia-real-de-leads">G08 · Primeira fatia real de
+leads</h3>
+<p>Aplicar a política na listagem, detalhe, edição, contatos, vidas,
+histórico e movimentação. Sempre resolver escopo no servidor antes da
+consulta.</p>
+<p><strong>Aceite</strong> — Consultor A vê apenas A. Gerente vê a
+equipe. Registro externo não aparece em listagem, total, formulário,
+histórico nem seleção de contatos.</p>
+<h3 id="g09--expandir-para-todo-o-crm">G09 · Expandir para todo o
+CRM</h3>
+<p>Tratar a matriz de rotas, inclusive lookups, dados pendentes,
+anúncios, importações, reajustes, Meta e exportações. Aplicar predicados
+antes de somar e paginar.</p>
+<p><strong>Aceite</strong> — Testar cada rota por ação e alcance
+permitido e negado. Busca, arquivo e indicador respeitam os mesmos
+limites da lista.</p>
+<h3 id="g10--redesenhar-usuários-e-acessos">G10 · Redesenhar Usuários e
+acessos</h3>
+<p>Criar abas Pessoas, Cargos, Equipes e Histórico. Mostrar acesso
+efetivo e sua origem. Simular impacto antes de salvar. Impedir
+autoelevação e perda do último admin.</p>
+<p><strong>Aceite</strong> — Alterar cargo invalida cache e controles da
+sessão. Operação sensível exige confirmação e auditoria. Simulação não
+cria sessão de outra pessoa.</p>
+<h3 id="g11--transferir-carteira">G11 · Transferir carteira</h3>
+<p>Exibir origem, destino elegível, registros impactados, tarefas
+abertas e motivo. Transferir em transação com versão e auditoria.</p>
+<p><strong>Aceite</strong> — Duas transferências simultâneas têm um
+único resultado. Antigo dono perde acesso comercial e autoria e
+pagamentos históricos permanecem corretos.</p>
+<h3 id="g12--proteger-dados-privados">G12 · Proteger dados privados</h3>
+<p>Preservar compartilhamento explícito do cofre. Separar administrar,
+copiar e revelar. Rever recuperação de conta, MFA privilegiado,
+revogação, expiração e limpeza de cache.</p>
+<p><strong>Aceite</strong> — Admin sem compartilhamento não vê senha
+privada. Trocar conta limpa dados locais. Confirmar revogação e
+recuperação no Supabase de homologação.</p>
+<h2 id="02--interface-e-rotina-diária">02 · Interface e rotina
+diária</h2>
+<h3 id="g13--fundação-visual">G13 · Fundação visual</h3>
+<p>Criar variáveis de cor, texto, espaçamento e componentes
+reutilizáveis em apps/web/src. Migrar progressivamente theme.css,
+ui.tsx, table.tsx e app.tsx.</p>
+<p><strong>Aceite</strong> — Grade, menu, navegação, campo, tabela,
+modal, abas, alerta, tags e confirmação operam por teclado sem estilos
+contraditórios do Bootstrap.</p>
+<h3 id="g14--login-e-sessão">G14 · Login e sessão</h3>
+<p>Tela Green com recuperação, estados de autenticação, conta inativa,
+expiração e ausência de acesso. Retomar destino permitido após
+login.</p>
+<p><strong>Aceite</strong> — Recarregar rota interna preserva o destino
+válido. Tela bloqueada orienta o usuário e não exibe dados
+anteriores.</p>
+<h3 id="g15--navegação-por-função">G15 · Navegação por função</h3>
+<p>Agrupar menu por rotina, recolher no desktop, gaveta móvel e busca
+autorizada. Ocultar grupos vazios. Preservar URLs antigas.</p>
+<p><strong>Aceite</strong> — Trocar perfil atualiza links e atalhos.
+Voltar da ficha mantém página, filtros e rolagem. Nenhuma rota escondida
+expõe conteúdo.</p>
+<h3 id="g16--meu-dia">G16 · Meu dia</h3>
+<p>Entregar tarefas vencidas, próximos contatos e leads novos sem
+atendimento. Ação primária conforme perfil. Cartões abrem listas com
+exatamente o mesmo filtro.</p>
+<p><strong>Aceite</strong> — Um retorno concluído deixa a fila e
+atualiza a ficha. Sem tarefas há orientação útil. Gerente consegue
+alternar visão própria e da equipe autorizada.</p>
+<h3 id="g17--tabelas-e-filtros">G17 · Tabelas e filtros</h3>
+<p>Busca com atraso curto, ordenação estável, filtros rápidos, chips
+removíveis, colunas configuráveis e seleção paginada. Preferências
+separadas por usuário.</p>
+<p><strong>Aceite</strong> — Filtro restaurável sem PII na URL. Mudança
+de filtro reinicia a paginação. Exportação respeita o conjunto
+autorizado e deixa registro.</p>
+<h3 id="g18--ficha-do-cliente">G18 · Ficha do cliente</h3>
+<p>Resumo persistente com responsável, etapa, temperatura, última
+interação e próxima ação. Manter as 11 abas, carregamento sob demanda e
+histórico cronológico.</p>
+<p><strong>Aceite</strong> — Salvar interação atualiza histórico e
+próxima ação sem perder contexto. Contatos, vidas e valores só aparecem
+quando permitidos.</p>
+<h3 id="g19--qualidade-visual">G19 · Qualidade visual</h3>
+<p>Cobrir carregamento, vazio, erro, acesso negado, sessão encerrada,
+conflito, sucesso e perda de conexão. Testar foco, zoom, texto longo e
+contraste.</p>
+<p><strong>Aceite</strong> — Sem corte de ação crítica nos quatro
+tamanhos. Validar Safari e aparelho real antes da liberação móvel.
+Registrar capturas antes e depois.</p>
+<h2 id="03--captação-e-atendimento">03 · Captação e atendimento</h2>
+<h3 id="g20--entrada-meta">G20 · Entrada Meta</h3>
+<p>Preservar webhook e validação. Separar sincronização manual em
+trabalho assíncrono, progresso e reprocessamento autorizado. Registrar
+origem, formulário e campanha.</p>
+<p><strong>Aceite</strong> — Evento repetido, reinício do worker e
+sincronização concorrente produzem uma oportunidade por origem e
+identificador. Nenhum token em log.</p>
+<h3 id="g21--triagem-de-duplicidade">G21 · Triagem de duplicidade</h3>
+<p>Telefone e e-mail normalizados sugerem cliente. Identidade
+conflitante exige revisão. Separar contato compartilhado de oportunidade
+duplicada.</p>
+<p><strong>Aceite</strong> — Duas pessoas da mesma família com telefone
+comum não são fundidas automaticamente. Revisor vê apenas os dados
+necessários.</p>
+<h3 id="g22--distribuição-assistida">G22 · Distribuição assistida</h3>
+<p>Começar com fila e atribuição manual. Preparar rodízio opcional por
+equipe, horário, disponibilidade e limite de carga. Sem elegível mantém
+fila visível ao gestor.</p>
+<p><strong>Aceite</strong> — Duas atribuições concorrentes não duplicam
+dono. Registrar motivo e responsável pela escolha. Desativar rodízio
+preserva fila manual.</p>
+<h3 id="g23--prazos-de-contato">G23 · Prazos de contato</h3>
+<p>Registrar recebimento, atribuição, primeira interação humana e
+retorno. Parametrizar expediente, feriados e metas. Iniciar com
+lembretes internos.</p>
+<p><strong>Aceite</strong> — Lead recebido fora do expediente segue
+calendário. Evento automático não conta como contato humano. Alerta não
+se repete a cada atualização.</p>
+<h3 id="g24--funil-comercial">G24 · Funil comercial</h3>
+<p>Colunas com total e valor autorizado, cartões paginados e ação
+alternativa ao arraste. Compartilhar regras de transição entre ficha,
+API e Kanban.</p>
+<p><strong>Aceite</strong> — Perdido exige motivo e Vendido exige venda
+efetiva por qualquer entrada. Conflito restaura cartão. Cotação antiga
+não regride venda finalizada.</p>
+<h3 id="g25--agenda-e-tarefas">G25 · Agenda e tarefas</h3>
+<p>Visões Hoje, Atrasadas, Próximas e Concluídas. Criar retorno na
+ficha, reagendar com motivo e acompanhar responsável.</p>
+<p><strong>Aceite</strong> — Tarefa vinculada respeita acesso ao lead.
+Geral respeita responsável. Transferência não expõe ficha anterior.
+Conclusão repetida não duplica histórico.</p>
+<h3 id="g26--qualidade-cadastral">G26 · Qualidade cadastral</h3>
+<p>Priorizar problemas por impacto, responsável e idade. Abrir correção
+no registro. Arquivar lead com histórico em vez de apagar relações.</p>
+<p><strong>Aceite</strong> — Pendência resolvida sai da lista. Lead com
+venda não perde histórico financeiro. Tratar tarefas abertas ao
+arquivar.</p>
+<h2 id="04--cotação-venda-e-implantação">04 · Cotação, venda e
+implantação</h2>
+<h3 id="g27--cadastros-comerciais">G27 · Cadastros comerciais</h3>
+<p>Operadoras, planos e etapas com busca, vigência, dependências e
+inativação. Preservar rótulos históricos.</p>
+<p><strong>Aceite</strong> — Plano inativo continua em contrato antigo e
+deixa de ser sugerido em nova cotação. Etapa em uso requer destino para
+migração.</p>
+<h3 id="g28--comparador-de-cotações">G28 · Comparador de cotações</h3>
+<p>Organizar opções lado a lado por preço, operadora, plano, vigência e
+campos existentes. Destacar escolhida e permitir revisão rastreável.</p>
+<p><strong>Aceite</strong> — Comparar três opções no desktop e alternar
+no celular. Aceite registra opção e versão. Marcar enviada não simula
+envio externo.</p>
+<h3 id="g29--conversão-e-venda-direta">G29 · Conversão e venda
+direta</h3>
+<p>Unificar criação por ficha, cotação e venda direta. Mostrar resumo de
+cliente, vidas, valor, responsável e origem antes de confirmar.</p>
+<p><strong>Aceite</strong> — Duplo envio não cria vendas repetidas.
+Gravação interrompida reverte relações e status. Venda direta não exige
+lead fictício.</p>
+<h3 id="g30--implantação">G30 · Implantação</h3>
+<p>Checklist com responsável, pendência e data. Separar venda fechada de
+contrato implantado. Definir itens bloqueantes após validação
+comercial.</p>
+<p><strong>Aceite</strong> — Conclusão só ocorre com itens necessários.
+Reabrir exige justificativa. Usuário sem acesso financeiro não vê
+parcelas.</p>
+<h3 id="g31--reajustes-e-renovação">G31 · Reajustes e renovação</h3>
+<p>Carteira por competência com vencimento, consultor e último retorno.
+Criar follow-up sem duplicar. Janelas sugeridas de 60, 30 e 7 dias
+configuráveis.</p>
+<p><strong>Aceite</strong> — Repetir rotina não duplica tarefa. Contrato
+cancelado sai da carteira ativa. Renovação mantém vínculo histórico.</p>
+<h2 id="05--comissões-e-gestão">05 · Comissões e gestão</h2>
+<h3 id="g32--grades-de-comissão">G32 · Grades de comissão</h3>
+<p>Mostrar vigências, versão, regra aplicada e simulação sem gravar.
+Preservar ordem de prioridade e congelamento da regra na venda.</p>
+<p><strong>Aceite</strong> — Testar empate, limite de vigência, ausência
+de regra, fim de mês e arredondamento. Nenhuma venda histórica muda ao
+editar grade.</p>
+<h3 id="g33--agenda-financeira">G33 · Agenda financeira</h3>
+<p>Separar previsão, parcial, recebido, saldo, divergência e estorno.
+Explicar cálculo por parcela. Valores decimais com escala definida.</p>
+<p><strong>Aceite</strong> — R$ 1.000 × 12,5% gera R$ 125. Após receber
+R$ 50 restam R$ 75. Recalcular sem mudança conserva os três números.</p>
+<h3 id="g34--baixa-e-reversão">G34 · Baixa e reversão</h3>
+<p>Exigir chave de operação, versão e transação para baixa, ajuste,
+estorno e recálculo. Exibir impacto antes de cancelar venda.</p>
+<p><strong>Aceite</strong> — Repetição da mesma chave é idempotente.
+Outra baixa com versão antiga gera conflito. Cancelar encerra saldo
+futuro sem apagar recebido.</p>
+<h3 id="g35--importação-e-conciliação">G35 · Importação e
+conciliação</h3>
+<p>Prévia com erros, avisos, totais por mês e duplicidade. Limitar
+memória e expansão. Confirmar pelo dono do lote e registrar
+exceções.</p>
+<p><strong>Aceite</strong> — Três formatos existentes e colunas A–AI
+preservados. Confirmar duas vezes não duplica. Segundo arquivo repetido
+exige decisão registrada.</p>
+<h3 id="g36--dashboard-por-perfil">G36 · Dashboard por perfil</h3>
+<p>Distinguir fila operacional, gestão da equipe e visão financeira.
+Mostrar período, base da data, atualização e origem de cada
+indicador.</p>
+<p><strong>Aceite</strong> — Cada cartão abre a população
+correspondente. Totais independem da paginação. Remover permissão
+elimina o indicador e o valor da resposta.</p>
+<h3 id="g37--marketing-e-retorno">G37 · Marketing e retorno</h3>
+<p>Separar gasto declarado de resultados do CRM. Vincular campanha,
+conjunto e anúncio. Exibir não atribuídos e custo por lead.</p>
+<p><strong>Aceite</strong> — Uma venda conta uma vez. Gasto ausente ou
+zero gera indicador indisponível quando necessário. Marketing não recebe
+carteira nominal por padrão.</p>
+<h3 id="g38--fechamento-mensal">G38 · Fechamento mensal</h3>
+<p>Gerar relatório de diferenças por competência, venda, operadora e
+consultor. Destacar comissões antigas duplicadas e cancelamentos
+pendentes.</p>
+<p><strong>Aceite</strong> — Financeiro valida totais da amostra e
+explica diferenças. Não corrigir registros migrados automaticamente nem
+misturar recebido com previsão.</p>
+<h2 id="06--escala-segurança-e-operação">06 · Escala, segurança e
+operação</h2>
+<h3 id="g39--consultas-em-volume">G39 · Consultas em volume</h3>
+<p>Paginar no PostgreSQL com desempate por ID. Índices coerentes com
+acesso e filtros. Carregar Kanban por coluna, agregar totais no servidor
+e virtualizar listas longas.</p>
+<p><strong>Aceite</strong> — Medir 20 mil e 100 mil leads sintéticos,
+p95, bytes e memória. Nada envia toda a carteira no carregamento
+inicial.</p>
+<h3 id="g40--fila-e-resiliência">G40 · Fila e resiliência</h3>
+<p>Preservar bloqueio com prazo, tentativas e deduplicação. Medir
+heartbeat, idade da fila, falhas definitivas e latência. Criar alerta de
+worker parado.</p>
+<p><strong>Aceite</strong> — Parar worker em ambiente de teste produz
+alerta e reativação drena a fila sem duplicação. Web saudável não
+mascara falha do consumidor.</p>
+<h3 id="g41--operação-segura">G41 · Operação segura</h3>
+<p>Separar credenciais por ambiente e processo. Limitar requisições e
+lotes, redigir logs, registrar alterações sensíveis e testar acesso
+mínimo no banco.</p>
+<p><strong>Aceite</strong> — Sem segredos no pacote web ou telemetria.
+Falha do banco e lentidão da Graph têm timeout e retorno compreensível.
+Revalidar papéis do banco.</p>
+<h3 id="g42--privacidade-e-recuperação">G42 · Privacidade e
+recuperação</h3>
+<p>Inventariar finalidade e retenção por tipo de dado. Restringir dados
+de vidas e observações. Ensaiar backup, restauração e rotação de chave
+isoladamente.</p>
+<p><strong>Aceite</strong> — Restaurar base sintética, confirmar leitura
+de registros cifrados com chaves adequadas e provar que usuários comuns
+não acessam logs sensíveis.</p>
+<h3 id="g43--qualidade-de-release">G43 · Qualidade de release</h3>
+<p>Comparar contratos antigos e novos, rodar testes por papel e jornada,
+validar build Docker e falha controlada de migração.</p>
+<p><strong>Aceite</strong> — CI bloqueia quebra de permissão, desvio
+financeiro ou migração incompatível. Imagem sobe em ambiente limpo com
+web e worker independentes.</p>
+<h2 id="07--homologação-e-virada">07 · Homologação e virada</h2>
+<h3 id="g44--ambiente-isolado">G44 · Ambiente isolado</h3>
+<p>Preparar Supabase e Railway de homologação com dados artificiais,
+URLs, rotas internas, pool, migrações, sessão e monitoramento. Só operar
+com autorização.</p>
+<p><strong>Aceite</strong> — Login real, expiração, revogação, acesso
+cruzado negado e worker após reinício demonstrados com contas de
+teste.</p>
+<h3 id="g45--meta-de-teste">G45 · Meta de teste</h3>
+<p>Usar aplicação ou página de teste autorizada e evento controlado.
+Medir tempo até a ficha e rastreabilidade.</p>
+<p><strong>Aceite</strong> — Uma entrega e uma repetição geram
+exatamente um lead. Confirmar que o callback de produção segue
+intocado.</p>
+<h3 id="g46--ensaio-de-migração">G46 · Ensaio de migração</h3>
+<p>Validar prefixos, fuso, permissões, códigos, relações e cofre em
+cópia protegida autorizada. Repetir carga e reconciliar IDs e
+valores.</p>
+<p><strong>Aceite</strong> — Sem órfãos inexplicados, diferenças de
+centavos ou ampliação de acesso. Dados duvidosos ficam em relatório com
+responsável.</p>
+<h3 id="g47--piloto-assistido">G47 · Piloto assistido</h3>
+<p>Consultor realiza atendimento completo, gerente redistribui,
+financeiro confere parcial e cancelamento, marketing valida atribuição e
+TI testa revogação.</p>
+<p><strong>Aceite</strong> — Registrar responsável, evidência e
+resultado por roteiro. Nenhuma falha crítica aberta. Repetir roteiro
+após correção.</p>
+<h3 id="g48--corte-e-retorno">G48 · Corte e retorno</h3>
+<p>Ensaiar janela com backup restaurável, congelamento, delta, posição
+da fila e troca de um consumidor por vez. Exigir aprovação para
+virada.</p>
+<p><strong>Aceite</strong> — Ensaiar retorno ao legado com preservação
+do delta. Conferir evento a evento e transação a transação. Nada perdido
+ou duplicado.</p>
+<h3 id="g49--acompanhamento">G49 · Acompanhamento</h3>
+<p>Revisar erros e reconciliação em 2h, 24h, 72h e uma semana. Treinar
+por perfil. Definir proprietário para suporte, incidente e plantão.</p>
+<p><strong>Aceite</strong> — Falhas classificadas e acompanhadas. Legado
+segue em leitura até aceite e prazo de retenção definidos.</p>
+<h2 id="08--expansões-após-estabilização">08 · Expansões após
+estabilização</h2>
+<h3 id="g50--central-de-comunicação">G50 · Central de comunicação</h3>
+<p>Avaliar integração autorizada de WhatsApp e e-mail com histórico,
+templates, consentimento, descadastro e fila de falhas.</p>
+<p><strong>Aceite</strong> — Começar com simulação sem envio. Só ativar
+canais após confirmar provedor, política de contato, custo e
+autorização.</p>
+<h3 id="g51--automação-comercial">G51 · Automação comercial</h3>
+<p>Regras configuráveis de evento, condição e ação. Começar por tarefas
+internas, revisão de duplicatas e alertas. Incluir simulação e
+pausa.</p>
+<p><strong>Aceite</strong> — Cada execução possui identificador,
+responsável e resultado. Regra repetida não dispara cascata. Ações
+externas continuam desativadas.</p>
+<h3 id="g52--assistência-por-ia">G52 · Assistência por IA</h3>
+<p>Piloto opcional de resumo de histórico e sugestão de próxima ação com
+referência aos eventos. Restringir dados antes do processamento.</p>
+<p><strong>Aceite</strong> — Teste com dados fictícios e conjunto de
+respostas revisadas. Revisão humana obrigatória. Sem envio, alteração
+financeira ou classificação por saúde.</p>
+<h3 id="g53--portal-e-documentos">G53 · Portal e documentos</h3>
+<p>Avaliar proposta compartilhável e documentos de implantação com
+validade, revogação, trilha de acesso e versionamento.</p>
+<p><strong>Aceite</strong> — Validar demanda com equipe comercial antes
+de desenvolver. Um destinatário não vê proposta alheia. Revogar invalida
+acesso.</p>
+<h1 id="p3">Guia do Claude Code</h1>
+<p>Extraia a pasta Green_Proxima_Fase na raiz do projeto TypeScript já
+desenvolvido, ao lado de apps, packages e supabase. Não copie o projeto
+sobre o repositório PHP. Verifique instruções existentes e registre
+conflitos de escopo. O inventário anterior de 224 itens é a referência
+de migração. Este ciclo tem uma lista independente. A evolução visual e
+a segregação são os novos objetivos. O trabalho local não autoriza
+publicação.</p>
+<h2 id="ordem-e-dependências">Ordem e dependências</h2>
+<ol type="1">
+<li>G01–04. Inspecionar situação atual e estabelecer uma base confiável.
+Registrar versão e falhas prévias. Usar banco local isolado. Confirmar o
+workspace antes de instalar ou migrar. Manter a revisão original
+recuperável.</li>
+<li>G05–08 e parte de G13, G15 e G17. Consultar ESTEIRA.md e antecipar
+F01, F03 e F06 na demonstração, incluindo a jornada da seção 1 do
+PLANO.md. Entregar uma lista de leads real com ficha, busca, total e
+navegação. Demonstrar com Ana, Caio e gerente. Verificar que a base
+antiga não ganhou acesso por omissão. Não liberar para usuários durante
+coexistência de rotas antigas sem escopo.</li>
+<li>G09–12. Revisar ROTAS.csv, expandir operações compostas e atualizar
+para novas rotas. Guardar em teste a correspondência exata com ACCESS. A
+planilha sugere decisões e não é código de produção. Incluir também
+rotas públicas em inventário separado, especialmente login e webhook.
+Migrar leituras, gravações, validações de pais e caches. Fechar a
+superfície inteira antes do piloto.</li>
+<li>G13–19. Completar design, acessibilidade e navegação. Incorporar
+paginação G39 já nas primeiras consultas. Trabalhar em telas funcionais,
+sem dados fixos fora de testes. Separar revisão estética de validação de
+funcionamento.</li>
+<li>G20–31. Primeiro recebimento e atribuição, depois atendimento,
+cotação, venda e implantação. Reaproveitar serviços e componentes.
+Proteger alterações de lógica com testes de caracterização. G22
+automático e G23 com horários reais só entram após validação de
+parâmetros.</li>
+<li>G32–38. Preservar as correções já feitas. Exigir autorização de
+negócio para mudanças monetárias ou migração de saldos. G36 e G37
+dependem das fórmulas revisadas e dos escopos completos.</li>
+<li>G39–43. Medir, corrigir e repetir. Preparar localmente scripts,
+ambiente de demonstração e roteiros G44–49. Separar explicitamente o que
+bloqueia homologação do que bloqueia produção.</li>
+<li>G44–49 exigem ambientes e decisões específicos. G50–53 são opções
+para avaliação posterior. Não contratar provedor nem iniciar esses
+módulos automaticamente.</li>
+</ol>
+<h2 id="ritmo-de-trabalho">Ritmo de trabalho</h2>
+<ul>
+<li>Na retomada verificar git status, último diff, andamento.json e
+primeiro item em curso. Usar o código do projeto como verdade sobre a
+implementação atual. Consultar o PHP apenas para esclarecer uma regra.
+Evitar leituras completas do ZIP e do histórico do terminal.</li>
+<li>Registrar estado pendente, em_curso, bloqueado, em_revisao ou
+validado, evidência e próxima ação para cada ID. Trabalhar com uma fatia
+por vez. Não sobrescrever alterações de terceiros. Se houver Git
+dedicado, criar commits locais pequenos por entrega. Nunca fazer push
+automático.</li>
+<li>Para cada fatia registrar teste antes da mudança, implementação,
+teste após mudança e efeito visual se pertinente. Se a função já estiver
+pronta, demonstrar com evidência sem reescrever. Se houver duas falhas
+idênticas, revisar o diagnóstico e mudar de abordagem. Em bloqueio
+externo, avançar nos itens independentes.</li>
+<li>Usar os scripts existentes, após confirmar o banco descartável.
+Instalar com pnpm install --frozen-lockfile. Rodar pnpm lint, pnpm
+typecheck, pnpm test:unit, pnpm test:integration, pnpm build e pnpm e2e.
+Revisar scripts de evidências antes de regenerar resultados legados. Não
+executar admin:create, admin:link, vault:rotate, legacy:import ou
+mudanças em banco remoto por conveniência.</li>
+<li>Não contabilizar testes pulados como aprovados. Manter evidências em
+docs/evolucao/Gxx.md com revisão, comando, resultado, arquivos,
+limitações, comparação e rollback. Nenhum segredo ou cliente real em
+capturas.</li>
+<li>Só encerrar a entrega local com README atualizado, instruções de
+demonstração, pendências e relatório de cobertura por recurso e perfil.
+Para retomar outra sessão, ler andamento.json e reiniciar pela primeira
+dependência pendente.</li>
+</ul></main></html>

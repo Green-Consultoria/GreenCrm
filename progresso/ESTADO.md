@@ -1,5 +1,21 @@
 # Retomada
 
+## Fase 3 (nova, 2026-12-14): plano de produto em Green_Proxima_Fase/
+Lista de entregas própria: Green_Proxima_Fase/andamento.json (G01–G53). Evidências em docs/evolucao/Gxx.md.
+O inventário de migração (224 itens, progresso/itens.json) continua valendo como regressão.
+
+## Próxima ação
+G01–G04 (base, telas, massa de referência, proteção) e a primeira fatia real: alcance por carteira no servidor
+(G05–G08), depois F01/F03/F06 e a jornada da seção 1 do plano. Ordem: Green_Proxima_Fase/EXECUCAO.md.
+
+## Base da fase 3
+- Revisão de partida: 5daaeff. Node 23.11.1, pnpm 10.15.0. `git status` limpo (só .serena/, que não é do projeto).
+- Clone limpo em 5daaeff: instalação travada, lint, typecheck, build e vitest 245 aprovados, 1 pulado
+  (tests/integration/d01-d29-esquema.test.ts: compara com referencia/, ausente no clone). Pulado não conta.
+
+---
+## Histórico da fase 2
+
 Fases 2 e 3 entregues localmente (2026-12-12). `node conferir.mjs`: R 129/129, V 51/54, D 29/29, J 12/12.
 Nada foi publicado e nenhum sistema externo foi acessado.
 
