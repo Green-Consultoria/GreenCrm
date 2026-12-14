@@ -1,0 +1,43 @@
+# Cobertura de acesso por recurso e perfil
+
+Revisão `f57cb4f`, dados sintéticos. "Testado" quer dizer que há um caso automatizado; "parcial" quer dizer
+que a regra existe no servidor, mas nem todo perfil e ação foi exercitado. A cobertura rota por rota é o
+item G09, ainda aberto.
+
+## Por recurso
+
+| Recurso | Regra no servidor | Permitido testado | Negado testado | Situação |
+|---|---|---|---|---|
+| Lista, total, busca e páginas de leads | alcance de carteira | 11 perfis | busca e filtro com dados de outro | testado |
+| Ficha, formulário, contatos, vidas, histórico | carteira; cadastro compartilhado protegido | consultor, gerente, admin | leitura e escrita de outro | testado |
+| Exportação de leads | permissão própria + carteira | consultor com exceção | sem permissão | testado |
+| Distribuição e transferência | permissão própria + destino elegível | gerente, admin | consultor | testado |
+| Funil, tarefas | carteira | consultor | de outro | parcial (tarefas gerais) |
+| Cotações | carteira; aceita fica congelada | consultor | de outro | testado |
+| Vendas e implantação | alcance de vendas ou responsável pela implantação | consultor, gerente, financeiro | de outro | parcial (implantação só no seed) |
+| Comissões | permissão + alcance financeiro | financeiro | consultor sem permissão | parcial (baixa e estorno por alcance) |
+| Grades | permissão de ver comissões | admin | consultor | testado |
+| Painel | cada soma no alcance | 5 perfis | sem alcance vê zero | testado |
+| Reajustes, dados pendentes | carteira ou vendas | consultor | não traz nomes de outro | parcial |
+| Anúncios e ROI | permissão de marketing; ROI por vendas | marketing | ROI vazio sem vendas | parcial |
+| Meta (fila) | permissão; contatos só com permissão ou lead visível | gerente, marketing | marketing sem nomes e busca | testado |
+| Importação | permissões e alcance total nos três domínios | admin | gerente | testado |
+| Cofre | dono e autorizados (fase anterior) | dono | gerente e admin | testado |
+| Usuários, cargos, equipes, exceções | somente administrador; sem autoelevação | admin | demais e o próprio | testado |
+| Buscas do formulário de venda | carteira | consultor | de outro | testado |
+
+## Perfis do cenário
+
+| Perfil | Carteira | Vendas | Financeiro | Vê comissões | Observação |
+|---|---|---|---|---|---|
+| Consultor | próprios | próprios | próprios | não | comissão só se concedida |
+| Gerente | equipes + fila sem dono | equipes | equipes | sim | transfere; exporta |
+| Financeiro | nenhum | todos | todos | sim | venda sem observações comerciais |
+| Implantação | nenhum | próprios (designados) | nenhum | não | |
+| Marketing | nenhum | nenhum | nenhum | não | campanhas; fila da Meta sem nomes |
+| Administrador | todos | todos | todos | sim | pode ser restringido a "nenhum" (técnico) |
+| Direção | — | — | — | — | usar alcance "todos"; não há perfil próprio no cenário |
+
+## Antes de usar dados reais
+1. Fechar G09 (rota por rota) e G12.
+2. Rever o alcance herdado de cada pessoa (`pnpm deploy:check` avisa).

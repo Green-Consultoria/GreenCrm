@@ -18,6 +18,8 @@ pnpm dev
 Abre em `http://localhost:5173`. Na primeira execução o terminal mostra a senha do administrador local.
 Os dados ficam em `.pgdata/`, fora do Git.
 
+Para mostrar o isolamento entre carteiras com dados sintéticos: `pnpm demo` ([roteiro](docs/DEMONSTRACAO.md)).
+
 ## Verificar
 
 ```sh
@@ -37,6 +39,7 @@ node conferir.mjs                  # contagem de evidências do plano
 |---|---|
 | `pnpm db:migrate` | Aplica as migrações de `supabase/migrations` (uma vez cada). |
 | `pnpm db:seed` | Cadastros iniciais. Não apaga nem sobrescreve. |
+| `pnpm demo` | Banco descartável com duas equipes sintéticas, na porta 4180. |
 | `pnpm admin:create --email … --first … [--admin] [--auth-user-id …]` | Cria um perfil. |
 | `pnpm admin:link --email … --auth-user-id …` | Liga um perfil à conta do Supabase Auth. |
 | `pnpm vault:rotate` | Recifra o cofre com a maior versão de `VAULT_KEYS`. |
@@ -66,6 +69,8 @@ As variáveis de cada processo estão em [.env.example](.env.example).
 - [docs/DIFERENCAS.md](docs/DIFERENCAS.md): onde o comportamento mudou de propósito e o que pede decisão.
 - [docs/AUDITORIA.md](docs/AUDITORIA.md): achados da auditoria técnica, o que foi corrigido e os riscos que ficam.
 - [progresso/ESTADO.md](progresso/ESTADO.md): situação atual e bloqueios.
+- [docs/DEMONSTRACAO.md](docs/DEMONSTRACAO.md): roteiro da jornada com gerente, consultores e financeiro.
+- [docs/evolucao/](docs/evolucao/): evidências por entrega e [cobertura por recurso e perfil](docs/evolucao/COBERTURA.md).
 
 A pasta `referencia/` (código PHP antigo, somente leitura), exportações de dados e segredos nunca entram
 no Git nem na imagem Docker.

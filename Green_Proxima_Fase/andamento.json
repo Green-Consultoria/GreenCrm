@@ -3,88 +3,88 @@
     "id": "G01",
     "fase": "00",
     "nome": "Reproduzir a base",
-    "estado": "pendente",
-    "evidencia": "",
+    "estado": "validado",
+    "evidencia": "docs/evolucao/G01.md",
     "proxima_acao": ""
   },
   {
     "id": "G02",
     "fase": "00",
     "nome": "Inventariar a interface",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_curso",
+    "evidencia": "docs/evolucao/capturas/ (só as telas da jornada)",
+    "proxima_acao": "Capturar cada rota, modal e aba em 1440, 1280, 768 e 390 e relacionar com V01–V54."
   },
   {
     "id": "G03",
     "fase": "00",
     "nome": "Criar dados de referência",
-    "estado": "pendente",
-    "evidencia": "",
+    "estado": "validado",
+    "evidencia": "docs/evolucao/G03.md",
     "proxima_acao": ""
   },
   {
     "id": "G04",
     "fase": "00",
     "nome": "Proteger a evolução",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_revisao",
+    "evidencia": "docs/evolucao/G04.md",
+    "proxima_acao": "Rodar a integração contínua no GitHub quando o envio for autorizado."
   },
   {
     "id": "G05",
     "fase": "01",
     "nome": "Mapear concessões existentes",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_revisao",
+    "evidencia": "docs/evolucao/G05.md",
+    "proxima_acao": "Relatório em lote comparando acesso antigo e novo por pessoa."
   },
   {
     "id": "G06",
     "fase": "01",
     "nome": "Equipes e vínculos",
-    "estado": "pendente",
-    "evidencia": "",
+    "estado": "validado",
+    "evidencia": "docs/evolucao/G06.md",
     "proxima_acao": ""
   },
   {
     "id": "G07",
     "fase": "01",
     "nome": "Política central",
-    "estado": "pendente",
-    "evidencia": "",
+    "estado": "validado",
+    "evidencia": "docs/evolucao/G07.md",
     "proxima_acao": ""
   },
   {
     "id": "G08",
     "fase": "01",
     "nome": "Primeira fatia real de leads",
-    "estado": "pendente",
-    "evidencia": "",
+    "estado": "validado",
+    "evidencia": "docs/evolucao/G08.md",
     "proxima_acao": ""
   },
   {
     "id": "G09",
     "fase": "01",
     "nome": "Expandir para todo o CRM",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_curso",
+    "evidencia": "docs/evolucao/COBERTURA.md",
+    "proxima_acao": "Testar cada rota por ação e alcance, atualizar ROTAS.csv e travar a correspondência com ACCESS."
   },
   {
     "id": "G10",
     "fase": "01",
     "nome": "Redesenhar Usuários e acessos",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_curso",
+    "evidencia": "docs/evolucao/COBERTURA.md",
+    "proxima_acao": "Abas Pessoas, Cargos, Equipes e Histórico; confirmação em operação sensível."
   },
   {
     "id": "G11",
     "fase": "01",
     "nome": "Transferir carteira",
-    "estado": "pendente",
-    "evidencia": "",
+    "estado": "validado",
+    "evidencia": "docs/evolucao/G11.md",
     "proxima_acao": ""
   },
   {
@@ -99,9 +99,9 @@
     "id": "G13",
     "fase": "02",
     "nome": "Fundação visual",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_curso",
+    "evidencia": "docs/evolucao/G13-G15-G17.md",
+    "proxima_acao": "Componentes de estado e revisão de teclado."
   },
   {
     "id": "G14",
@@ -115,9 +115,9 @@
     "id": "G15",
     "fase": "02",
     "nome": "Navegação por função",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_curso",
+    "evidencia": "docs/evolucao/G13-G15-G17.md",
+    "proxima_acao": "Agrupar o menu, busca autorizada e rolagem ao voltar."
   },
   {
     "id": "G16",
@@ -131,9 +131,9 @@
     "id": "G17",
     "fase": "02",
     "nome": "Tabelas e filtros",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_curso",
+    "evidencia": "docs/evolucao/G13-G15-G17.md",
+    "proxima_acao": "Colunas e preferências por usuário; mesmo padrão nas outras listas."
   },
   {
     "id": "G18",
@@ -155,9 +155,9 @@
     "id": "G20",
     "fase": "03",
     "nome": "Entrada Meta",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_curso",
+    "evidencia": "D-034; tests/integration/g-jornada.test.ts",
+    "proxima_acao": "Sincronização assíncrona com progresso."
   },
   {
     "id": "G21",
@@ -187,9 +187,9 @@
     "id": "G24",
     "fase": "03",
     "nome": "Funil comercial",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_curso",
+    "evidencia": "D-035; tests/integration/g-jornada.test.ts",
+    "proxima_acao": "Totais, cartões paginados e alternativa ao arraste."
   },
   {
     "id": "G25",
@@ -219,17 +219,17 @@
     "id": "G28",
     "fase": "04",
     "nome": "Comparador de cotações",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_curso",
+    "evidencia": "D-036; tests/e2e/j12-equipe.spec.ts",
+    "proxima_acao": "Três opções lado a lado e versão aceita registrada."
   },
   {
     "id": "G29",
     "fase": "04",
     "nome": "Conversão e venda direta",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_curso",
+    "evidencia": "D-037; tests/e2e/j12-equipe.spec.ts",
+    "proxima_acao": "Resumo antes de confirmar e venda direta unificada."
   },
   {
     "id": "G30",
@@ -347,49 +347,49 @@
     "id": "G44",
     "fase": "07",
     "nome": "Ambiente isolado",
-    "estado": "pendente",
+    "estado": "bloqueado",
     "evidencia": "",
-    "proxima_acao": ""
+    "proxima_acao": "Depende de ambientes e decisões fora desta máquina."
   },
   {
     "id": "G45",
     "fase": "07",
     "nome": "Meta de teste",
-    "estado": "pendente",
+    "estado": "bloqueado",
     "evidencia": "",
-    "proxima_acao": ""
+    "proxima_acao": "Depende de ambientes e decisões fora desta máquina."
   },
   {
     "id": "G46",
     "fase": "07",
     "nome": "Ensaio de migração",
-    "estado": "pendente",
+    "estado": "bloqueado",
     "evidencia": "",
-    "proxima_acao": ""
+    "proxima_acao": "Depende de ambientes e decisões fora desta máquina."
   },
   {
     "id": "G47",
     "fase": "07",
     "nome": "Piloto assistido",
-    "estado": "pendente",
+    "estado": "bloqueado",
     "evidencia": "",
-    "proxima_acao": ""
+    "proxima_acao": "Depende de ambientes e decisões fora desta máquina."
   },
   {
     "id": "G48",
     "fase": "07",
     "nome": "Corte e retorno",
-    "estado": "pendente",
+    "estado": "bloqueado",
     "evidencia": "",
-    "proxima_acao": ""
+    "proxima_acao": "Depende de ambientes e decisões fora desta máquina."
   },
   {
     "id": "G49",
     "fase": "07",
     "nome": "Acompanhamento",
-    "estado": "pendente",
+    "estado": "bloqueado",
     "evidencia": "",
-    "proxima_acao": ""
+    "proxima_acao": "Depende de ambientes e decisões fora desta máquina."
   },
   {
     "id": "G50",

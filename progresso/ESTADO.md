@@ -1,17 +1,32 @@
 # Retomada
 
-## Fase 3 (nova, 2026-12-14): plano de produto em Green_Proxima_Fase/
-Lista de entregas própria: Green_Proxima_Fase/andamento.json (G01–G53). Evidências em docs/evolucao/Gxx.md.
-O inventário de migração (224 itens, progresso/itens.json) continua valendo como regressão.
+## Fase 3 (2026-12-14): plano de produto em Green_Proxima_Fase/
+Estados por item: Green_Proxima_Fase/andamento.json. Evidências: docs/evolucao/. A migração (224 itens) segue
+como regressão.
+
+### Primeira entrega (G01–G08 e parte de G13, G15, G17): feita localmente
+- Código em f57cb4f. Commits: cae2113, 6b158aa, c165153, 2173705, 36cdbef, 0b1231b, bde29f5, f57cb4f.
+- Último comando: clone limpo em f57cb4f, vitest 289 aprovados e 1 pulado; lint, typecheck e build certos.
+  Navegador em bde29f5: 80 aprovados. node conferir.mjs: R 129/129, V 51/54, D 29/29, J 12/12.
+- Validados: G01, G03, G06, G07, G08, G11. Em revisão: G04, G05. Em curso: G02, G09, G10, G13, G15, G17.
+- Falha atual: nenhuma conhecida.
 
 ## Próxima ação
-G01–G04 (base, telas, massa de referência, proteção) e a primeira fatia real: alcance por carteira no servidor
-(G05–G08), depois F01/F03/F06 e a jornada da seção 1 do plano. Ordem: Green_Proxima_Fase/EXECUCAO.md.
+EXECUCAO.md, passo 3 (G09–G12): revisar ROTAS.csv contra apps/api/src/access.ts, teste da correspondência
+exata, inventário das rotas públicas (login, webhook, saúde, config) e teste de cada rota permitido e negado.
+Depois F02, F14 e F16.
 
-## Base da fase 3
-- Revisão de partida: 5daaeff. Node 23.11.1, pnpm 10.15.0. `git status` limpo (só .serena/, que não é do projeto).
-- Clone limpo em 5daaeff: instalação travada, lint, typecheck, build e vitest 245 aprovados, 1 pulado
-  (tests/integration/d01-d29-esquema.test.ts: compara com referencia/, ausente no clone). Pulado não conta.
+## Decisões reversíveis da fase 3
+1. Alcance por domínio (carteira, vendas, financeiro): nenhum, próprios, equipes gerenciadas, todos. Cargo,
+   pessoa, exceção; sem configuração é nenhum; administrador é tudo salvo alcance explícito.
+2. Fila sem responsável: alcance de equipe + gerência vigente + permissão de transferir.
+3. Deduplicação de cliente só dentro do que a pessoa enxerga.
+4. Sem alcance de carteira, a venda sai sem observações comerciais.
+5. Usuário novo sem cargo, pela tela, começa com "próprios" em carteira e vendas (visível no formulário).
+6. "Excel" da lista de leads passa pelo servidor e fica registrado; nas outras listas continua no navegador.
+
+## Bloqueios
+G44–G49 precisam de ambientes e decisões; G50–G53 não foram iniciados. Nada foi publicado.
 
 ---
 ## Histórico da fase 2

@@ -36,5 +36,15 @@ Referência: revisão em `referencia/REVISAO`. "Corrigido" = o novo se comporta 
 | D-029 | Corrigido | A mesma baixa enviada duas vezes soma duas vezes. | A tela recusa se o recebido mudou desde que a janela foi aberta. |
 | D-030 | Acréscimo | Reimportar a mesma planilha duplica vendas sem aviso. | A prévia avisa, sem bloquear. |
 | D-031 | Acréscimo | Evento do webhook que esgota as tentativas fica parado. | O administrador pode devolvê-lo à fila em Leads Meta Ads → Configurações. |
+| D-032 | Mudança de regra (plano de produto) | Quem é da equipe vê todos os registros. | Cada pessoa ou cargo tem um alcance (nenhum, próprios, equipes gerenciadas, todos) para carteira, vendas e financeiro. Sem configuração, nenhum. Quem veio do sistema antigo entra com "todos", marcado como herdado para revisão. |
+| D-033 | Mudança de regra | Quem acessa o CRM vê comissões, auditoria e campanhas e exporta. | Viraram permissões próprias, assim como transferir oportunidade e ver contatos na fila da Meta. Quem já usava continua com elas. |
+| D-034 | Corrigido (F01) | A sincronização manual atribui o lead a quem sincronizou; o webhook, não. | Os dois caminhos deixam o lead sem responsável, na triagem. Quem sincronizou fica registrado à parte. |
+| D-035 | Corrigido (F03) | A ficha e o funil mudam o status com regras diferentes. | Uma regra só: Perdido pede motivo, Vendido só nasce de venda e venda ativa impede sair de Vendido. |
+| D-036 | Corrigido (F04, F05) | O aceite usa a opção informada, a selecionada ou a primeira; o status muda pelo formulário. | Com mais de uma opção, a pessoa escolhe; a cotação aceita fica congelada; "Aceita" só pelo comando. |
+| D-037 | Corrigido (F06, F07) | Converter leva à lista de vendas e não trata a falta de grade. | Abre a venda criada; a comissão fica "a configurar", à vista do financeiro. |
+| D-038 | Mudança de regra | Cliente repetido (documento, telefone ou e-mail) é reaproveitado entre todos. | Só entre os cadastros que a pessoa enxerga, para não revelar nem alterar o de outra carteira. A duplicidade restante é assunto da triagem (G21). |
+| D-039 | Corrigido (F08) | Salvar venda cancelada marca o lead como vendido. | Só venda não cancelada marca. |
+| D-040 | Mudança necessária | A lista de leads traz tudo de uma vez. | Vem em páginas de 25 do servidor. "Excel" exporta o recorte inteiro (até 10.000 linhas) e fica registrado; "Imprimir" imprime a página atual. |
+| D-041 | Mudança visual (plano de produto) | Tema escuro. | Tema claro com o verde institucional. |
 
 Outros comportamentos herdados que pedem decisão estão em [AUDITORIA.md](AUDITORIA.md).
