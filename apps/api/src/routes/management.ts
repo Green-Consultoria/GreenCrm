@@ -14,9 +14,11 @@ export function managementRoutes(app: FastifyInstance, db: Database) {
 
   app.get("/data-quality", async (r) => {
     const days = quality.pendingDays(query(r).pending_days);
-    const list = quality.qualityList(r.user, days);
-    const result = await listResponse(db, r.user, "data_quality", list, query(r), quality.qualityRow);
-    return { ...result, summary: await quality.qualitySummary(db, list), pending_days: days };
+    const summary = await quality.qualitySummary(db, r.user, days);
+    // Sem busca, o total da lista é a soma dos quadros: não precisa contar de novo.
+    const total = String(query(r).busca ?? "").trim() ? undefined : summary.clients + summary.leads + summary.sales + summary.commissions;
+    const result = await listResponse(db, r.user, "data_quality", quality.qualityList(r.user, days), query(r), quality.qualityRow, total);
+    return { ...result, summary, pending_days: days };
   });
 
   const kind = (request: FastifyRequest) => ads.adKind((request.params as { kind: string }).kind);

@@ -66,6 +66,15 @@ describe("G39 · página, ordem e busca no banco", () => {
     expect(await titles("ordem=title;drop table green.tasks")).toHaveLength(10);
   });
 
+  it("a busca de leads ignora acento no nome, acha por código e telefone e trata curinga como texto", async () => {
+    const total = async (term: string) => (await get("admin", `/api/leads?search=${encodeURIComponent(term)}`)).total;
+    expect(await total("familia souza")).toBe(1);
+    expect(await total("volume 007")).toBe(1);
+    expect(await total("(11) 98000-0002")).toBe(1);
+    expect(await total("oficina@EXAMPLE")).toBe(1);
+    expect([await total("%"), await total("_olume"), await total("\\")]).toEqual([0, 0, 0]);
+  });
+
   it("o total respeita o alcance: o colega não conta nem encontra", async () => {
     expect((await get("caio", "/api/tasks")).total).toBe(0);
     expect((await get("caio", "/api/tasks?busca=Ligação")).total).toBe(0);
@@ -76,6 +85,17 @@ describe("G39 · página, ordem e busca no banco", () => {
     const hidden = await get("mara", "/api/meta/leads?busca=11980000009");
     expect([hidden.total, hidden.data]).toEqual([0, []]);
     expect((await get("mara", "/api/meta/leads")).data[0].phone_normalized).toBeNull();
+  });
+
+  it("nas listas que contam e paginam de uma vez, o total e a página além do fim continuam certos", async () => {
+    for (const url of ["/api/data-quality?busca=Volume 007&", "/api/renewals?"]) {
+      const first = await get("admin", `${url}tamanho=10`);
+      const last = await get("admin", `${url}tamanho=10&pagina=999`);
+      expect([url, first.total > 0, last.total, last.page]).toEqual([url, true, first.total, Math.ceil(first.total / 10)]);
+      expect(last.data).toHaveLength(first.total - (last.page - 1) * 10);
+      expect(first.data[0]).not.toHaveProperty("list_total");
+    }
+    expect(await get("admin", "/api/data-quality?busca=nada-disso")).toMatchObject({ total: 0, page: 1, data: [] });
   });
 
   it("os totais de dados pendentes contam o conjunto inteiro, não a página", async () => {

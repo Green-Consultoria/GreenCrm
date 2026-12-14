@@ -5,7 +5,7 @@ import { BusinessError, notFound } from "../errors";
 import { all, shownDate, type ListSql } from "../paging";
 import type { Viewer } from "../viewer";
 import { audit } from "./audit";
-import { getLead, pageLeads, requireLead, settleFollowup, validPriority, type Input } from "./leads";
+import { findLeadIds, getLead, pageLeads, requireLead, settleFollowup, validPriority, type Input } from "./leads";
 import { listStatuses } from "./catalog";
 import { requireAssignee, taskWhere } from "./scope";
 import { isLostStatus, isWonStatus, transitionLead } from "./status";
@@ -82,7 +82,7 @@ export function taskList(viewer: Viewer, filters: Input = {}): ListSql {
     search: ["x.title", "x.client_name", "x.lead_code", "'GREEN-' || x.lead_id", "x.priority", "replace(x.status, '_', ' ')", "x.responsible_name", shownDate("x.due_date")],
     sorts: {
       title: "green.fold(x.title)", client_name: "green.fold(x.client_name)", lead_code: "x.lead_code",
-      priority: "case x.priority when 'alta' then 1 when 'media' then 2 else 3 end", status: "x.status",
+      priority: "case x.priority when 'urgente' then 0 when 'alta' then 1 when 'media' then 2 else 3 end", status: "x.status",
       responsible_name: "green.fold(x.responsible_name)", due_date: "x.due_date",
     },
   };
@@ -165,8 +165,9 @@ export const KANBAN_MAX = 300;
  * limite). A busca, a mesma da lista de leads, alcança qualquer cartão sem carregar a coluna inteira.
  */
 export async function kanban(db: Db, viewer: Viewer, input: Input = {}) {
+  const found = await findLeadIds(db, input.search); // uma vez para todas as colunas
   const column = async (statusId: number, limit: number) => {
-    const page = await pageLeads(db, viewer, { status_id: statusId, limit, search: input.search }, KANBAN_MAX);
+    const page = await pageLeads(db, viewer, { status_id: statusId, limit }, { max: KANBAN_MAX, found });
     return { leads: page.data, total: page.total };
   };
   const only = toInt(input.status_id);

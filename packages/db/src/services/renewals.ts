@@ -86,7 +86,7 @@ export function renewalList(viewer: Viewer, filters: Input = {}): ListSql {
   if (toInt(filters.only_without_future_task)) lead.push(noFutureTask);
   if (toInt(filters.only_without_recent_contact)) lead.push(noRecentContact);
 
-  const contact = "left join lateral (select phone_normalized, phone_original from green.client_contacts where client_id=c.id and not deleted and is_primary order by id limit 1) ct on true";
+  const contact = "left join ct on ct.client_id=c.id";
   const where = (clauses: string[]) => clauses.map((c) => ` and (${c})`).join("");
 
   return {
@@ -99,7 +99,11 @@ export function renewalList(viewer: Viewer, filters: Input = {}): ListSql {
        select lead_id, count(*) as total, min(due_date) as next_due from green.tasks
         where not deleted and status in ('aberta','em_andamento') and due_date >= now() group by lead_id
      ),
-     li as (select lead_id, max(created_at) as last_contact_at from green.interactions where not deleted group by lead_id)
+     li as (select lead_id, max(created_at) as last_contact_at from green.interactions where not deleted group by lead_id),
+     ct as (
+       select distinct on (client_id) client_id, phone_normalized, phone_original from green.client_contacts
+        where not deleted and is_primary order by client_id, id
+     )
      select * from (
        select 'lead'::text as row_source, l.id as lead_id, fs.id as sale_id, c.id as client_id, c.name as client_name,
               ct.phone_normalized, ct.phone_original, l.lead_code,
@@ -137,6 +141,7 @@ export function renewalList(viewer: Viewer, filters: Input = {}): ListSql {
     params: w.params,
     order: "x.fidelity_until asc nulls last, x.renewal_month asc nulls first, green.fold(x.client_name), x.lead_id, x.sale_id",
     tiebreak: "x.lead_id, x.sale_id",
+    costly: true,
     search: [
       "x.client_name", "x.phone_normalized", "x.phone_original", "x.lead_code", "x.operator_name", "x.plan_name", shownDate("x.fidelity_until"),
       "x.temperature", "x.status_title", "x.owner_name",

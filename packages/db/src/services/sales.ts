@@ -4,7 +4,7 @@ import {
   can, CHECKLIST_ITEMS, CHECKLIST_STATUSES, digits, multiplierText, normalizeDocument, normalizeEmail, normalizePhone,
   parseDate, parseMoney, round, text, toInt,
 } from "@green/domain";
-import { Where, type Db, type Row } from "../db";
+import { likeTerm, Where, type Db, type Row } from "../db";
 import { BusinessError, notFound } from "../errors";
 import { audit, logChanges } from "./audit";
 import { cancelFutureInstallments, CANCELLED_SALE, generateFromGrade, listInstallments, resolveCommission, today } from "./commissions";
@@ -51,9 +51,14 @@ export async function searchClients(db: Db, viewer: Viewer, term: unknown) {
   const w = new Where();
   w.add(clientWhere(w, viewer));
   if (search) {
-    const name = w.param(search);
-    const numbers = w.param(digits(search) || search);
-    w.add(`green.contains(c.name,${name}) or green.contains(ct.email,${name}) or green.contains(c.document_number,${numbers}) or green.contains(ct.phone_normalized,${numbers})`);
+    const name = w.param(likeTerm(search));
+    const numbers = w.param(likeTerm(digits(search) || search));
+    const byContact = (condition: string) => `select sk.client_id from green.client_contacts sk where not sk.deleted and sk.is_primary and ${condition}`;
+    w.add(`c.id in (
+      select sc.id from green.clients sc where green.fold(sc.name) like green.fold(${name})
+      union select sc.id from green.clients sc where sc.document_number like ${numbers}
+      union ${byContact(`lower(sk.email) like lower(${name})`)}
+      union ${byContact(`sk.phone_normalized like ${numbers}`)})`);
   }
   const rows = await db.query(`${CLIENT_SELECT} where not c.deleted${w.and()} order by green.fold(c.name), c.id limit ${SEARCH_HITS}`, w.params);
   return rows.map((c) => {

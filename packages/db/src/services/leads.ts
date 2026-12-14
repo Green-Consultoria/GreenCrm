@@ -1,6 +1,6 @@
 /** Porte de Green_leads (controller) e Green_leads_model (R011–R026). */
 import { digits, normalizeDocument, normalizeEmail, normalizePhone, parseDate, parseDateTimeInput, parseMoney, parseTaskDue, text, toInt, validMonth } from "@green/domain";
-import { Where, type Db, type Row } from "../db";
+import { likeTerm, Where, type Db, type Row } from "../db";
 import { BusinessError, notFound } from "../errors";
 import type { Viewer } from "../viewer";
 import { audit, logChanges } from "./audit";
@@ -20,18 +20,44 @@ const LEAD_COLUMNS = `l.*, c.client_code, c.name as client_name, c.legal_name, c
     ct.phone_normalized, ct.phone_original, ct.email, st.title as status_title, so.title as source_title, op.name as operator_name,
     nullif(trim(u.first_name || ' ' || u.last_name), '') as owner_name`;
 
-const LEAD_FROM = `from green.leads l
-  join green.clients c on c.id=l.client_id
+const STATUS_JOIN = "left join green.lead_statuses st on st.id=l.status_id and not st.deleted";
+const OWNER_JOIN = "left join green.profiles u on u.id=l.owner_id and not u.deleted";
+const LEAD_JOINS = `join green.clients c on c.id=l.client_id
   ${PRIMARY_CONTACT}
-  left join green.lead_statuses st on st.id=l.status_id and not st.deleted
+  ${STATUS_JOIN}
   left join green.sources so on so.id=l.source_id and not so.deleted
   left join green.operators op on op.id=l.current_operator_id and not op.deleted
-  left join green.profiles u on u.id=l.owner_id and not u.deleted`;
+  ${OWNER_JOIN}`;
+const LEAD_FROM = `from green.leads l ${LEAD_JOINS}`;
+/** Só o que a ordenação consulta: os nomes e o contato são buscados apenas para a página. */
+const LEAD_SORT_FROM = `from green.leads l join green.clients c on c.id=l.client_id ${STATUS_JOIN} ${OWNER_JOIN}`;
 /** Só o que os filtros consultam: contar não precisa montar contato, etapa nem responsável. */
 const LEAD_COUNT_FROM = "from green.leads l join green.clients c on c.id=l.client_id";
 
-/** Filtros da tela somados ao alcance de quem pede. */
-function leadFilters(viewer: Viewer, filters: Input): Where {
+/**
+ * Oportunidades em que o termo aparece (nome, códigos, e-mail ou telefone). Não aplica acesso: o resultado só
+ * estreita o recorte de quem consulta depois. Executada uma vez por pedido, um ramo por índice.
+ */
+export async function findLeadIds(db: Db, search: unknown): Promise<number[] | null> {
+  const term = String(search ?? "");
+  if (!term) return null;
+  // Só o nome precisa ignorar acento; códigos e e-mail bastam em minúsculas e o telefone é só dígito.
+  const byClient = (condition: string) => `select l.id from green.clients c join green.leads l on l.client_id=c.id where ${condition}`;
+  const byContact = (condition: string) =>
+    `select l.id from green.client_contacts k join green.leads l on l.client_id=k.client_id where not k.deleted and k.is_primary and ${condition}`;
+  const rows = await db.query<{ id: number }>(
+    `select l.id from green.leads l where lower(l.lead_code) like lower($1)
+     union ${byClient("green.fold(c.name) like green.fold($1)")}
+     union ${byClient("lower(c.client_code) like lower($1)")}
+     union ${byContact("lower(k.email) like lower($1)")}
+     union ${byContact("k.phone_normalized like $2")}`,
+    [likeTerm(term), likeTerm(digits(term) || term)],
+  );
+  return rows.map((r) => r.id);
+}
+
+/** Filtros da tela somados ao alcance de quem pede. `found` é o resultado de `findLeadIds`. */
+function leadFilters(viewer: Viewer, filters: Input, found: number[] | null): Where {
   const w = new Where();
   w.add(leadWhere(w, viewer));
   for (const [field, column] of [["id", "l.id"], ["client_id", "l.client_id"], ["status_id", "l.status_id"], ["source_id", "l.source_id"], ["operator_id", "l.current_operator_id"], ["renewal_month", "l.renewal_month"], ["lives_qty", "l.lives_qty"], ["owner_id", "l.owner_id"]] as const) {
@@ -59,13 +85,7 @@ function leadFilters(viewer: Viewer, filters: Input): Where {
     if (amount !== null) w.add(`${column} ${op} ${w.param(amount)}::numeric`);
   }
 
-  const search = String(filters.search ?? "");
-  if (search) {
-    const term = w.param(search);
-    const phoneTerm = w.param(digits(search) || search);
-    w.add(`green.contains(l.lead_code, ${term}) or green.contains(c.client_code, ${term}) or green.contains(c.name, ${term})
-      or ${contact(`(green.contains(x.email, ${term}) or green.contains(x.phone_normalized, ${phoneTerm}))`)}`);
-  }
+  if (found) w.add(`l.id = any(${w.param(found)}::int[])`);
   return w;
 }
 
@@ -83,6 +103,8 @@ export const LEAD_SORTS = {
   created_at: ["l.created_at", "timestamptz"],
 } as const;
 
+/** Colunas sempre preenchidas: sem o tratamento de vazios, a ordem sai direto do índice. */
+const FILLED: ReadonlySet<string> = new Set(["id", "client_name"]);
 export const PAGE_SIZE = 25;
 const MAX_PAGE = 100;
 
@@ -102,30 +124,36 @@ function decodeCursor(value: unknown, sort: string, dir: string): Cursor | null 
 }
 
 /** Lista paginada: o total e a página respeitam o mesmo recorte; vazios vão para o fim; o id desempata. */
-export async function pageLeads(db: Db, viewer: Viewer, filters: Input = {}, max = MAX_PAGE) {
+export async function pageLeads(db: Db, viewer: Viewer, filters: Input = {}, options: { max?: number; found?: number[] | null } = {}) {
   const sort = Object.hasOwn(LEAD_SORTS, String(filters.sort)) ? (String(filters.sort) as keyof typeof LEAD_SORTS) : "id";
   const dir = filters.dir === "asc" ? "asc" : "desc";
-  const limit = Math.min(Math.max(toInt(filters.limit) || PAGE_SIZE, 1), max);
+  const limit = Math.min(Math.max(toInt(filters.limit) || PAGE_SIZE, 1), options.max ?? MAX_PAGE);
+  const found = options.found !== undefined ? options.found : await findLeadIds(db, filters.search);
   const [expr, type] = LEAD_SORTS[sort];
 
-  const counting = leadFilters(viewer, filters);
+  const counting = leadFilters(viewer, filters, found);
   const total = (await db.one(`select count(*) as total ${LEAD_COUNT_FROM} where not l.deleted${counting.and()}`, counting.params))!.total as number;
 
-  const w = leadFilters(viewer, filters);
+  const w = leadFilters(viewer, filters, found);
   const cursor = decodeCursor(filters.cursor, sort, dir);
   if (cursor) {
     const [, , empty, value, id] = cursor;
     const op = dir === "asc" ? ">" : "<";
     const last = w.param(id);
-    if (empty) w.add(`(${expr}) is null and l.id ${op} ${last}`);
+    if (sort === "id") w.add(`l.id ${op} ${last}`);
+    else if (empty) w.add(`(${expr}) is null and l.id ${op} ${last}`);
     else {
       const v = `${w.param(value)}::${type}`;
-      w.add(`(${expr}) is null or (${expr}) ${op} ${v} or ((${expr}) = ${v} and l.id ${op} ${last})`);
+      const after = `(${expr}) ${op} ${v} or ((${expr}) = ${v} and l.id ${op} ${last})`;
+      w.add(FILLED.has(sort) ? after : `(${expr}) is null or ${after}`);
     }
   }
+  const order = sort === "id" ? `l.id ${dir}` : `${FILLED.has(sort) ? "" : `((${expr}) is null), `}(${expr}) ${dir}, l.id ${dir}`;
   const rows = await db.query(
-    `select ${LEAD_COLUMNS}, (${expr})::text as sort_value ${LEAD_FROM} where not l.deleted${w.and()}
-      order by ((${expr}) is null), (${expr}) ${dir}, l.id ${dir} limit ${limit + 1}`,
+    `with pagina as materialized (
+       select l.id, (${expr})::text as sort_value ${LEAD_SORT_FROM} where not l.deleted${w.and()} order by ${order} limit ${limit + 1}
+     )
+     select ${LEAD_COLUMNS}, pagina.sort_value from pagina join green.leads l on l.id=pagina.id ${LEAD_JOINS} order by ${order}`,
     w.params,
   );
   const page = rows.slice(0, limit);
@@ -138,7 +166,7 @@ export const EXPORT_LIMIT = 10_000;
 
 /** Exportação: o mesmo recorte da lista, sem paginar, com registro de quem levou e quantas linhas. */
 export async function exportLeads(db: Db, viewer: Viewer, filters: Input = {}) {
-  const w = leadFilters(viewer, filters);
+  const w = leadFilters(viewer, filters, await findLeadIds(db, filters.search));
   const rows = await db.query(`select ${LEAD_COLUMNS} ${LEAD_FROM} where not l.deleted${w.and()} order by l.id desc limit ${EXPORT_LIMIT + 1}`, w.params);
   if (rows.length > EXPORT_LIMIT) throw new BusinessError(`A exportação passa de ${EXPORT_LIMIT} linhas. Use os filtros para reduzir o recorte.`, 422);
   // Os valores dos filtros podem ter nome ou telefone: o registro guarda só quais foram usados.

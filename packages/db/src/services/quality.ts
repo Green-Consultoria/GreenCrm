@@ -12,12 +12,16 @@ type Check = [condition: string, problem: string, severity: "alta" | "media" | "
 
 export const pendingDays = (value: unknown) => Math.max(1, Math.min(365, toInt(value) || 30));
 
-const contact = (condition: string) => `not exists (select 1 from green.client_contacts k where k.client_id=c.id and not k.deleted and (${condition}))`;
+/** Os contatos são lidos uma vez só e somados por cliente, em vez de uma consulta por linha. */
+const CONTACTS = `left join (
+  select client_id, bool_or(coalesce(phone_normalized,'')<>'' or coalesce(phone_original,'')<>'') as has_phone, bool_or(coalesce(email,'')<>'') as has_email
+    from green.client_contacts where not deleted group by client_id
+) k on k.client_id=c.id`;
 
 const CLIENT_CHECKS: Check[] = [
   ["coalesce(c.document_number,'')=''", "sem CPF/CNPJ", "alta", "Informar CPF/CNPJ do cliente"],
-  [contact("coalesce(k.phone_normalized,'')<>'' or coalesce(k.phone_original,'')<>''"), "sem telefone", "media", "Cadastrar telefone principal"],
-  [contact("coalesce(k.email,'')<>''"), "sem e-mail", "baixa", "Cadastrar e-mail principal"],
+  ["not coalesce(k.has_phone, false)", "sem telefone", "media", "Cadastrar telefone principal"],
+  ["not coalesce(k.has_email, false)", "sem e-mail", "baixa", "Cadastrar e-mail principal"],
   [
     "coalesce(c.document_number,'')<>'' and not coalesce((c.document_type='CPF' and char_length(c.document_number)=11) or (c.document_type='CNPJ' and char_length(c.document_number)=14), false)",
     "documento invalido", "alta", "Corrigir CPF/CNPJ e tipo de documento",
@@ -60,53 +64,78 @@ const COMMISSION_CHECKS: Check[] = [
 const RANK = { alta: 1, media: 2, baixa: 3 };
 const literal = (value: string) => `'${value.replace(/'/g, "''")}'`;
 
+/** Um tipo de registro: de onde sai, quem alcança e o que se verifica nele. */
+interface Group {
+  type_key: QualityType;
+  type: string;
+  checks: Check[];
+  columns: string;
+  from: string;
+  /** Junções que só a lista precisa; a contagem passa sem elas. */
+  joins?: string;
+  where: string;
+}
+
+function groups(w: Where, viewer: Viewer, days: unknown, withJoins: boolean): Group[] {
+  const commissions = can(viewer, "green_crm_view_commissions");
+  const list: Group[] = [
+    {
+      type_key: "client", type: "Cliente", checks: CLIENT_CHECKS,
+      columns: "c.id as record_id, 'Cliente #' || c.id as record_label, c.name as client_name, cl.lead_id, cs.sale_id",
+      from: `green.clients c ${CONTACTS}`,
+      joins: withJoins
+        ? `left join (select l.client_id, min(l.id) as lead_id from green.leads l where not l.deleted and (${leadWhere(w, viewer)}) group by l.client_id) cl on cl.client_id=c.id
+           left join (select s.client_id, min(s.id) as sale_id from green.sales s where not s.deleted and (${saleWhere(w, viewer)}) group by s.client_id) cs on cs.client_id=c.id`
+        : "",
+      where: `not c.deleted and (${clientWhere(w, viewer)})`,
+    },
+    {
+      type_key: "lead", type: "Lead", checks: LEAD_CHECKS,
+      columns: "l.id as record_id, coalesce(l.lead_code, 'LEAD-' || l.id) as record_label, c.name as client_name, l.id as lead_id, null::int as sale_id",
+      from: "green.leads l join green.clients c on c.id=l.client_id and not c.deleted",
+      where: `not l.deleted and (${leadWhere(w, viewer)})`,
+    },
+    {
+      type_key: "sale", type: "Venda", checks: saleChecks(pendingDays(days)),
+      columns: "s.id as record_id, coalesce(s.sale_code, 'SALE-' || s.id) as record_label, c.name as client_name, s.lead_id, s.id as sale_id",
+      from: "green.sales s join green.clients c on c.id=s.client_id and not c.deleted",
+      where: `not s.deleted and s.status not in ('Cancelada','Estornada') and (${saleWhere(w, viewer)})`,
+    },
+    {
+      type_key: "commission", type: "Comissao", checks: COMMISSION_CHECKS,
+      columns: "i.id as record_id, 'Comissao #' || i.id as record_label, c.name as client_name, s.lead_id, s.id as sale_id",
+      from: `green.commission_installments i
+             join green.sales s on s.id=i.sale_id and not s.deleted
+             join green.clients c on c.id=s.client_id and not c.deleted`,
+      where: `not i.deleted and (${financeWhere(w, viewer)})`,
+    },
+  ];
+  // "Sem comissão gerada" é um dado financeiro: some para quem não vê comissões.
+  return list.map((g) => ({ ...g, checks: g.checks.filter(([, problem]) => commissions || problem !== "sem comissao gerada") }));
+}
+
 /**
  * Uma única consulta: cada tipo de registro é lido uma vez e cada problema encontrado vira uma linha.
  * A ordem padrão é a do legado: gravidade, cliente e, nos empates, tipo, verificação e registro.
  */
 export function qualityList(viewer: Viewer, days: unknown = 30): ListSql {
   const w = new Where();
-  const commissions = can(viewer, "green_crm_view_commissions");
-  const group = (type_key: QualityType, type: string, typeRank: number, checks: Check[], columns: string, from: string, where: string) => {
-    const values = checks
-      // "Sem comissão gerada" é um dado financeiro: some para quem não vê comissões.
-      .filter(([, problem]) => commissions || problem !== "sem comissao gerada")
+  const parts = groups(w, viewer, days, true).map((g, typeRank) => {
+    const values = g.checks
       .map(([condition, problem, severity, action], i) => `((${condition}), ${i}, ${literal(problem)}, ${literal(severity)}, ${RANK[severity]}, ${literal(action)})`)
       .join(",\n");
-    return `select ${literal(type_key)}::text as type_key, ${literal(type)}::text as type, ${typeRank} as type_rank, ${columns},
+    return `select ${literal(g.type_key)}::text as type_key, ${literal(g.type)}::text as type, ${typeRank + 1} as type_rank, ${g.columns},
                    p.check_rank, p.problem, p.severity, p.severity_rank, p.suggested_action
-              from ${from}
+              from ${g.from} ${g.joins ?? ""}
              cross join lateral (values ${values}) as p(hit, check_rank, problem, severity, severity_rank, suggested_action)
-             where ${where} and p.hit`;
-  };
-
-  const parts = [
-    group("client", "Cliente", 1, CLIENT_CHECKS,
-      "c.id as record_id, 'Cliente #' || c.id as record_label, c.name as client_name, cl.lead_id, cs.sale_id",
-      `green.clients c
-       left join (select l.client_id, min(l.id) as lead_id from green.leads l where not l.deleted and (${leadWhere(w, viewer)}) group by l.client_id) cl on cl.client_id=c.id
-       left join (select s.client_id, min(s.id) as sale_id from green.sales s where not s.deleted and (${saleWhere(w, viewer)}) group by s.client_id) cs on cs.client_id=c.id`,
-      `not c.deleted and (${clientWhere(w, viewer)})`),
-    group("lead", "Lead", 2, LEAD_CHECKS,
-      "l.id as record_id, coalesce(l.lead_code, 'LEAD-' || l.id) as record_label, c.name as client_name, l.id as lead_id, null::int as sale_id",
-      "green.leads l join green.clients c on c.id=l.client_id and not c.deleted",
-      `not l.deleted and (${leadWhere(w, viewer)})`),
-    group("sale", "Venda", 3, saleChecks(pendingDays(days)),
-      "s.id as record_id, coalesce(s.sale_code, 'SALE-' || s.id) as record_label, c.name as client_name, s.lead_id, s.id as sale_id",
-      "green.sales s join green.clients c on c.id=s.client_id and not c.deleted",
-      `not s.deleted and s.status not in ('Cancelada','Estornada') and (${saleWhere(w, viewer)})`),
-    group("commission", "Comissao", 4, COMMISSION_CHECKS,
-      "i.id as record_id, 'Comissao #' || i.id as record_label, c.name as client_name, s.lead_id, s.id as sale_id",
-      `green.commission_installments i
-       join green.sales s on s.id=i.sale_id and not s.deleted
-       join green.clients c on c.id=s.client_id and not c.deleted`,
-      `not i.deleted and (${financeWhere(w, viewer)})`),
-  ];
+             where ${g.where} and p.hit`;
+  });
 
   return {
     sql: parts.join("\nunion all\n"),
     params: w.params,
     order: 'x.severity_rank, x.client_name collate "C", x.type_rank, x.check_rank, x.record_id',
+    costly: true,
     tiebreak: "x.type_rank, x.record_id, x.check_rank",
     search: ["x.type", "x.record_label", "x.client_name", "x.problem", "x.severity", "x.suggested_action"],
     sorts: {
@@ -119,9 +148,13 @@ export function qualityList(viewer: Viewer, days: unknown = 30): ListSql {
 /** Os campos que só servem à ordenação não saem na resposta. */
 export const qualityRow = ({ type_rank: _, severity_rank: __, check_rank: ___, ...row }: Row): Row => row;
 
-/** Totais por tipo sobre o conjunto inteiro, não só a página mostrada. */
-export async function qualitySummary(db: Db, list: ListSql) {
-  const rows = await db.query(`select x.type_key, count(*) as total from (${list.sql}) x group by x.type_key`, list.params);
-  const count = (type: QualityType) => (rows.find((r) => r.type_key === type)?.total as number) ?? 0;
-  return { clients: count("client"), leads: count("lead"), sales: count("sale"), commissions: count("commission") };
+/** Totais por tipo sobre o conjunto inteiro, somados direto nas tabelas, sem montar as linhas. */
+export async function qualitySummary(db: Db, viewer: Viewer, days: unknown = 30) {
+  const w = new Where();
+  const counts = groups(w, viewer, days, false).map((g) => {
+    const hits = g.checks.map(([condition]) => `count(*) filter (where ${condition})`).join(" + ");
+    return `(select ${hits} from ${g.from} where ${g.where}) as ${g.type_key}`;
+  });
+  const row = (await db.one(`select ${counts.join(",\n")}`, w.params))!;
+  return { clients: Number(row.client), leads: Number(row.lead), sales: Number(row.sale), commissions: Number(row.commission) };
 }

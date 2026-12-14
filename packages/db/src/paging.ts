@@ -24,6 +24,8 @@ export interface ListSql {
   search: string[];
   /** Nome da coluna na tela -> expressão de ordenação. */
   sorts: Record<string, string>;
+  /** A consulta custa mais que a ordenação: total e página saem da mesma passada. */
+  costly?: boolean;
 }
 
 export interface Page<T extends Row = Row> {
@@ -56,14 +58,28 @@ function ordering(list: ListSql, input: Record<string, unknown>): string {
   return `${list.sorts[key]} ${input.dir === "desc" ? "desc" : "asc"} nulls last, ${list.tiebreak}`;
 }
 
-export async function paged<T extends Row = Row>(db: Db, list: ListSql, input: Record<string, unknown> = {}): Promise<Page<T>> {
+/** `known` é o total já calculado por quem chama, para não contar a mesma coisa duas vezes. */
+export async function paged<T extends Row = Row>(db: Db, list: ListSql, input: Record<string, unknown> = {}, known?: number): Promise<Page<T>> {
   const size = Math.min(Math.max(toInt(input.tamanho) || PAGE_SIZE, 1), MAX_PAGE_SIZE);
+  const requested = Math.max(toInt(input.pagina) || 1, 1);
   const { from, params } = filtered(list, input.busca);
-  const total = (await db.one(`select count(*) as total ${from}`, params))!.total as number;
+  const order = ordering(list, input);
+  const count = async () => (await db.one(`select count(*) as total ${from}`, params))!.total as number;
+  const fetch = (page: number, extra = "") => db.query<T>(`select x.*${extra} ${from} order by ${order} limit ${size} offset ${(page - 1) * size}`, params);
   // Página além do fim (filtro mudou, registro saiu) volta para a última existente.
-  const page = Math.min(Math.max(toInt(input.pagina) || 1, 1), Math.max(1, Math.ceil(total / size)));
-  const data = await db.query<T>(`select x.* ${from} order by ${ordering(list, input)} limit ${size} offset ${(page - 1) * size}`, params);
-  return { data, total, page, page_size: size };
+  const last = (total: number) => Math.min(requested, Math.max(1, Math.ceil(total / size)));
+
+  if (list.costly && known === undefined) {
+    const rows = await fetch(requested, ", count(*) over() as list_total");
+    if (rows.length) {
+      const total = Number(rows[0]!.list_total);
+      return { data: rows.map(({ list_total: _, ...row }) => row as T), total, page: requested, page_size: size };
+    }
+    const total = await count();
+    return { data: total ? await fetch(last(total)) : [], total, page: last(total), page_size: size };
+  }
+  const total = known ?? (await count());
+  return { data: await fetch(last(total)), total, page: last(total), page_size: size };
 }
 
 /**
@@ -84,9 +100,9 @@ export async function exported<T extends Row = Row>(db: Db, viewer: Viewer, enti
 
 /** Rota de lista: `exportar=1` devolve o conjunto; sem isso, uma página. */
 export async function listResponse<T extends Row = Row>(
-  db: Db, viewer: Viewer, entity: string, list: ListSql, input: Record<string, unknown>, shape: (row: T) => Row = (row) => row,
+  db: Db, viewer: Viewer, entity: string, list: ListSql, input: Record<string, unknown>, shape: (row: T) => Row = (row) => row, known?: number,
 ) {
   if (toInt(input.exportar)) return { data: (await exported<T>(db, viewer, entity, list, input)).map(shape) };
-  const result = await paged<T>(db, list, input);
+  const result = await paged<T>(db, list, input, known);
   return { ...result, data: result.data.map(shape) };
 }

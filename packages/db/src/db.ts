@@ -19,6 +19,12 @@ export interface Db {
   tx<T>(fn: (db: Db) => Promise<T>): Promise<T>;
 }
 
+/**
+ * Padrão de "contém" para `green.fold(coluna) like green.fold($n)`: a forma que os índices de trigramas
+ * atendem. `%`, `_` e a barra digitados valem como texto.
+ */
+export const likeTerm = (term: string) => `%${term.replace(/[\\%_]/g, "\\$&")}%`;
+
 const IDENT = /^[a-z_][a-z0-9_]*$/;
 const ident = (name: string) => {
   if (!IDENT.test(name)) throw new Error(`Identificador inválido: ${name}`);
