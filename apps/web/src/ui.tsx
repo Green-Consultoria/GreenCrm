@@ -1,6 +1,6 @@
 /** Componentes comuns: modal, formulário, avisos, confirmação, campos e cabeçalho de página. */
 import {
-  createContext, useCallback, useContext, useEffect, useId, useState,
+  createContext, useCallback, useContext, useEffect, useId, useRef, useState,
   type ChangeEvent, type FormEvent, type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
@@ -23,14 +23,22 @@ export const useModal = () => useContext(ModalContext);
 
 export function UiProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const [modals, setModals] = useState<{ id: number; render: Render }[]>([]);
+  const [modals, setModals] = useState<{ id: number; render: Render; opener: HTMLElement | null }[]>([]);
   const toast = useCallback((text: string, kind: Toast["kind"] = "success") => {
     const id = Date.now() + Math.random();
     setToasts((list) => [...list, { id, text, kind }]);
     setTimeout(() => setToasts((list) => list.filter((t) => t.id !== id)), 6000);
   }, []);
-  const open = useCallback((render: Render) => setModals((list) => [...list, { id: Date.now() + Math.random(), render }]), []);
-  const close = (id: number) => setModals((list) => list.filter((m) => m.id !== id));
+  const open = useCallback((render: Render) => {
+    const opener = document.activeElement as HTMLElement | null;
+    setModals((list) => [...list, { id: Date.now() + Math.random(), render, opener }]);
+  }, []);
+  const close = (id: number) => {
+    const opener = modals.find((m) => m.id === id)?.opener;
+    setModals((list) => list.filter((m) => m.id !== id));
+    // O foco volta para quem abriu a janela, depois que ela sai da tela.
+    if (opener) setTimeout(() => opener.isConnected && opener.focus());
+  };
 
   return (
     <ToastContext.Provider value={toast}>
@@ -45,17 +53,43 @@ export function UiProvider({ children }: { children: ReactNode }) {
   );
 }
 
+const FOCUSABLE = "a[href], button:not(:disabled), input:not(:disabled):not([type=hidden]), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])";
+/** Janelas abertas, da mais antiga para a de cima: só a de cima responde ao teclado. */
+const openDialogs: HTMLElement[] = [];
+
 export function Modal({ title, onClose, size = "lg", children }: { title: string; onClose: () => void; size?: "md" | "lg" | "xl"; children: ReactNode }) {
   const heading = useId();
+  const dialog = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const node = dialog.current!;
+    openDialogs.push(node);
+    // Começa no primeiro campo; sem campo, no primeiro botão do rodapé, que é o de voltar.
+    if (!node.contains(document.activeElement)) {
+      (node.querySelector<HTMLElement>(".modal-body :is(input:not([type=hidden]), select, textarea):not(:disabled)") ??
+        node.querySelector<HTMLElement>(".modal-footer button") ?? node.querySelector<HTMLElement>(FOCUSABLE))?.focus();
+    }
+    return () => void openDialogs.splice(openDialogs.indexOf(node), 1);
+  }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const node = dialog.current!;
+      if (openDialogs.at(-1) !== node) return;
+      if (e.key === "Escape") return onClose();
+      if (e.key !== "Tab") return;
+      // O Tab dá a volta dentro da janela.
+      const items = [...node.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((item) => item.offsetParent !== null);
+      const edge = e.shiftKey ? items[0] : items.at(-1);
+      if (document.activeElement !== edge && node.contains(document.activeElement)) return;
+      e.preventDefault();
+      (e.shiftKey ? items.at(-1) : items[0])?.focus();
+    };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
   return createPortal(
     <div className="green-modal-backdrop green-crm-page">
       <div className={`modal-dialog ${size === "md" ? "" : `modal-${size}`}`}>
-        <div className="modal-content" role="dialog" aria-modal="true" aria-labelledby={heading}>
+        <div className="modal-content" role="dialog" aria-modal="true" aria-labelledby={heading} ref={dialog}>
           <div className="modal-header">
             <h4 className="modal-title fs-5" id={heading}>{title}</h4>
             <button type="button" className="btn btn-default btn-sm" aria-label="Fechar janela" onClick={onClose}><X size={16} /></button>
@@ -232,7 +266,13 @@ export function Page({ title, subtitle, actions, children }: { title: ReactNode;
 
 export function Loading<T>({ query, children }: { query: UseQueryResult<T>; children: (data: T) => ReactNode }) {
   if (query.data !== undefined) return <>{children(query.data)}</>;
-  if (query.error) return <div className="alert alert-danger m-3" role="alert">{(query.error as Error).message}</div>;
+  if (query.error) {
+    return (
+      <div className="alert alert-danger m-3" role="alert">
+        {(query.error as Error).message} <button type="button" className="btn btn-link p-0 align-baseline" onClick={() => void query.refetch()}>Tentar novamente</button>
+      </div>
+    );
+  }
   return <div className="p-4 text-off">Carregando…</div>;
 }
 

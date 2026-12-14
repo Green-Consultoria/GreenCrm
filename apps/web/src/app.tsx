@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation } from "react-router";
 import { ChartColumn, ClipboardList, DollarSign, FileText, Lock, LogOut, Megaphone, Menu, PanelLeftClose, PanelLeftOpen, RefreshCw, Settings, Share2, UserCog, ShoppingCart, SlidersHorizontal, SquareCheck, SquareKanban, TriangleAlert, Users, type LucideIcon } from "lucide-react";
 import { ClientSearch } from "./client-search";
@@ -30,6 +30,15 @@ interface Item {
   show?: boolean;
 }
 
+const watchConnection = (changed: () => void) => {
+  window.addEventListener("online", changed);
+  window.addEventListener("offline", changed);
+  return () => {
+    window.removeEventListener("online", changed);
+    window.removeEventListener("offline", changed);
+  };
+};
+
 const NoAccess = () => <div className="alert alert-warning" role="alert">Seu usuário não tem permissão para acessar esta área. Fale com um administrador.</div>;
 
 export function App() {
@@ -42,9 +51,19 @@ export function App() {
     localStorage.setItem(preference, collapsed ? "0" : "1");
     setCollapsed(!collapsed);
   };
+  const online = useSyncExternalStore(watchConnection, () => navigator.onLine);
+  const menu = useRef<HTMLElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const content = useRef<HTMLElement>(null);
+  const close = () => {
+    setOpen(false);
+    toggle.current?.focus();
+  };
+  // Gaveta do celular: o foco entra nela ao abrir e volta ao botão ao fechar.
   useEffect(() => {
     if (!open) return;
-    const escape = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    menu.current?.querySelector("a")?.focus();
+    const escape = (e: KeyboardEvent) => e.key === "Escape" && close();
     document.addEventListener("keydown", escape);
     return () => document.removeEventListener("keydown", escape);
   }, [open]);
@@ -95,7 +114,8 @@ export function App() {
 
   return (
     <div className={`green-layout ${collapsed ? "is-collapsed" : ""}`}>
-      <nav className={`green-sidebar ${open ? "is-open" : ""}`} aria-label="Menu principal">
+      <a className="green-skip" href="#conteudo" onClick={(e) => { e.preventDefault(); content.current?.focus(); }}>Ir para o conteúdo</a>
+      <nav ref={menu} className={`green-sidebar ${open ? "is-open" : ""}`} aria-label="Menu principal">
         <div className="green-brand">Green<span className="green-nav-text"> CRM</span></div>
         {groups.map((group) => (
           <div key={group.title} className="green-nav-group">
@@ -115,17 +135,18 @@ export function App() {
           {collapsed ? <PanelLeftOpen size={17} aria-hidden /> : <PanelLeftClose size={17} aria-hidden />} <span className="green-nav-text">Recolher menu</span>
         </button>
       </nav>
-      {open && <button type="button" className="green-backdrop" aria-label="Fechar menu" onClick={() => setOpen(false)} />}
+      {open && <button type="button" className="green-backdrop" aria-label="Fechar menu" onClick={close} />}
       <div className="green-main">
         <header className="green-topbar">
-          <button type="button" className="btn btn-default green-menu-toggle" aria-label="Abrir menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <button ref={toggle} type="button" className="btn btn-default green-menu-toggle" aria-label="Abrir menu" aria-expanded={open} onClick={() => setOpen(!open)}>
             <Menu size={18} />
           </button>
           {me.abilities.viewCrm && <ClientSearch />}
           <span className="ms-auto green-user-name">{me.user.name}</span>
           <button type="button" className="btn btn-default btn-sm" onClick={logout}><LogOut size={15} /> Sair</button>
         </header>
-        <main className="green-crm-page green-content">
+        {!online && <div className="alert alert-warning green-offline" role="status">Sem conexão. O que está na tela pode estar desatualizado; nada é gravado até a conexão voltar.</div>}
+        <main id="conteudo" ref={content} tabIndex={-1} className="green-crm-page green-content">
           {/* Quem acabou de entrar num endereço que não é seu vai para o próprio início. */}
           {blocked && home !== "/sem-acesso" && location.pathname !== home && (entered || location.pathname === "/green_crm") ? <Navigate to={home} replace /> : blocked ? <NoAccess /> : (
           <Routes>

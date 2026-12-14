@@ -252,6 +252,12 @@ input, select, textarea { color-scheme: light; }
 .green-lead-stat strong, .green-lead-field strong { display: block; font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; }
 pre { overflow-wrap: anywhere; white-space: pre-wrap; word-break: break-word; }
 
+/* ---- Teclado e conexão ---- */
+.green-skip { background: var(--bg-card); border: 2px solid var(--green-primary); border-radius: 8px; left: 8px; padding: 10px 14px; position: fixed; top: -80px; z-index: 1100; }
+.green-skip:focus { top: 8px; }
+.green-content:focus { box-shadow: none; outline: none; }
+.green-offline { border-radius: 0; margin: 0; }
+
 /* ---- Meu dia ---- */
 .green-day-cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 16px; }
 .green-day-card { align-items: flex-start; display: flex; flex-direction: column; justify-content: flex-start; background: var(--bg-card); border: 1px solid var(--border-soft); border-radius: var(--radius-md); color: var(--text-main); min-height: 76px; padding: 12px 14px; text-align: left; }
