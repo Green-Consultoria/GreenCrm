@@ -123,8 +123,8 @@
     "id": "G16",
     "fase": "02",
     "nome": "Meu dia",
-    "estado": "pendente",
-    "evidencia": "",
+    "estado": "validado",
+    "evidencia": "docs/evolucao/G16.md",
     "proxima_acao": ""
   },
   {

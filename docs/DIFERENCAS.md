@@ -56,3 +56,6 @@ Outros comportamentos herdados que pedem decisão estão em [AUDITORIA.md](AUDIT
 | D-047 | Mudança de tela (plano de produto) | Menu em uma lista única, na ordem do plugin. | Cinco grupos por rotina, recolhível no desktop; grupo sem item permitido não aparece. |
 | D-048 | Acréscimo | Sem busca no topo; a busca da lista não considera o código do cliente. | "Ir para cliente" no topo, no mesmo alcance da lista; a busca encontra também pelo código exibido em "Cod Cliente". |
 | D-049 | Mudança de tela (plano de produto) | Sessão encerrada e saída levam à tela de login do RISE. | Sessão vencida avisa e volta ao mesmo endereço; sair volta ao início. Voltar da ficha mantém busca, página e rolagem. |
+| D-050 | Mudança de tela (plano de produto) | A tela inicial é o painel de indicadores. | A tela inicial é "Meu dia"; o painel continua no mesmo endereço, no menu como "Dashboard". |
+| D-051 | Mudança de regra (F13) | Concluir a tarefa não altera o próximo follow-up da oportunidade. | Encerrar a tarefa baixa o retorno vencido até o prazo dela (ou passa para a próxima tarefa aberta); data posterior continua. |
+| D-052 | Acréscimo | O follow-up só muda pelo formulário do lead. | Na fila, concluir o retorno registra uma interação e pode marcar a próxima data; reagendar muda só a data. Ambos auditados. |
