@@ -20,6 +20,7 @@ export const hasActiveSale = async (db: Db, leadId: number) =>
 export async function checkTransition(db: Db, lead: Row | null, next: Row, lostReasonInput: unknown): Promise<string> {
   const oldStatusId: number = lead?.status_id ?? 0;
   const restore = { restore_status_id: oldStatusId };
+  if (next.active === false) throw new BusinessError("Esta etapa está inativa.", 409, { blocked: true, ...restore });
   const lostReason = String(lostReasonInput ?? "").trim().slice(0, 255).trim();
   if (isWonStatus(next)) {
     throw new BusinessError("Lead so pode virar Vendido quando uma venda for criada. Use a acao Converter em venda.", 409, { blocked: true, ...restore });

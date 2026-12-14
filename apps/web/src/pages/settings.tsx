@@ -10,11 +10,14 @@ import { Field, FormModal, IconButton, Options, Page, useAction, useApi, useFiel
 const ACTIVE = [{ id: "Ativo", label: "Ativo" }, { id: "Inativo", label: "Inativo" }];
 const yesNo = (value: unknown) => (value ? "Sim" : "Não");
 
-function StatusModal({ row, onClose }: { row?: any; onClose: () => void }) {
-  const f = useFields(row ? { ...row, is_final: row.is_final ? 1 : 0, is_won: row.is_won ? 1 : 0, is_lost: row.is_lost ? 1 : 0 } : { sort: 0 });
-  const { title, sort, is_final, is_won, is_lost } = f.values;
+function StatusModal({ row, stages, onClose }: { row?: any; stages: any[]; onClose: () => void }) {
+  const f = useFields(row ? { ...row, is_final: row.is_final ? 1 : 0, is_won: row.is_won ? 1 : 0, is_lost: row.is_lost ? 1 : 0, active: row.active ? 1 : 0 } : { sort: 0, active: 1 });
+  const { title, sort, is_final, is_won, is_lost, active, destination_id } = f.values;
+  // Inativar etapa em uso: as oportunidades precisam de outra etapa.
+  const moving = !!row?.active && !Number(active) && !!row.uses;
+  const destinations = stages.filter((s) => s.id !== row?.id && s.active && !s.is_won && !s.is_lost);
   return (
-    <FormModal title={row ? "Editar status" : "Novo status"} onClose={onClose} onSubmit={() => post("/settings/statuses", { id: row?.id, title, sort, is_final, is_won, is_lost })}>
+    <FormModal title={row ? "Editar status" : "Novo status"} onClose={onClose} onSubmit={() => post("/settings/statuses", { id: row?.id, title, sort, is_final, is_won, is_lost, active: Number(active), destination_id })}>
       <Field label="Titulo"><input className="form-control" required {...f.bind("title")} /></Field>
       <Field label="Ordem" col={4}><input className="form-control" type="number" {...f.bind("sort")} /></Field>
       <div className="col-12 mb-3">
@@ -23,18 +26,38 @@ function StatusModal({ row, onClose }: { row?: any; onClose: () => void }) {
         <label className="me-3"><input {...f.check("is_won")} /> Ganho</label>
         <label><input {...f.check("is_lost")} /> Perdido</label>
       </div>
+      {row && (
+        <div className="col-12 mb-3">
+          <label><input {...f.check("active")} /> Etapa ativa</label>
+        </div>
+      )}
+      {moving && (
+        <Field label={`Levar para (${row.uses})`}>
+          <select className="form-select" required {...f.bind("destination_id")}><Options items={destinations.map((s) => ({ id: s.id, label: s.title }))} /></select>
+        </Field>
+      )}
     </FormModal>
   );
 }
 
+type Fields = ReturnType<typeof useFields>;
+const Validity = ({ f }: { f: Fields }) => (
+  <>
+    <Field label="Vigente de" col={6}><input className="form-control" type="date" {...f.bind("valid_from")} /></Field>
+    <Field label="Vigente até" col={6}><input className="form-control" type="date" {...f.bind("valid_until")} /></Field>
+  </>
+);
+const period = (r: any) => (r.valid_from || r.valid_until ? `${r.valid_from ? formatDate(r.valid_from) : "…"} a ${r.valid_until ? formatDate(r.valid_until) : "…"}` : "Sem limite");
+
 function OperatorModal({ row, onClose }: { row?: any; onClose: () => void }) {
   const f = useFields(row ?? { status: "Ativo" });
-  const { name, aliases, status } = f.values;
+  const { name, aliases, status, valid_from, valid_until } = f.values;
   return (
-    <FormModal title={row ? "Editar operadora" : "Nova operadora"} onClose={onClose} onSubmit={() => post("/settings/operators", { id: row?.id, name, aliases, status })}>
+    <FormModal title={row ? "Editar operadora" : "Nova operadora"} onClose={onClose} onSubmit={() => post("/settings/operators", { id: row?.id, name, aliases, status, valid_from, valid_until })}>
       <Field label="Nome"><input className="form-control" required {...f.bind("name")} /></Field>
       <Field label="Aliases"><textarea className="form-control" rows={2} {...f.bind("aliases")} /></Field>
       <Field label="Status"><select className="form-select" {...f.bind("status")}><Options blank={false} items={ACTIVE} /></select></Field>
+      <Validity f={f} />
     </FormModal>
   );
 }
@@ -42,9 +65,9 @@ function OperatorModal({ row, onClose }: { row?: any; onClose: () => void }) {
 function PlanModal({ row, onClose }: { row?: any; onClose: () => void }) {
   const lookups = useLookups();
   const f = useFields(row ?? { status: "Ativo" });
-  const { name, operator_id, status } = f.values;
+  const { name, operator_id, status, valid_from, valid_until } = f.values;
   return (
-    <FormModal title={row ? "Editar plano" : "Novo plano"} onClose={onClose} onSubmit={() => post("/settings/plans", { id: row?.id, name, operator_id, status })}>
+    <FormModal title={row ? "Editar plano" : "Novo plano"} onClose={onClose} onSubmit={() => post("/settings/plans", { id: row?.id, name, operator_id, status, valid_from, valid_until })}>
       <Field label="Operadora">
         <select className="form-select" required={!row} {...f.bind("operator_id")}>
           <Options items={(lookups.data?.operators ?? []).map((o) => ({ id: o.id, label: o.name }))} />
@@ -52,6 +75,7 @@ function PlanModal({ row, onClose }: { row?: any; onClose: () => void }) {
       </Field>
       <Field label="Nome"><input className="form-control" required {...f.bind("name")} /></Field>
       <Field label="Status"><select className="form-select" {...f.bind("status")}><Options blank={false} items={ACTIVE} /></select></Field>
+      <Validity f={f} />
     </FormModal>
   );
 }
@@ -110,7 +134,7 @@ export function SettingsPage() {
   const may = useAbilities();
   const edit = (row?: any) =>
     modal((close) =>
-      tab === "statuses" ? <StatusModal row={row} onClose={close} /> : tab === "operators" ? <OperatorModal row={row} onClose={close} /> : <PlanModal row={row} onClose={close} />,
+      tab === "statuses" ? <StatusModal row={row} stages={list.data?.data ?? []} onClose={close} /> : tab === "operators" ? <OperatorModal row={row} onClose={close} /> : <PlanModal row={row} onClose={close} />,
     );
   const actions: Column<any> = {
     title: "Editar",
@@ -121,6 +145,8 @@ export function SettingsPage() {
     { title: "Nome", value: (r) => r.name },
     { title: "Normalizado", value: (r) => r.normalized_name },
     { title: "Status", value: (r) => r.status },
+    { title: "Vigência", value: period },
+    { title: "Uso", value: (r) => r.uses || "Sem uso" },
     ...(may.manageSettings ? [actions] : []),
   ];
   const columns: Column<any>[] =
@@ -131,6 +157,8 @@ export function SettingsPage() {
           { title: "Final", value: (r) => yesNo(r.is_final) },
           { title: "Ganho", value: (r) => yesNo(r.is_won) },
           { title: "Perdido", value: (r) => yesNo(r.is_lost) },
+          { title: "Situação", value: (r) => (r.active ? "Ativa" : "Inativa") },
+          { title: "Uso", value: (r) => r.uses || "Sem uso" },
           ...(may.manageSettings ? [actions] : []),
         ]
       : catalog;

@@ -211,9 +211,9 @@
     "id": "G27",
     "fase": "04",
     "nome": "Cadastros comerciais",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_revisao",
+    "evidencia": "docs/evolucao/G27.md; D-068; tests/integration/g27-cadastros.test.ts; tests/e2e/j24-cadastros.spec.ts",
+    "proxima_acao": "Confirmar com a operação quais etapas e planos inativar."
   },
   {
     "id": "G28",

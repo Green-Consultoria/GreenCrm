@@ -193,7 +193,7 @@ export async function kanban(db: Db, viewer: Viewer, input: Input = {}) {
   };
   const only = toInt(input.status_id);
   if (only) return column(only, toInt(input.limite) || KANBAN_PAGE);
-  const statuses = await listStatuses(db);
+  const statuses = (await listStatuses(db)).filter((s) => s.active);
   const values = await proposedByStatus(db, viewer, found);
   return {
     columns: await Promise.all(statuses.map(async (s) => ({

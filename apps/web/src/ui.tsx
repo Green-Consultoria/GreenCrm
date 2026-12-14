@@ -317,6 +317,8 @@ export interface Lookups {
   grades: { id: number; label: string }[];
 }
 export const useLookups = () => useApi<Lookups>("/lookups");
+/** Escolhas novas só oferecem o que está ativo e vigente; o que o registro já usa continua na lista. */
+export const offered = (list: any[], current: unknown) => list.filter((i) => i.suggested || i.id === Number(current));
 
 export const Badge = ({ className, children }: { className: string; children: ReactNode }) => <span className={`badge ${className}`}>{children}</span>;
 export const StatusBadge = ({ status }: { status: string | null | undefined }) => <Badge className={statusBadge(status)}>{status || "-"}</Badge>;

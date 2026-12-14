@@ -146,7 +146,7 @@ async function facebookSourceId(db: Db): Promise<number> {
 
 async function defaultStatusId(db: Db): Promise<number | null> {
   const row = await db.one(
-    `select id from green.lead_statuses where not deleted and (title='Novo' or not is_final)
+    `select id from green.lead_statuses where not deleted and active and (title='Novo' or not is_final)
       order by (title='Novo') desc, sort, id limit 1`,
   );
   return row?.id ?? null;

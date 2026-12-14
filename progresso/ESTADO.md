@@ -33,10 +33,9 @@ como regressão.
 G22 e G23 em revisão (migração 0012; docs/evolucao/G22.md e G23.md). Unidade e integração: 367 aprovados.
 Navegador: 113 aprovados e 1 pulado.
 
-G24, G25 e G26 em revisão (docs/evolucao/G24.md a G26.md).
+G24 a G27 em revisão (docs/evolucao/G24.md a G27.md; o G27 traz a migração 0013).
 
-Depois, na ordem de EXECUCAO.md: G27 (cadastros),
-G28 (comparador), G29 (conversão; fecha F07), G30 (implantação; F09) e G31 (reajustes; F11, F12). F07, F09 e
+Depois, na ordem de EXECUCAO.md: G28 (comparador), G29 (conversão; fecha F07), G30 (implantação; F09) e G31 (reajustes; F11, F12). F07, F09 e
 F11 são P0 em aberto: nada deve ser publicado antes deles.
 
 ## Decisões reversíveis da fase 3

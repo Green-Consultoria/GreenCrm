@@ -12,10 +12,7 @@ import { useSession } from "../session";
 import { DataTable, useServerList, type Column } from "../table";
 import { ImportModal } from "./import-modal";
 import { SearchBox } from "../search-box";
-import {
-  Badge, entries, Field, FormModal, IconButton, Modal, moneyInput, Options, Page, useAction, useFields, useFresh, useLookups, useModal, useToast,
-  type Lookups,
-} from "../ui";
+import { Badge, entries, Field, FormModal, IconButton, Modal, moneyInput, Options, Page, useAction, useFields, useFresh, useLookups, useModal, useToast, type Lookups, offered } from "../ui";
 
 const SALE_STATUS_OPTIONS = Object.entries(SALE_STATUSES).map(([id, s]) => ({ id, label: s.label }));
 const IMPLANTATION_OPTIONS = Object.entries(IMPLANTATION_STATUSES).map(([id, s]) => ({ id, label: s.label }));
@@ -148,8 +145,7 @@ function SaleForm({ title, data, leadId, lookups, onClose }: { title: string; da
   };
 
   const input = (name: string, props: Record<string, unknown> = {}) => <input className="form-control" {...f.bind(name)} {...props} />;
-  const plans = lookups.plans
-    .filter((p) => p.status === "Ativo")
+  const plans = offered(lookups.plans, f.values.plan_id)
     .map((p) => ({ id: p.id, label: [p.operator_name, p.name].filter(Boolean).join(" - ") }));
 
   return (
@@ -191,7 +187,7 @@ function SaleForm({ title, data, leadId, lookups, onClose }: { title: string; da
       <div className="col-md-3 mb-3">{input("quick_client_email", { placeholder: "Email", "aria-label": "Cliente rapido: email", disabled: !!client })}</div>
       <div className="col-md-2 mb-3">{input("quick_client_document", { placeholder: "CPF/CNPJ", "aria-label": "Cliente rapido: CPF/CNPJ", disabled: !!client })}</div>
 
-      <Field label="Operadora" col={6}><select className="form-select" required {...f.bind("operator_id")}><Options items={lookups.operators.map((o) => ({ id: o.id, label: o.name }))} /></select></Field>
+      <Field label="Operadora" col={6}><select className="form-select" required {...f.bind("operator_id")}><Options items={offered(lookups.operators, f.values.operator_id).map((o) => ({ id: o.id, label: o.name }))} /></select></Field>
       <Field label="Consultor" col={6}><select className="form-select" {...f.bind("consultant_id")}><Options items={lookups.members.map((m) => ({ id: m.id, label: m.name }))} /></select></Field>
       <Field label="Plano"><select className="form-select" {...f.bind("plan_id")}><Options items={plans} /></select></Field>
       <Field label="Plano livre">{input("plan_name", { placeholder: "Use se o plano nao estiver cadastrado" })}</Field>

@@ -1,5 +1,5 @@
-import type { FastifyInstance } from "fastify";
-import { catalog, getCalendar, grades, listMembers, saveCalendar, type Database } from "@green/db";
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import { catalog, getCalendar, grades, listMembers, saveCalendar, type Database, type Row } from "@green/db";
 import { can } from "@green/domain";
 import { body, done, saved } from "./util";
 
@@ -13,13 +13,19 @@ export function catalogRoutes(app: FastifyInstance, db: Database) {
     return { statuses, sources, operators, plans, members, grades: commissionGrades };
   });
 
-  app.get("/settings/statuses", async () => ({ data: await catalog.listStatuses(db) }));
-  app.get("/settings/operators", async () => ({ data: await catalog.listOperators(db) }));
-  app.get("/settings/plans", async () => ({ data: await catalog.listPlans(db) }));
+  // As contagens de uso somam a empresa inteira: só para quem configura.
+  const used = async (r: FastifyRequest, kind: "operators" | "plans" | "lead_statuses", rows: Promise<Row[]>) =>
+    ({ data: can(r.user, "green_crm_manage_settings") ? await catalog.withUses(db, kind, await rows) : await rows });
+  app.get("/settings/statuses", async (r) => used(r, "lead_statuses", catalog.listStatuses(db)));
+  app.get("/settings/operators", async (r) => used(r, "operators", catalog.listOperators(db)));
+  app.get("/settings/plans", async (r) => used(r, "plans", catalog.listPlans(db)));
   app.get("/settings/deadlines", async () => ({ data: await getCalendar(db) }));
   app.post("/settings/deadlines", async (r) => done("Prazos salvos.", { data: await saveCalendar(db, body(r), r.user.id) }));
 
-  app.post("/settings/statuses", async (r) => saved(await catalog.saveStatus(db, body(r)), "Status salvo."));
+  app.post("/settings/statuses", async (r) => {
+    const { id, moved } = await catalog.saveStatus(db, body(r), r.user.id);
+    return saved(id, moved ? `Status salvo. ${moved} oportunidade(s) mudaram de etapa.` : "Status salvo.", { moved });
+  });
   app.post("/settings/operators", async (r) => saved(await catalog.saveOperator(db, body(r)), "Operadora salva."));
   app.post("/settings/plans", async (r) => saved(await catalog.savePlan(db, body(r)), "Plano salvo."));
 }

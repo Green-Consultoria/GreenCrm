@@ -72,5 +72,6 @@ Referência: revisão em `referencia/REVISAO`. "Corrigido" = o novo se comporta 
 | D-065 | Acréscimo (G24) | O funil mostra a quantidade por etapa e grava a movimentação por cima do que houver. | Cada etapa mostra também a soma das propostas do que a pessoa vê; um quadro desatualizado não move de novo o cartão que outra pessoa já levou para outra etapa. |
 | D-066 | Mudança (G25) | Vencimento de tarefa e data de retorno mudam sem explicação; concluir de novo grava outra linha no histórico. | Reagendar pede o motivo; repetir o mesmo status não grava nada; a agenda tem visões por vencimento e a ficha marca retorno. |
 | D-067 | Mudança (G26) | Dados Pendentes ordena por gravidade e nome do cliente, sem responsável nem idade, e cobra próximo retorno também de oportunidade encerrada. | Ordena por gravidade e pela pendência mais antiga, mostra e filtra o responsável, corrige direto da lista e não cobra retorno de oportunidade vendida ou perdida. |
+| D-068 | Acréscimo e correção (G27) | Operadoras e planos não têm vigência; etapas não podem ser inativadas; o formulário de cotação oferece planos inativos. | Vigência, uso visível a quem configura, inativação de etapa com destino, e escolhas novas só com o que está ativo e vigente, sem tirar o que o registro já usa. |
 
 Outros comportamentos herdados que pedem decisão estão em [AUDITORIA.md](AUDITORIA.md).

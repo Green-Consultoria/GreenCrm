@@ -6,7 +6,7 @@ import { formatDate, multiplierPercent } from "@green/domain";
 import { post } from "../api";
 import { useSession } from "../session";
 import { DataTable, type Column } from "../table";
-import { Badge, Field, FormModal, IconButton, Loading, Modal, Options, Page, useAction, useApi, useFields, useFresh, useLookups, useModal, type Lookups } from "../ui";
+import { Badge, Field, FormModal, IconButton, Loading, Modal, Options, Page, useAction, useApi, useFields, useFresh, useLookups, useModal, type Lookups, offered } from "../ui";
 
 const statusOptions = (values: string[]) => values.map((id) => ({ id, label: id }));
 const statusBadge = (status: string, active: string) => <Badge className={status === active ? "bg-success" : "bg-secondary"}>{status}</Badge>;
@@ -189,11 +189,11 @@ function RuleForm({ versionId, rule, installments, lookups, onClose }: { version
         })
       }
     >
-      <Field label="Operadora (cadastrada)" col={6}><select className="form-select" {...f.bind("operator_id")}><Options items={lookups.operators.map((o) => ({ id: o.id, label: o.name }))} /></select></Field>
+      <Field label="Operadora (cadastrada)" col={6}><select className="form-select" {...f.bind("operator_id")}><Options items={offered(lookups.operators, f.values.operator_id).map((o) => ({ id: o.id, label: o.name }))} /></select></Field>
       <Field label="Operadora (texto livre)" col={6}><input className="form-control" placeholder="Use quando a operadora ainda não está cadastrada" {...f.bind("operator_name_text")} /></Field>
       <Field label="Plano (cadastrado)" col={6}>
         <select className="form-select" {...f.bind("plan_id")}>
-          <Options items={lookups.plans.filter((p) => p.status === "Ativo").map((p) => ({ id: p.id, label: [p.operator_name, p.name].filter(Boolean).join(" - ") }))} />
+          <Options items={offered(lookups.plans, f.values.plan_id).map((p) => ({ id: p.id, label: [p.operator_name, p.name].filter(Boolean).join(" - ") }))} />
         </select>
       </Field>
       <Field label="Produto/linha" col={6}><input className="form-control" placeholder="Ex.: Individual, Sênior, PME, Odonto" {...f.bind("product_name")} /></Field>

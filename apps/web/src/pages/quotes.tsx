@@ -7,10 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, del, post } from "../api";
 import { useAbilities } from "../session";
 import { DataTable, useServerList, type Column } from "../table";
-import {
-  Badge, Field, FormModal, IconButton, Loading, Modal, moneyInput, Options, Page, useAction, useApi, useFields, useFresh, useLookups, useModal, useToast,
-  type Lookups,
-} from "../ui";
+import { Badge, Field, FormModal, IconButton, Loading, Modal, moneyInput, Options, Page, useAction, useApi, useFields, useFresh, useLookups, useModal, useToast, type Lookups, offered } from "../ui";
 
 const STATUS_OPTIONS = Object.keys(QUOTE_STATUSES).map((id) => ({ id, label: id }));
 const badge = (status: string) => <Badge className={QUOTE_STATUSES[status as keyof typeof QUOTE_STATUSES] ?? "bg-secondary"}>{status}</Badge>;
@@ -28,8 +25,8 @@ function OptionFields({ f, lookups, planLabel }: { f: ReturnType<typeof useField
   const byName = (list: any[]) => list.map((i) => ({ id: i.id, label: i.name }));
   return (
     <>
-      <Field label="Operadora" col={6}><select className="form-select" {...f.bind("operator_id")}><Options items={byName(lookups.operators)} /></select></Field>
-      <Field label="Plano" col={6}><select className="form-select" {...f.bind("plan_id")}><Options items={byName(lookups.plans)} /></select></Field>
+      <Field label="Operadora" col={6}><select className="form-select" {...f.bind("operator_id")}><Options items={byName(offered(lookups.operators, f.values.operator_id))} /></select></Field>
+      <Field label="Plano" col={6}><select className="form-select" {...f.bind("plan_id")}><Options items={byName(offered(lookups.plans, f.values.plan_id))} /></select></Field>
       <Field label={planLabel} col={6}>{input("plan_name")}</Field>
       <Field label="Valor mensal" col={4}>{input("monthly_value", { inputMode: "decimal" })}</Field>
       <Field label="Vidas" col={2}>{input("lives_qty", { type: "number", min: 0 })}</Field>

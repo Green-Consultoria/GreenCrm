@@ -67,7 +67,7 @@ function LeadForm({ lead, lookups, onClose }: { lead?: any; lookups: Lookups; on
       <h5>Comercial</h5>
       <Field label="Origem" col={6}><select className="form-select" {...f.bind("source_id")}><Options items={byName(lookups.sources)} blank={false} /></select></Field>
       <Field label="ID origem" col={6}>{input("source_lead_id")}</Field>
-      <Field label="Status" col={6}><select className="form-select" {...f.bind("status_id")}><Options items={byName(lookups.statuses)} /></select></Field>
+      <Field label="Status" col={6}><select className="form-select" {...f.bind("status_id")}><Options items={byName(lookups.statuses.filter((s) => s.active || s.id === Number(f.values.status_id)))} /></select></Field>
       {lostStatus && (
         <Field label="Motivo da perda">{input("lost_reason", { required: true, maxLength: 255 })}</Field>
       )}
