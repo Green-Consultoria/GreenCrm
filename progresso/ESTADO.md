@@ -7,7 +7,7 @@ como regressão.
 ### Passo 3 da execução (G09–G12): feito localmente
 - Código em e6a2fc5. Matriz de rotas (119 autenticadas, 5 públicas), F02, F14, F16, abas de acessos.
 - Validados: G09, G10, G11. Em revisão: G12 (falta homologar no Supabase). Ver docs/evolucao/G09.md, G10.md, G12.md.
-- Último comando: vitest 310 aprovados, navegador 84, lint e typecheck certos.
+- Último comando: clone limpo em 64782a4, vitest 309 aprovados e 1 pulado, navegador 84, lint e typecheck certos.
 
 ### Primeira entrega (G01–G08 e parte de G13, G15, G17): feita localmente
 - Código em f57cb4f. Commits: cae2113, 6b158aa, c165153, 2173705, 36cdbef, 0b1231b, bde29f5, f57cb4f.
