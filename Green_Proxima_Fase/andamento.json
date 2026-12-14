@@ -195,9 +195,9 @@
     "id": "G25",
     "fase": "03",
     "nome": "Agenda e tarefas",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_revisao",
+    "evidencia": "docs/evolucao/G25.md; D-066; tests/integration/g25-agenda.test.ts; tests/e2e/j22-agenda.spec.ts",
+    "proxima_acao": "Confirmar com a operação quando o motivo deve ser exigido."
   },
   {
     "id": "G26",

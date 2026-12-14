@@ -1,5 +1,5 @@
 /** Porte de Green_leads (controller) e Green_leads_model (R011–R026). */
-import { digits, normalizeDocument, normalizeEmail, normalizePhone, parseDate, parseDateTimeInput, parseMoney, parseTaskDue, text, toInt, validMonth } from "@green/domain";
+import { digits, formatDate, normalizeDocument, normalizeEmail, normalizePhone, parseDate, parseDateTimeInput, parseMoney, parseTaskDue, text, toInt, validMonth } from "@green/domain";
 import { likeTerm, Where, type Db, type Row } from "../db";
 import { BusinessError, notFound } from "../errors";
 import type { Viewer } from "../viewer";
@@ -474,9 +474,20 @@ export async function saveInteraction(database: Db, viewer: Viewer, leadId: numb
   });
 }
 
+/** Datas guardadas e digitadas chegam com precisões diferentes: compara até o minuto. */
+export const sameMoment = (stored: string | null, typed: string | null) =>
+  (stored ?? "").slice(0, 16) === (typed?.length === 10 ? `${typed} 00:00` : (typed ?? "").slice(0, 16));
+
+/** Mudar uma data combinada é reagendar: só grava com o motivo. */
+export function requireReason(value: unknown): string {
+  const reason = String(value ?? "").trim().slice(0, 255).trim();
+  if (!reason) throw new BusinessError("Informe o motivo do reagendamento.", 422, { require_reason: true });
+  return reason;
+}
+
 /**
  * Retorno marcado na oportunidade: registrar o que aconteceu (e, se for o caso, a próxima data) ou só reagendar.
- * Sem nova data, o retorno sai da fila.
+ * Sem nova data, o retorno sai da fila. Mudar a data sem contar o que houve pede o motivo.
  */
 export async function recordFollowup(database: Db, viewer: Viewer, leadId: number, input: Input): Promise<void> {
   const userId = viewer.id;
@@ -485,12 +496,15 @@ export async function recordFollowup(database: Db, viewer: Viewer, leadId: numbe
   if (!subject && !next) throw new BusinessError("Informe o que aconteceu ou a nova data.");
   await database.tx(async (db) => {
     const lead = await requireLead(db, viewer, leadId, { lock: true });
+    const previous: string | null = lead.next_followup_at;
+    const reason = !subject && previous && !sameMoment(previous, next) ? requireReason(input.reason) : "";
+    if (reason) await addSystemInteraction(db, leadId, "Retorno reagendado", `De ${formatDate(previous, true)} para ${formatDate(next, true)}. Motivo: ${reason}`, userId);
     if (subject) {
       await db.insert("interactions", { lead_id: leadId, interaction_type: "retorno", subject, description: text(input.description), created_by: userId, updated_by: userId });
       await db.exec("update green.leads set last_interaction_at=now(), first_contact_at=coalesce(first_contact_at, now()) where id=$1", [leadId]);
     }
     await db.exec("update green.leads set next_followup_at=$2, updated_by=$3 where id=$1", [leadId, next, userId]);
-    await audit(db, "lead", leadId, subject ? "followup_done" : "followup_rescheduled", { next_followup_at: lead.next_followup_at }, { next_followup_at: next, subject: subject || null }, userId);
+    await audit(db, "lead", leadId, subject ? "followup_done" : "followup_rescheduled", { next_followup_at: lead.next_followup_at }, { next_followup_at: next, subject: subject || null, ...(reason && { reason }) }, userId);
   });
 }
 

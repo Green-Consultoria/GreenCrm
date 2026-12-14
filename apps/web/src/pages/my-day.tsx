@@ -2,10 +2,10 @@
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { ArrowRight, CalendarClock, Check, MessageCircle, UserPlus } from "lucide-react";
 import { formatDate, PRIORITIES } from "@green/domain";
-import { api, post, qs } from "../api";
+import { post, qs } from "../api";
 import { useSession } from "../session";
-import { Badge, Field, FormModal, Page, useAction, useApi, useFields, useModal } from "../ui";
-import { InteractionModal } from "./lead-modals";
+import { Badge, Page, useAction, useApi, useModal } from "../ui";
+import { FollowupModal, InteractionModal } from "./lead-modals";
 import { TaskModal } from "./tasks";
 import { TransferModal } from "./transfer-modal";
 
@@ -46,20 +46,6 @@ interface Day {
   next: Item | null;
 }
 
-/** Retorno marcado na oportunidade: concluir (registrando o que houve) ou só mudar a data. */
-function FollowupModal({ leadId, done, onClose }: { leadId: number; done: boolean; onClose: () => void }) {
-  const f = useFields({});
-  return (
-    <FormModal title={done ? "Concluir retorno" : "Reagendar retorno"} size="md" onClose={onClose} onSubmit={() => api(`/leads/${leadId}/followup`, { body: f.values })}>
-      {done && <Field label="O que aconteceu"><input className="form-control" required {...f.bind("subject")} /></Field>}
-      {done && <Field label="Detalhes"><textarea className="form-control" rows={3} {...f.bind("description")} /></Field>}
-      <Field label={done ? "Próximo retorno (opcional)" : "Nova data"}>
-        <input className="form-control" type="datetime-local" required={!done} {...f.bind("next_followup_at")} />
-      </Field>
-    </FormModal>
-  );
-}
-
 function Row({ item, team }: { item: Item; team: boolean }) {
   const { me } = useSession();
   const modal = useModal();
@@ -90,7 +76,7 @@ function Row({ item, team }: { item: Item; team: boolean }) {
         {item.kind === "retorno" && may.manageLeads && (
           <>
             {button("Concluir", <Check size={15} />, () => modal((close) => <FollowupModal leadId={item.id} done onClose={close} />), "btn-primary")}
-            {button("Reagendar", <CalendarClock size={15} />, () => modal((close) => <FollowupModal leadId={item.id} done={false} onClose={close} />))}
+            {button("Reagendar", <CalendarClock size={15} />, () => modal((close) => <FollowupModal leadId={item.id} done={false} current={item.due} onClose={close} />))}
           </>
         )}
         {item.kind === "novo" && may.manageLeads &&

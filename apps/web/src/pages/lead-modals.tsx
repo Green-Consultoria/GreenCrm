@@ -125,6 +125,22 @@ export function LifeModal({ leadId, life, onClose }: { leadId: number; life?: an
   );
 }
 
+/** Retorno marcado na oportunidade: concluir (registrando o que houve) ou marcar outra data, com o motivo. */
+export function FollowupModal({ leadId, done, current, onClose }: { leadId: number; done: boolean; current?: string | null; onClose: () => void }) {
+  const f = useFields({});
+  const title = done ? "Concluir retorno" : current ? "Reagendar retorno" : "Marcar retorno";
+  return (
+    <FormModal title={title} size="md" onClose={onClose} onSubmit={() => api(`/leads/${leadId}/followup`, { body: f.values })}>
+      {done && <Field label="O que aconteceu"><input className="form-control" required {...f.bind("subject")} /></Field>}
+      {done && <Field label="Detalhes"><textarea className="form-control" rows={3} {...f.bind("description")} /></Field>}
+      <Field label={done ? "Próximo retorno (opcional)" : current ? "Nova data" : "Data do retorno"}>
+        <input className="form-control" type="datetime-local" required={!done} {...f.bind("next_followup_at")} />
+      </Field>
+      {!done && current && <Field label="Motivo do reagendamento"><input className="form-control" required maxLength={255} {...f.bind("reason")} /></Field>}
+    </FormModal>
+  );
+}
+
 export function InteractionModal({ leadId, onClose }: { leadId: number; onClose: () => void }) {
   const f = useFields({ interaction_type: "manual" });
   return (

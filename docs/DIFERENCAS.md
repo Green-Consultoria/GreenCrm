@@ -70,5 +70,6 @@ Referência: revisão em `referencia/REVISAO`. "Corrigido" = o novo se comporta 
 | D-063 | Acréscimo (G22) | Não há fila nem rodízio: o responsável é quem criou ou quem foi escolhido no formulário. | Fila sem responsável na Triagem e rodízio opcional por equipe, desligado por padrão e acionado por quem distribui. |
 | D-064 | Acréscimo (G23) | Não há expediente nem prazo de atendimento. | Expediente, feriados e prazo do primeiro contato configuráveis; aviso calculado nas telas, sem criar registro. |
 | D-065 | Acréscimo (G24) | O funil mostra a quantidade por etapa e grava a movimentação por cima do que houver. | Cada etapa mostra também a soma das propostas do que a pessoa vê; um quadro desatualizado não move de novo o cartão que outra pessoa já levou para outra etapa. |
+| D-066 | Mudança (G25) | Vencimento de tarefa e data de retorno mudam sem explicação; concluir de novo grava outra linha no histórico. | Reagendar pede o motivo; repetir o mesmo status não grava nada; a agenda tem visões por vencimento e a ficha marca retorno. |
 
 Outros comportamentos herdados que pedem decisão estão em [AUDITORIA.md](AUDITORIA.md).

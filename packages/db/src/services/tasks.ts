@@ -1,11 +1,11 @@
 /** Porte de Green_tasks (R084–R089), complete_task (R026) e Green_kanban (R009–R010). */
-import { parseDate, parseTaskDue, text, toInt } from "@green/domain";
+import { formatDate, parseDate, parseTaskDue, text, toInt } from "@green/domain";
 import { Where, type Db, type Row } from "../db";
 import { BusinessError, notFound } from "../errors";
 import { all, shownDate, type ListSql } from "../paging";
 import type { Viewer } from "../viewer";
 import { audit } from "./audit";
-import { findLeadIds, getLead, pageLeads, proposedByStatus, requireLead, settleFollowup, validPriority, type Input } from "./leads";
+import { addSystemInteraction, findLeadIds, getLead, pageLeads, proposedByStatus, requireLead, requireReason, sameMoment, settleFollowup, validPriority, type Input } from "./leads";
 import { listStatuses } from "./catalog";
 import { requireAssignee, taskWhere } from "./scope";
 import { isLostStatus, isWonStatus, transitionLead } from "./status";
@@ -13,6 +13,14 @@ import { isLostStatus, isWonStatus, transitionLead } from "./status";
 export { isLostStatus, isWonStatus };
 
 const OPEN = "t.status in ('aberta','em_andamento')";
+const isOpen = (status: unknown) => status === "aberta" || status === "em_andamento";
+/** Visões da agenda. Vencimento de hoje fica em "Hoje" mesmo depois da hora, e também em "Atrasadas". */
+const VIEWS: Record<string, string> = {
+  hoje: `${OPEN} and t.due_date::date = current_date`,
+  atrasadas: `${OPEN} and t.due_date < now()`,
+  proximas: `${OPEN} and t.due_date::date > current_date`,
+  concluidas: "t.status = 'concluida'",
+};
 const RESPONSIBLE = "nullif(trim(u.first_name || ' ' || u.last_name), '') as responsible_name";
 
 /** A oportunidade já foi autorizada por quem chama. */
@@ -63,6 +71,9 @@ export function taskList(viewer: Viewer, filters: Input = {}): ListSql {
   if (due === "overdue") w.add(`${OPEN} and t.due_date is not null and t.due_date < now()`);
   else if (due === "today") w.add("t.due_date is not null and t.due_date::date = current_date");
   else if (due === "upcoming") w.add(`${OPEN} and t.due_date is not null and t.due_date > now()`);
+
+  const view = String(filters.view ?? "");
+  if (Object.hasOwn(VIEWS, view)) w.add(VIEWS[view]!);
 
   const search = String(filters.search ?? "");
   if (search) {
@@ -120,10 +131,19 @@ export async function saveGeneralTask(database: Db, viewer: Viewer, input: Input
     // Tarefa vinculada só a cliente/venda mantém o vínculo quando editada sem lead.
     if (!leadId && old) delete data.client_id;
     data.status = id ? validStatus(input.status) : "aberta";
+    // Tirar ou trocar o vencimento de uma tarefa que continua aberta é reagendar.
+    const rescheduled = !!old?.due_date && isOpen(old.status) && isOpen(data.status) && !sameMoment(old.due_date, data.due_date);
+    const reason = rescheduled ? requireReason(input.reason) : "";
     const taskId = id || (await db.insert("tasks", { ...data, created_by: userId }));
     if (id) await db.update("tasks", id, data);
     if (old && old.status !== data.status) await settleFollowup(db, taskId, userId);
 
+    if (rescheduled) {
+      // O motivo fica na auditoria; numa oportunidade, também no histórico da ficha.
+      const when = (due: string | null) => (due ? formatDate(due, true) : "sem data");
+      await audit(db, leadId ? "lead" : "task", leadId ?? taskId, "task_rescheduled", { task_id: taskId, due_date: old!.due_date }, { task_id: taskId, due_date: data.due_date, reason }, userId);
+      if (leadId) await addSystemInteraction(db, leadId, "Tarefa reagendada", `${title}: de ${when(old!.due_date)} para ${when(data.due_date)}. Motivo: ${reason}`, userId);
+    }
     if (leadId) {
       if (old) {
         const action = old.status !== data.status ? "task_status_changed" : "task_updated";
@@ -142,8 +162,9 @@ export async function updateTaskStatus(database: Db, viewer: Viewer, id: number,
     const task = await getTask(db, viewer, id);
     if (!task) throw notFound("Tarefa invalida.");
     const next = validStatus(status);
+    if (task.status === next) return; // repetir o pedido não grava nem duplica o histórico
     await db.update("tasks", id, { status: next, updated_by: viewer.id });
-    if (task.status !== next) await settleFollowup(db, id, viewer.id);
+    await settleFollowup(db, id, viewer.id);
     if (task.lead_id) await audit(db, "lead", task.lead_id, action, { status: task.status }, { status: next }, viewer.id);
   });
 }

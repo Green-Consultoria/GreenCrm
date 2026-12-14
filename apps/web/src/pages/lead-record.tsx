@@ -8,7 +8,7 @@ import { api, del, post } from "../api";
 import { rememberedLeadList } from "../memory";
 import { useSession } from "../session";
 import { Grid, IconButton, Loading, show, SimpleTable, StatusBadge, TemperatureBadge, useAction, useModal } from "../ui";
-import { ContactModal, InteractionModal, LeadModal, LeadTaskModal, LifeModal } from "./lead-modals";
+import { ContactModal, FollowupModal, InteractionModal, LeadModal, LeadTaskModal, LifeModal } from "./lead-modals";
 import { QuoteModal } from "./quotes";
 import { SaleModal } from "./sales";
 import { TransferModal } from "./transfer-modal";
@@ -274,6 +274,13 @@ export function LeadRecordPage() {
               <div className={summary.next_action?.overdue ? "is-overdue" : ""}>
                 <dt>Próxima ação</dt>
                 <dd>{summary.next_action ? `${summary.next_action.title}${summary.next_action.due ? ` · ${formatDate(summary.next_action.due, true)}` : ""}${summary.next_action.overdue ? " · atrasada" : ""}` : "Nada marcado"}</dd>
+                {may.manageLeads && (
+                  <dd>
+                    <button type="button" className="btn btn-link btn-sm p-0" onClick={open((close) => <FollowupModal leadId={id} done={false} current={lead.next_followup_at} onClose={close} />)}>
+                      {lead.next_followup_at ? "Reagendar retorno" : "Marcar retorno"}
+                    </button>
+                  </dd>
+                )}
               </div>
             </dl>
             <div className="green-lead-tabs green-record-tabs" role="tablist" aria-label="Seções da ficha">
