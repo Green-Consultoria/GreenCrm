@@ -8,10 +8,19 @@ export const E2E = {
     desktop: { form: "910000000000001", leads: ["920000000000001", "920000000000002"], phones: ["62981110001", "62981110002"] },
     mobile: { form: "910000000000002", leads: ["920000000000003", "920000000000004"], phones: ["62981110003", "62981110004"] },
   },
+  // Lead de teste que entra pela triagem na jornada da equipe.
+  jornada: {
+    desktop: { form: "910000000000011", lead: "920000000000011", phone: "62981110011" },
+    mobile: { form: "910000000000012", lead: "920000000000012", phone: "62981110012" },
+  },
   users: [
     { email: "admin@example.test", firstName: "Admin", lastName: "Teste", isAdmin: true },
-    // Somente consulta: vê o CRM e os leads da Meta, sem nenhuma outra permissão.
-    { email: "equipe@example.test", firstName: "Equipe", lastName: "Consulta", permissions: ["green_crm_view", "green_meta_leads_view"] },
+    // Somente consulta, como alguém que veio do sistema anterior: vê tudo que via, sem gravar nada.
+    {
+      email: "equipe@example.test", firstName: "Equipe", lastName: "Consulta",
+      permissions: ["green_crm_view", "green_crm_view_commissions", "green_crm_view_audit", "green_crm_view_marketing", "green_crm_export", "green_meta_leads_view", "green_meta_leads_contacts"],
+      scopes: { carteira: "all", vendas: "all", financeiro: "all" } as const,
+    },
     { email: "semacesso@example.test", firstName: "Sem", lastName: "Acesso" },
     { email: "inativo@example.test", firstName: "Conta", lastName: "Inativa", status: "inactive" as const },
     { email: "revogado-desktop@example.test", firstName: "Sessao", lastName: "Desktop", isAdmin: true },

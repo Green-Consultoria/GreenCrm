@@ -31,6 +31,14 @@ for (const [project, meta] of Object.entries(E2E.meta)) {
   )));
 }
 
+for (const [project, meta] of Object.entries(E2E.jornada)) {
+  graph.forms.set(meta.form, [fakeLead(
+    meta.lead,
+    { full_name: `Triagem ${project}`, phone_number: meta.phone, cidade: "Goiânia", vidas: "2" },
+    { form_id: meta.form, form_name: `Jornada ${project}`, campaign_name: `Campanha Jornada ${project}` },
+  )]);
+}
+
 const config = loadConfig({
   NODE_ENV: "test",
   DATABASE_URL: cluster.url(E2E.database, "api_login", "api"),

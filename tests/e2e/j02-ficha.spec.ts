@@ -25,7 +25,7 @@ test("J02 · cadastra PF e PJ, edita contatos e vidas, abre as 11 abas e persist
   await dialog(page).getByRole("textbox", { name: "CPF/CNPJ" }).fill(tag === "desktop" ? "11.222.333/0001-81" : "22.333.444/0001-81");
   await submit(page);
 
-  await page.getByRole("searchbox", { name: "Buscar na tabela" }).fill(pf);
+  await page.getByRole("searchbox", { name: "Buscar clientes" }).fill(pf);
   const row = page.getByRole("row").filter({ hasText: pf });
   await expect(row).toContainText("1.234,56");
   await expect(row).toContainText("999,90");

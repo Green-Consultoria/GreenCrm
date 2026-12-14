@@ -23,11 +23,19 @@ test("J05 · compara duas opções, aceita a segunda, converte e confere o check
   await expect(second).toContainText("150,00");
   await second.getByRole("button", { name: "Selecionar" }).click();
   await expect(second).toContainText("Selecionada");
+  // O aceite pergunta qual opção; a que foi selecionada já vem marcada.
   await page.getByRole("button", { name: "Marcar aceita" }).click();
+  await expect(dialog(page).getByRole("radio", { name: /BRADESCO/ })).toBeChecked();
+  await submit(page, "Confirmar aceite");
   await expect(page.getByText("Cotação aceita. Converta a opção selecionada em venda.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Adicionar opção" })).toHaveCount(0);
   await page.getByRole("button", { name: "Converter opção selecionada em venda" }).click();
 
-  await expect(page).toHaveURL(/\/green_crm\/sales$/);
+  // A conversão abre a venda criada, com a implantação pendente.
+  await expect(page).toHaveURL(/\/green_crm\/sales\/\d+$/);
+  await expect(page.getByRole("region", { name: "Contrato" })).toContainText("BRADESCO");
+  await expect(page.getByRole("status").filter({ hasText: "Comissão a configurar" })).toBeVisible();
+  await goTo(page, "Vendas");
   const sale = page.getByRole("row").filter({ hasText: client });
   await expect(sale).toContainText("BRADESCO");
   await expect(sale).toContainText("850,00");
