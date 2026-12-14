@@ -16,6 +16,7 @@ import { UsersPage } from "./pages/users";
 import { PasswordsPage } from "./pages/passwords";
 import { QuotePage, QuotesPage } from "./pages/quotes";
 import { RenewalsPage } from "./pages/renewals";
+import { SaleRecordPage } from "./pages/sale-record";
 import { SalesPage } from "./pages/sales";
 import { SettingsPage } from "./pages/settings";
 import { TasksPage } from "./pages/tasks";
@@ -42,9 +43,9 @@ export function App() {
     { to: "/green_crm/tasks", label: "Tarefas e lembretes", icon: SquareCheck, show: me.abilities.viewCrm },
     { to: "/green_crm/quotes", label: "Cotações", icon: FileText, show: me.abilities.viewCrm },
     { to: "/green_crm/sales", label: "Vendas", icon: ShoppingCart, show: me.abilities.viewCrm },
-    { to: "/green_crm/commissions", label: "Comissões", icon: DollarSign, show: me.abilities.viewCrm },
-    { to: "/green_crm/commission_grades", label: "Grades de comissão", icon: SlidersHorizontal, show: me.abilities.viewCrm },
-    { to: "/green_crm/ad_campaigns", label: "Gerenciador de anúncios", icon: Megaphone, show: me.abilities.viewCrm },
+    { to: "/green_crm/commissions", label: "Comissões", icon: DollarSign, show: me.abilities.viewCommissions },
+    { to: "/green_crm/commission_grades", label: "Grades de comissão", icon: SlidersHorizontal, show: me.abilities.viewCommissions },
+    { to: "/green_crm/ad_campaigns", label: "Gerenciador de anúncios", icon: Megaphone, show: me.abilities.viewMarketing },
     { to: "/green_crm/renewals", label: "Reajustes", icon: RefreshCw, show: me.abilities.viewCrm },
     { to: "/green_crm/data_quality", label: "Dados Pendentes", icon: TriangleAlert, show: me.abilities.viewCrm },
     { to: "/green_crm/passwords", label: "Banco de senhas", icon: Lock, show: me.abilities.viewPasswords },
@@ -54,7 +55,10 @@ export function App() {
   ];
   const home = me.abilities.viewCrm ? "/green_crm" : me.abilities.metaView ? "/green_meta_leads" : me.abilities.admin ? "/usuarios" : "/sem-acesso";
   const blocked = (location.pathname.startsWith("/green_crm") && !me.abilities.viewCrm) || (location.pathname.startsWith("/green_meta_leads") && !me.abilities.metaView)
-    || (location.pathname === "/usuarios" && !me.abilities.admin);
+    || (location.pathname === "/usuarios" && !me.abilities.admin)
+    // O menu só mostra o que a pessoa abre; o endereço digitado à mão recebe o mesmo aviso.
+    || (/^\/green_crm\/commission/.test(location.pathname) && !me.abilities.viewCommissions)
+    || (/^\/green_crm\/(ad|roi)/.test(location.pathname) && !me.abilities.viewMarketing);
   const active = (to: string) =>
     (to === "/green_crm" ? location.pathname === to : location.pathname.startsWith(to.replace("/settings/statuses", "/settings"))) ||
     (to.endsWith("/ad_campaigns") && /^\/green_crm\/(ad|roi)/.test(location.pathname)) ||
@@ -110,6 +114,7 @@ export function App() {
             <Route path="/green_crm/quotes" element={<QuotesPage />} />
             <Route path="/green_crm/quote/:id" element={<QuotePage />} />
             <Route path="/green_crm/sales" element={<SalesPage />} />
+            <Route path="/green_crm/sales/:id" element={<SaleRecordPage />} />
             <Route path="/green_crm/commissions" element={<CommissionsPage />} />
             <Route path="/green_crm/commission_grades" element={<GradesPage />} />
             <Route path="/green_crm/commission_grade/:id" element={<GradePage />} />

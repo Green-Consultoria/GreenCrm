@@ -3,11 +3,12 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ArrowLeft, Check, CircleCheck, CirclePlus, Columns2, Pencil, Send, ShoppingCart, Trash2 } from "lucide-react";
 import { formatDate, formatMoney, formatNumber, QUOTE_STATUSES } from "@green/domain";
-import { del, post, qs } from "../api";
+import { useQueryClient } from "@tanstack/react-query";
+import { ApiError, del, post, qs } from "../api";
 import { useAbilities } from "../session";
 import { DataTable, type Column } from "../table";
 import {
-  Badge, Field, FormModal, IconButton, Loading, Modal, moneyInput, Options, Page, useAction, useApi, useFields, useFresh, useLookups, useModal,
+  Badge, Field, FormModal, IconButton, Loading, Modal, moneyInput, Options, Page, useAction, useApi, useFields, useFresh, useLookups, useModal, useToast,
   type Lookups,
 } from "../ui";
 
@@ -72,11 +73,19 @@ function QuoteForm({ quote, leadId, lookups, onClose }: { quote?: any; leadId?: 
       }}
     >
       <Field label="Lead ID" col={3}><input className="form-control" type="number" required {...f.bind("lead_id")} /></Field>
-      <Field label="Status" col={5}><select className="form-select" {...f.bind("status")}><Options blank={false} items={STATUS_OPTIONS} /></select></Field>
+      <Field label="Status" col={5}>
+        <select className="form-select" {...f.bind("status")} disabled={quote?.status === "Aceita"}>
+          <Options blank={false} items={STATUS_OPTIONS.filter((o) => (quote?.status === "Aceita" ? o.id === "Aceita" : o.id !== "Aceita"))} />
+        </select>
+      </Field>
       <Field label="Valida ate" col={4}><input className="form-control" type="date" {...f.bind("valid_until")} /></Field>
       <Field label="Observações"><textarea className="form-control" rows={2} {...f.bind("notes")} /></Field>
-      <h5>Opção inicial da cotação</h5>
-      <OptionFields f={f} lookups={lookups} planLabel="Plano texto" />
+      {quote?.status !== "Aceita" && (
+        <>
+          <h5>Opção inicial da cotação</h5>
+          <OptionFields f={f} lookups={lookups} planLabel="Plano texto" />
+        </>
+      )}
     </FormModal>
   );
 }
@@ -100,11 +109,63 @@ function OptionModal({ quoteId, option, onClose }: { quoteId: number; option?: a
   );
 }
 
+const optionName = (o: any) => [o.operator_name, o.plan_registered_name || o.plan_name].filter(Boolean).join(" - ") || "Opção";
+
+/** Aceite explícito: com mais de uma opção, a pessoa diz qual o cliente aceitou. */
+function AcceptModal({ id, onClose }: { id: number; onClose: () => void }) {
+  const data = useFresh<{ quote: any; options: any[] }>(`/quotes/${id}`);
+  if (!data.data?.quote) {
+    return (
+      <Modal title="Marcar cotação como aceita" size="md" onClose={onClose}>
+        <div className="modal-body">{data.error ? <div className="alert alert-danger" role="alert">{(data.error as Error).message}</div> : <span className="text-off">Carregando…</span>}</div>
+      </Modal>
+    );
+  }
+  return <AcceptForm quote={data.data.quote} options={data.data.options} onClose={onClose} />;
+}
+
+function AcceptForm({ quote, options, onClose }: { quote: any; options: any[]; onClose: () => void }) {
+  const [chosen, setChosen] = useState<number>(quote.selected_option_id ?? (options.length === 1 ? options[0].id : 0));
+  return (
+    <FormModal title="Marcar cotação como aceita" submitLabel="Confirmar aceite" size="md" onClose={onClose} onSubmit={() => post(`/quotes/${quote.id}/accept`, { option_id: chosen || "" })}>
+      <fieldset className="col-12">
+        <legend className="fs-6">Qual opção o cliente aceitou?</legend>
+        {options.map((o) => (
+          <label key={o.id} className="green-choice">
+            <input type="radio" className="form-check-input" name="option_id" required checked={chosen === o.id} onChange={() => setChosen(o.id)} />
+            <span><strong>{optionName(o)}</strong><br />{formatMoney(o.monthly_value)}</span>
+          </label>
+        ))}
+        {!options.length && <p className="text-off">Cadastre uma opção antes de aceitar.</p>}
+      </fieldset>
+      <div className="col-12"><div className="alert alert-info mb-0">Depois do aceite as condições ficam congeladas.</div></div>
+    </FormModal>
+  );
+}
+
+/** Converte e abre a venda criada; se a cotação já tinha virado venda, abre essa. */
+function useConvert() {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  return async (quoteId: number) => {
+    try {
+      const result = await post(`/quotes/${quoteId}/convert`);
+      toast(result.message);
+      await queryClient.invalidateQueries();
+      navigate(`/green_crm/sales/${result.id}`);
+    } catch (e) {
+      toast((e as Error).message, "danger");
+      if (e instanceof ApiError && e.data?.sale_id) navigate(`/green_crm/sales/${e.data.sale_id}`);
+    }
+  };
+}
+
 export function QuotesPage() {
   const may = useAbilities();
   const modal = useModal();
   const action = useAction();
-  const navigate = useNavigate();
+  const convert = useConvert();
   const [status, setStatus] = useState("");
   const list = useApi<{ data: any[] }>(`/quotes${qs({ status })}`);
 
@@ -121,13 +182,10 @@ export function QuotesPage() {
         <div className="green-crm-action-group">
           <Link className="btn btn-default btn-sm" title="Abrir comparador" aria-label="Abrir comparador" to={`/green_crm/quote/${q.id}`}><Columns2 size={16} /></Link>
           {may.manageSales && <IconButton title="Editar" onClick={() => modal((close) => <QuoteModal id={q.id} onClose={close} />)}><Pencil size={16} /></IconButton>}
-          {may.manageSales && <IconButton title="Enviar" onClick={() => action(() => post(`/quotes/${q.id}/send`))}><Send size={16} /></IconButton>}
-          {may.manageSales && <IconButton title="Aceitar" onClick={() => action(() => post(`/quotes/${q.id}/accept`, {}))}><CircleCheck size={16} /></IconButton>}
+          {may.manageSales && q.status !== "Aceita" && <IconButton title="Enviar" onClick={() => action(() => post(`/quotes/${q.id}/send`))}><Send size={16} /></IconButton>}
+          {may.manageSales && q.status !== "Aceita" && <IconButton title="Aceitar" onClick={() => modal((close) => <AcceptModal id={q.id} onClose={close} />)}><CircleCheck size={16} /></IconButton>}
           {may.manageSales && q.status === "Aceita" && (
-            <IconButton
-              title="Converter opção selecionada em venda"
-              onClick={async () => { if (await action(() => post(`/quotes/${q.id}/convert`))) navigate("/green_crm/sales"); }}
-            ><ShoppingCart size={16} /></IconButton>
+            <IconButton title="Converter opção selecionada em venda" onClick={() => convert(q.id)}><ShoppingCart size={16} /></IconButton>
           )}
         </div>
       ),
@@ -163,7 +221,7 @@ export function QuotePage() {
   const may = useAbilities();
   const modal = useModal();
   const action = useAction();
-  const navigate = useNavigate();
+  const convert = useConvert();
 
   return (
     <Loading query={data}>
@@ -185,17 +243,18 @@ export function QuotePage() {
             actions={
               <>
                 <Link className="btn btn-default" to="/green_crm/quotes" title="Voltar para cotações"><ArrowLeft size={16} /> Cotações</Link>
-                {may.manageSales && <>
-                <button type="button" className="btn btn-primary" onClick={() => modal((close) => <OptionModal quoteId={id} onClose={close} />)}><CirclePlus size={16} /> Adicionar opção</button>
-                <button type="button" className="btn btn-default" title="Marcar cotação como enviada" onClick={() => action(() => post(`/quotes/${id}/send`))}><Send size={16} /> Marcar enviada</button>
-                <button type="button" className="btn btn-default" title="Marcar cotação como aceita" onClick={() => action(() => post(`/quotes/${id}/accept`, {}))}><CircleCheck size={16} /> Marcar aceita</button>
-                <button
-                  type="button"
-                  className="btn btn-success"
-                  title="Converter opção selecionada em venda"
-                  onClick={async () => { if (await action(() => post(`/quotes/${id}/convert`))) navigate("/green_crm/sales"); }}
-                ><ShoppingCart size={16} /> Converter opção selecionada em venda</button>
-                </>}
+                {may.manageSales && quote.status !== "Aceita" && (
+                  <>
+                    <button type="button" className="btn btn-default" onClick={() => modal((close) => <OptionModal quoteId={id} onClose={close} />)}><CirclePlus size={16} /> Adicionar opção</button>
+                    <button type="button" className="btn btn-default" title="Marcar cotação como enviada" onClick={() => action(() => post(`/quotes/${id}/send`))}><Send size={16} /> Marcar enviada</button>
+                    <button type="button" className="btn btn-primary" title="Marcar cotação como aceita" onClick={() => modal((close) => <AcceptModal id={id} onClose={close} />)}><CircleCheck size={16} /> Marcar aceita</button>
+                  </>
+                )}
+                {may.manageSales && (
+                  <button type="button" className={`btn ${quote.status === "Aceita" ? "btn-primary" : "btn-default"}`} title="Converter opção selecionada em venda" onClick={() => convert(id)}>
+                    <ShoppingCart size={16} /> Converter opção selecionada em venda
+                  </button>
+                )}
               </>
             }
           >
@@ -208,7 +267,7 @@ export function QuotePage() {
                 {options.map((o) => (
                   <article key={o.id} className={`green-quote-option-card ${o.is_selected ? "is-selected" : ""}`}>
                     <header>
-                      <h4>{[o.operator_name, o.plan_registered_name || o.plan_name].filter(Boolean).join(" - ") || "Opção"}</h4>
+                      <h4>{optionName(o)}</h4>
                       <div>
                         {o.is_selected && <Badge className="bg-success">Selecionada</Badge>}
                         {o.highlight_label && <Badge className="bg-info ms-1">{o.highlight_label}</Badge>}
@@ -226,7 +285,7 @@ export function QuotePage() {
                     {[["Rede/hospitais", o.network_notes || "-"], ["Hospital de preferência", o.preferred_hospital_notes], ["Pontos positivos", o.pros || "-"], ["Pontos negativos", o.cons || "-"]]
                       .filter(([, value]) => value)
                       .map(([label, value]) => <div key={label} className="mt-2"><strong>{label}</strong><div className="green-pre">{value}</div></div>)}
-                    {may.manageSales && <div className="green-crm-action-group mt-3">
+                    {may.manageSales && quote.status !== "Aceita" && <div className="green-crm-action-group mt-3">
                       <button type="button" className="btn btn-default btn-sm" title="Marcar opção como selecionada" onClick={() => action(() => post(`/quote-options/${o.id}/select`))}><Check size={14} /> Selecionar</button>
                       <button type="button" className="btn btn-default btn-sm" title="Editar opção" onClick={() => modal((close) => <OptionModal quoteId={id} option={o} onClose={close} />)}><Pencil size={14} /> Editar</button>
                       <button type="button" className="btn btn-default btn-sm" title="Excluir opção" onClick={() => action(() => del(`/quote-options/${o.id}`), { title: "Excluir opção?", label: "Excluir" })}><Trash2 size={14} /> Excluir</button>

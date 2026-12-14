@@ -1,10 +1,11 @@
 /** modal_lead, modal_contact, modal_life, modal_interaction e modal_task (criação pela ficha). */
-import { PRIORITIES, TEMPERATURES } from "@green/domain";
+import { asciiKey, PRIORITIES, TEMPERATURES } from "@green/domain";
 import { api, post } from "../api";
 import { useSession } from "../session";
 import { Field, FormModal, Modal,Options, useFields, useFresh, useLookups, type Lookups } from "../ui";
 
 const PRIORITY_OPTIONS = Object.entries(PRIORITIES).map(([id, p]) => ({ id, label: p.label }));
+const isLost = (status: any) => !!status.is_lost || asciiKey(status.title) === "PERDIDO";
 
 export function LeadModal({ id, onClose }: { id?: number; onClose: () => void }) {
   const lookups = useLookups();
@@ -32,6 +33,9 @@ function LeadForm({ lead, lookups, onClose }: { lead?: any; lookups: Lookups; on
   );
   const input = (name: string, props: Record<string, unknown> = {}) => <input className="form-control" {...f.bind(name)} {...props} />;
   const byName = (list: any[]) => list.map((i) => ({ id: i.id, label: i.name ?? i.title }));
+  // Mudar para Perdido pede o motivo (a mesma regra do funil).
+  const chosen = lookups.statuses.find((s) => s.id === Number(f.values.status_id));
+  const lostStatus = !!chosen && isLost(chosen) && chosen.id !== lead?.status_id;
 
   return (
     <FormModal
@@ -42,7 +46,7 @@ function LeadForm({ lead, lookups, onClose }: { lead?: any; lookups: Lookups; on
         const fields = [
           "id", "client_id", "client_code", "client_type", "document_number", "name", "legal_name", "phone", "email", "source_id", "source_lead_id",
           "status_id", "temperature", "current_operator_id", "current_plan_name", "desired_plan_type", "lives_qty", "ages_text", "renewal_month",
-          "current_paid_value", "proposed_value", "region", "preferred_hospital_text", "notes",
+          "current_paid_value", "proposed_value", "region", "preferred_hospital_text", "notes", "lost_reason",
         ];
         return post("/leads", Object.fromEntries(fields.map((k) => [k, v[k] ?? ""])));
       }}
@@ -64,6 +68,9 @@ function LeadForm({ lead, lookups, onClose }: { lead?: any; lookups: Lookups; on
       <Field label="Origem" col={6}><select className="form-select" {...f.bind("source_id")}><Options items={byName(lookups.sources)} blank={false} /></select></Field>
       <Field label="ID origem" col={6}>{input("source_lead_id")}</Field>
       <Field label="Status" col={6}><select className="form-select" {...f.bind("status_id")}><Options items={byName(lookups.statuses)} /></select></Field>
+      {lostStatus && (
+        <Field label="Motivo da perda">{input("lost_reason", { required: true, maxLength: 255 })}</Field>
+      )}
       <Field label="Temperatura" col={6}>
         <select className="form-select" {...f.bind("temperature")}>
           <Options blank={false} items={Object.entries(TEMPERATURES).map(([id, t]) => ({ id, label: t.label }))} />

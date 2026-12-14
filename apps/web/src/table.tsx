@@ -1,6 +1,7 @@
 /** Substitui o appTable do legado: busca, ordenação, paginação, atualizar, Excel (CSV) e impressão. */
 import { useMemo, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Download, Printer, RefreshCw } from "lucide-react";
+import { useAbilities } from "./session";
 
 export interface Column<T> {
   title: string;
@@ -46,6 +47,7 @@ export function DataTable<T extends Record<string, any>>({ columns, rows, rowKey
   const [order, setOrder] = useState<{ column: number; direction: 1 | -1 } | null>(null);
   const [size, setSize] = useState(25);
   const [page, setPage] = useState(0);
+  const mayExport = useAbilities().exportData;
 
   const filtered = useMemo(() => {
     let list = rows ?? [];
@@ -87,7 +89,7 @@ export function DataTable<T extends Record<string, any>>({ columns, rows, rowKey
         {onRefresh && <button type="button" className="btn btn-default" title="Atualizar" aria-label="Atualizar" onClick={onRefresh}><RefreshCw size={16} /></button>}
         {exportName && (
           <>
-            <button type="button" className="btn btn-default" onClick={exportCsv}><Download size={16} /> Excel</button>
+            {mayExport && <button type="button" className="btn btn-default" onClick={exportCsv}><Download size={16} /> Excel</button>}
             <button type="button" className="btn btn-default" onClick={() => window.print()}><Printer size={16} /> Imprimir</button>
           </>
         )}

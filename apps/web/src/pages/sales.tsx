@@ -1,6 +1,6 @@
 /** lista_sales, modal_sale, implantation_checklist e modal_commission_generation. */
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, CircleCheck, CirclePlus, CircleX, DollarSign, Eye, List, Pencil, RefreshCw, Repeat, Search, Upload } from "lucide-react";
 import {
@@ -45,7 +45,7 @@ function ChecklistRow({ item, onSaved }: { item: any; onSaved: (data: any) => vo
   );
 }
 
-function Checklist({ saleId }: { saleId: number }) {
+export function Checklist({ saleId }: { saleId: number }) {
   const queryClient = useQueryClient();
   const list = useFresh<{ items: any[]; progress: { completed: number; total: number } }>(`/sales/${saleId}/checklist`);
   if (!list.data) return <div className="text-off">Carregando…</div>;
@@ -139,6 +139,7 @@ export function SaleModal({ id, leadId, onClose }: { id?: number; leadId?: numbe
 
 function SaleForm({ title, data, leadId, lookups, onClose }: { title: string; data: { sale: any; lead: any; client: any }; leadId?: number; lookups: Lookups; onClose: () => void }) {
   const { me } = useSession();
+  const navigate = useNavigate();
   const sale = data.sale ?? {};
   const [lead, setLead] = useState<LeadHit | null>(leadHit(data.lead));
   const [client, setClient] = useState<ClientHit | null>(clientHit(data.client));
@@ -191,16 +192,19 @@ function SaleForm({ title, data, leadId, lookups, onClose }: { title: string; da
       size="xl"
       readOnly={!me.abilities.manageSales}
       onClose={onClose}
-      onSubmit={() =>
-        post("/sales", {
+      onSubmit={async () => {
+        const result = await post("/sales", {
           ...f.values,
           id: sale.id,
           quote_id: sale.quote_id,
           quote_option_id: sale.quote_option_id,
           lead_id: lead?.id ?? leadId ?? "",
           client_id: client?.id ?? "",
-        })
-      }
+        });
+        // Converter uma oportunidade abre a venda que acabou de nascer.
+        if (leadId && !sale.id) navigate(`/green_crm/sales/${result.id}`);
+        return result;
+      }}
     >
       <div className="col-12 mb-3">
         <span className="d-block mb-1">Buscar lead</span>
@@ -230,6 +234,7 @@ function SaleForm({ title, data, leadId, lookups, onClose }: { title: string; da
       <Field label="Data de implantacao" col={6}>{input("implantation_date", { type: "date" })}</Field>
       <Field label="Fidelidade ate" col={6}>{input("fidelity_until", { type: "date" })}</Field>
       <Field label="Contrato/proposta">{input("contract_number")}</Field>
+      {me.abilities.viewCommissions && (<>
       <Field label="Grade de comissão" col={9} hint="Ao salvar, gera as parcelas previstas pela versão vigente na data da venda.">
         <select
           className="form-select"
@@ -259,6 +264,7 @@ function SaleForm({ title, data, leadId, lookups, onClose }: { title: string; da
       )}
       <Field label="Bônus manual" col={6}>{input("bonus_amount", { placeholder: "R$ 0,00", inputMode: "decimal" })}</Field>
       <Field label="Multiplicador manual" col={6}>{input("total_commission_multiplier", { placeholder: "Use só sem grade" })}</Field>
+      </>)}
       <Field label="Status" col={6}><select className="form-select" {...f.bind("status")}><Options blank={false} items={Object.keys(SALE_STATUSES).map((s) => ({ id: s, label: s }))} /></select></Field>
       <Field label="Implantacao" col={6}><select className="form-select" {...f.bind("implantation_status")}><Options blank={false} items={IMPLANTATION_OPTIONS} /></select></Field>
       <Field label="Observacoes"><textarea className="form-control" rows={3} {...f.bind("notes")} /></Field>
@@ -381,7 +387,7 @@ export function SalesPage() {
   const badge = (map: Record<string, { label: string; badge: string }>, value: string) => <Badge className={map[value]?.badge ?? "bg-secondary"}>{map[value]?.label ?? value}</Badge>;
 
   const columns: Column<any>[] = [
-    { title: "Código", value: (s) => s.sale_code || s.id, sort: (s) => s.id },
+    { title: "Código", value: (s) => s.sale_code || s.id, sort: (s) => s.id, cell: (s) => <Link to={`/green_crm/sales/${s.id}`}>{s.sale_code || s.id}</Link> },
     { title: "Cliente", value: (s) => s.client_name },
     { title: "Lead", value: (s) => (s.lead_id ? s.lead_code || `GREEN-${s.lead_id}` : "-"), cell: (s) => (s.lead_id ? <Link to={`/green_crm/lead/${s.lead_id}`}>{s.lead_code || `GREEN-${s.lead_id}`}</Link> : "-") },
     { title: "Operadora", value: (s) => s.operator_name },
@@ -401,7 +407,7 @@ export function SalesPage() {
         <div className="green-crm-action-group">
           <IconButton title={me.abilities.manageSales ? "Editar venda" : "Ver venda"} onClick={() => modal((close) => <SaleModal id={s.id} onClose={close} />)}>{me.abilities.manageSales ? <Pencil size={16} /> : <Eye size={16} />}</IconButton>
           {me.abilities.manageCommissions && <IconButton title="Gerar comissões" onClick={() => modal((close) => <CommissionGenerationModal saleId={s.id} onClose={close} />)}><DollarSign size={16} /></IconButton>}
-          <Link className="btn btn-default btn-sm" title="Ver comissões" aria-label="Ver comissões" to={`/green_crm/commissions?sale_id=${s.id}`}><List size={16} /></Link>
+          {me.abilities.viewCommissions && <Link className="btn btn-default btn-sm" title="Ver comissões" aria-label="Ver comissões" to={`/green_crm/commissions?sale_id=${s.id}`}><List size={16} /></Link>}
           {!!s.commission_grade_id && me.abilities.recalculateCommissions && (
             <IconButton
               title="Recalcular comissão (preserva recebidas)"

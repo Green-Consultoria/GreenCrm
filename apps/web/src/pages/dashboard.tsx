@@ -107,7 +107,7 @@ export function DashboardPage() {
   const { me } = useSession();
   const [params, setParams] = useSearchParams();
   const current = Object.fromEntries(FILTERS.map((k) => [k, params.get(k) ?? ""]));
-  const board = useApi<{ data: Record<string, any>; blocks: Record<string, any[]> }>(`/dashboard${qs(current)}`);
+  const board = useApi<{ data: Record<string, any>; blocks: Record<string, any[]>; access: { commissions: boolean; meta: boolean } }>(`/dashboard${qs(current)}`);
 
   return (
     <Page
@@ -127,10 +127,13 @@ export function DashboardPage() {
         <FilterPanel key={params.toString()} current={current} onApply={(values) => setParams(new URLSearchParams(Object.entries(values).filter(([, v]) => v)))} />
         <div className="text-off small mb-2">O período considera a criação dos leads, a data das vendas e o vencimento de comissões e tarefas.</div>
         <Loading query={board}>
-          {({ data, blocks }) => (
+          {({ data, blocks, access }) => (
             <>
               <div className="row">
-                {CARDS.map(([key, label, icon, color, kind]) => <KpiCard key={key} label={label} icon={icon} color={color} value={format(data[key], kind)} />)}
+                {/* Indicador que a pessoa não pode ver some, em vez de aparecer zerado. */}
+                {CARDS.filter(([key]) => (access.commissions || !key.startsWith("commission_")) && (access.meta || !key.startsWith("meta_"))).map(([key, label, icon, color, kind]) => (
+                  <KpiCard key={key} label={label} icon={icon} color={color} value={format(data[key], kind)} />
+                ))}
               </div>
               <div className="row mt-3">
                 <Block title="Leads por status" rows={blocks.funnel_by_status!} empty="Nenhum lead no periodo." columns={[
@@ -146,22 +149,26 @@ export function DashboardPage() {
                   { head: "Vendas", end: true, cell: (r) => r.total_sales },
                   { head: "Valor", end: true, cell: (r) => formatMoney(r.total_value) },
                 ]} />
-                <Block title="Comissão por competência" rows={blocks.commission_by_competence!} empty="Nenhuma comissao no filtro." columns={[
-                  { head: "Competencia", cell: (r) => (r.due_year ? `${String(r.due_month).padStart(2, "0")}/${r.due_year}` : "Anteriores") },
-                  { head: "Prevista", end: true, cell: (r) => formatMoney(r.expected_amount) },
-                  { head: "Recebida", end: true, cell: (r) => formatMoney(r.received_amount) },
-                ]} />
-                <Block title="Comissões por parceiro/grade" rows={blocks.commission_by_partner!} empty="Nenhuma comissao por parceiro." columns={[
-                  { head: "Grade", cell: (r) => r.label },
-                  { head: "Parceiro", cell: (r) => r.partner_name || "-" },
-                  { head: "Prevista", end: true, cell: (r) => formatMoney(r.expected_amount) },
-                  { head: "Recebida", end: true, cell: (r) => formatMoney(r.received_amount) },
-                ]} />
-                <Block title="Comissões por operadora" rows={blocks.commission_by_operator!} empty="Nenhuma comissao por operadora." columns={[
-                  { head: "Operadora", cell: (r) => r.label },
-                  { head: "Prevista", end: true, cell: (r) => formatMoney(r.expected_amount) },
-                  { head: "Recebida", end: true, cell: (r) => formatMoney(r.received_amount) },
-                ]} />
+                {access.commissions && (
+                  <>
+                  <Block title="Comissão por competência" rows={blocks.commission_by_competence!} empty="Nenhuma comissao no filtro." columns={[
+                    { head: "Competencia", cell: (r) => (r.due_year ? `${String(r.due_month).padStart(2, "0")}/${r.due_year}` : "Anteriores") },
+                    { head: "Prevista", end: true, cell: (r) => formatMoney(r.expected_amount) },
+                    { head: "Recebida", end: true, cell: (r) => formatMoney(r.received_amount) },
+                  ]} />
+                  <Block title="Comissões por parceiro/grade" rows={blocks.commission_by_partner!} empty="Nenhuma comissao por parceiro." columns={[
+                    { head: "Grade", cell: (r) => r.label },
+                    { head: "Parceiro", cell: (r) => r.partner_name || "-" },
+                    { head: "Prevista", end: true, cell: (r) => formatMoney(r.expected_amount) },
+                    { head: "Recebida", end: true, cell: (r) => formatMoney(r.received_amount) },
+                  ]} />
+                  <Block title="Comissões por operadora" rows={blocks.commission_by_operator!} empty="Nenhuma comissao por operadora." columns={[
+                    { head: "Operadora", cell: (r) => r.label },
+                    { head: "Prevista", end: true, cell: (r) => formatMoney(r.expected_amount) },
+                    { head: "Recebida", end: true, cell: (r) => formatMoney(r.received_amount) },
+                  ]} />
+                  </>
+                )}
                 <Block title="Implantações pendentes" rows={blocks.pending_implantations!} empty="Nenhuma implantacao pendente." columns={[
                   { head: "Venda", cell: (r) => r.sale_code || `SALE-${r.id}` },
                   { head: "Cliente", cell: (r) => r.client_name },

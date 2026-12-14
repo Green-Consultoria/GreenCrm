@@ -224,6 +224,34 @@ export const useApi = <T = any,>(path: string, enabled = true) => useQuery<T>({ 
 /** Para formulários: sem cache, para nunca abrir a edição com dados anteriores a uma gravação. */
 export const useFresh = <T = any,>(path: string, enabled = true) => useQuery<T>({ queryKey: [path, "form"], queryFn: () => api<T>(path), enabled, gcTime: 0 });
 
+// ---- Campos de consulta ----
+
+export const show = (v: unknown) => (v === null || v === undefined || v === "" ? "-" : String(v));
+
+export function Grid({ items }: { items: [string, ReactNode][] }) {
+  return (
+    <div className="green-lead-detail-grid">
+      {items.map(([label, value]) => (
+        <div key={label} className="green-lead-field"><span>{label}</span><strong>{value}</strong></div>
+      ))}
+    </div>
+  );
+}
+
+export function SimpleTable({ head, rows, empty }: { head: string[]; rows: { key: number; cells: ReactNode[] }[]; empty: string }) {
+  return (
+    <div className="table-responsive">
+      <table className="table table-bordered green-crm-table green-simple-table">
+        <thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
+        <tbody>
+          {rows.map((row) => <tr key={row.key}>{row.cells.map((cell, i) => <td key={i} data-green-label={head[i]}>{cell}</td>)}</tr>)}
+          {!rows.length && <tr><td colSpan={head.length} className="text-center text-off">{empty}</td></tr>}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export interface Lookups {
   statuses: any[];
   sources: any[];

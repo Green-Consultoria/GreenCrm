@@ -1,45 +1,20 @@
 /** ficha_lead.php: cabeçalho com ações e as 11 abas na ordem original. */
 import type { ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { ArrowLeft, Calendar, CirclePlus, CircleCheck, FileText, Mail, MessageCircle, Pencil, Phone, ShoppingCart, Trash2, User } from "lucide-react";
-import { formatDate, formatDocument, formatMoney, MONTH_NAMES } from "@green/domain";
+import { ArrowLeft, ArrowRightLeft, Calendar, CirclePlus, CircleCheck, FileText, Mail, MessageCircle, Pencil, Phone, ShoppingCart, Trash2, User } from "lucide-react";
+import { formatDate, formatDocument, formatMoney, IMPLANTATION_STATUSES, MONTH_NAMES } from "@green/domain";
 import { del, post } from "../api";
 import { useAbilities } from "../session";
-import { IconButton, Loading, StatusBadge, TemperatureBadge, useAction, useApi, useModal } from "../ui";
+import { Grid, IconButton, Loading, show, SimpleTable, StatusBadge, TemperatureBadge, useAction, useApi, useModal } from "../ui";
 import { ContactModal, InteractionModal, LeadModal, LeadTaskModal, LifeModal } from "./lead-modals";
 import { QuoteModal } from "./quotes";
 import { SaleModal } from "./sales";
+import { TransferModal } from "./transfer-modal";
 
 const TABS = [
   ["summary", "Resumo"], ["client", "Dados do cliente"], ["contacts", "Contatos"], ["lives", "Vidas"], ["needs", "Necessidade / plano atual"],
   ["quotes", "Cotações"], ["sales", "Vendas"], ["commissions", "Comissões"], ["history", "Histórico"], ["tasks", "Tarefas"], ["audit", "Auditoria"],
 ] as const;
-
-const show = (v: unknown) => (v === null || v === undefined || v === "" ? "-" : String(v));
-
-function Grid({ items }: { items: [string, ReactNode][] }) {
-  return (
-    <div className="green-lead-detail-grid">
-      {items.map(([label, value]) => (
-        <div key={label} className="green-lead-field"><span>{label}</span><strong>{value}</strong></div>
-      ))}
-    </div>
-  );
-}
-
-function SimpleTable({ head, rows, empty }: { head: string[]; rows: { key: number; cells: ReactNode[] }[]; empty: string }) {
-  return (
-    <div className="table-responsive">
-      <table className="table table-bordered green-crm-table green-simple-table">
-        <thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
-        <tbody>
-          {rows.map((row) => <tr key={row.key}>{row.cells.map((cell, i) => <td key={i} data-green-label={head[i]}>{cell}</td>)}</tr>)}
-          {!rows.length && <tr><td colSpan={head.length} className="text-center text-off">{empty}</td></tr>}
-        </tbody>
-      </table>
-    </div>
-  );
-}
 
 export function LeadRecordPage() {
   const id = Number(useParams().id);
@@ -53,7 +28,9 @@ export function LeadRecordPage() {
   return (
     <Loading query={record}>
       {(data) => {
-        const { lead, client, contacts, lives, quotes, sales, commissions, interactions, tasks, audit } = data;
+        const { lead, client, contacts, lives, quotes, sales, commissions, interactions, tasks, audit, access } = data;
+        // Só as abas cujo conteúdo a pessoa pode ver.
+        const tabs = TABS.filter(([key]) => (key === "commissions" ? access.commissions : key === "audit" ? access.audit : key === "sales" ? access.sales : true));
         const phone = lead.phone_normalized || lead.phone_original || "";
         const document = formatDocument(lead.document_number, lead.document_type);
         const renewal = MONTH_NAMES[Number(lead.renewal_month)] || lead.renewal_month;
@@ -74,7 +51,7 @@ export function LeadRecordPage() {
                   <div>
                     <div className="green-lead-title">{lead.client_name}</div>
                     <div className="green-lead-subtitle">
-                      <span><User size={14} />{show(lead.owner_name)}</span>
+                      <span><User size={14} />{lead.owner_name || "Sem responsável (na triagem)"}</span>
                       <span><Phone size={14} />{show(phone)}</span>
                       <span><Mail size={14} />{show(lead.email)}</span>
                     </div>
@@ -188,8 +165,8 @@ export function LeadRecordPage() {
                 empty="Nenhuma venda vinculada."
                 rows={sales.map((s: any) => ({
                   key: s.id,
-                  cells: [s.sale_code || s.id, formatDate(s.sale_date), show(s.operator_name), show(s.plan_registered_name || s.plan_name), formatMoney(s.sale_value),
-                    show(s.implantation_status), formatDate(s.fidelity_until), <StatusBadge status={s.status} />],
+                  cells: [<Link to={`/green_crm/sales/${s.id}`}>{s.sale_code || s.id}</Link>, formatDate(s.sale_date), show(s.operator_name), show(s.plan_registered_name || s.plan_name), formatMoney(s.sale_value),
+                    show(IMPLANTATION_STATUSES[s.implantation_status as keyof typeof IMPLANTATION_STATUSES]?.label ?? s.implantation_status), formatDate(s.fidelity_until), <StatusBadge status={s.status} />],
                 }))}
               />
             </>
@@ -251,6 +228,11 @@ export function LeadRecordPage() {
               <h1>{lead.client_name}</h1>
               <div className="green-crm-title-actions">
                 <Link className="btn btn-default" to="/green_crm/leads" title="Voltar para leads"><ArrowLeft size={16} /> Leads</Link>
+                {may.transferLeads && (
+                  <button type="button" className="btn btn-default" onClick={open((close) => <TransferModal leadId={id} onClose={close} />)}>
+                    <ArrowRightLeft size={16} /> {lead.owner_id ? "Transferir" : "Distribuir"}
+                  </button>
+                )}
                 {may.manageLeads && <button type="button" className="btn btn-default" onClick={open((close) => <LeadModal id={id} onClose={close} />)}><Pencil size={16} /> Editar lead</button>}
                 {may.manageSales && <button type="button" className="btn btn-default" onClick={newQuote}><FileText size={16} /> Nova cotação</button>}
                 {may.manageLeads && <button type="button" className="btn btn-default" onClick={newInteraction}><MessageCircle size={16} /> Registrar interação</button>}
@@ -259,7 +241,7 @@ export function LeadRecordPage() {
               </div>
             </header>
             <ul className="nav nav-tabs green-lead-tabs" role="tablist">
-              {TABS.map(([key, label]) => (
+              {tabs.map(([key, label]) => (
                 <li key={key} className="nav-item">
                   <button type="button" role="tab" aria-selected={tab === key} className={`nav-link ${tab === key ? "active" : ""}`} onClick={() => setSearch({ aba: key }, { replace: true })}>
                     {label}
@@ -267,7 +249,7 @@ export function LeadRecordPage() {
                 </li>
               ))}
             </ul>
-            <div className="green-crm-content-panel" role="tabpanel">{panels[tab] ?? panels.summary}</div>
+            <div className="green-crm-content-panel" role="tabpanel">{(tabs.some(([key]) => key === tab) && panels[tab]) || panels.summary}</div>
           </div>
         );
       }}
