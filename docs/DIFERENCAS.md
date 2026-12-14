@@ -46,5 +46,10 @@ Referência: revisão em `referencia/REVISAO`. "Corrigido" = o novo se comporta 
 | D-039 | Corrigido (F08) | Salvar venda cancelada marca o lead como vendido. | Só venda não cancelada marca. |
 | D-040 | Mudança necessária | A lista de leads traz tudo de uma vez. | Vem em páginas de 25 do servidor. "Excel" exporta o recorte inteiro (até 10.000 linhas) e fica registrado; "Imprimir" imprime a página atual. |
 | D-041 | Mudança visual (plano de produto) | Tema escuro. | Tema claro com o verde institucional. |
+| D-042 | Corrigido (F14) | Excluir a oportunidade não trata tarefas nem vendas ligadas. | Mostra o impacto e pede o destino das tarefas abertas (cancelar ou manter como gerais). O histórico abre a pedido, só para quem vê a auditoria; a venda continua nos reajustes. |
+| D-043 | Mudança de regra | A venda grava a cotação informada no pedido; a cotação muda de oportunidade a qualquer momento. | Só a cotação da própria oportunidade, visível a quem salva, com uma venda ativa por vez. Aceita ou convertida não muda de oportunidade; a de oportunidade excluída não é gravada. |
+| D-044 | Corrigido (F02) | A fila da Meta mostra o número da ficha a quem não pode abri-la. | Mostra só que há vínculo. |
+| D-045 | Mudança de tela (plano de produto) | Usuários, papéis e equipes em telas do RISE. | Uma tela com abas e histórico. Mudança de acesso, de cargo em uso e encerramento de sessões pedem confirmação; o último administrador ativo não pode ser rebaixado. |
+| D-046 | Acréscimo | Mudança de acesso aparece no próximo carregamento. | A tela aberta confere o acesso ao voltar ao foco e descarta o que tinha carregado. |
 
 Outros comportamentos herdados que pedem decisão estão em [AUDITORIA.md](AUDITORIA.md).

@@ -67,17 +67,17 @@
     "id": "G09",
     "fase": "01",
     "nome": "Expandir para todo o CRM",
-    "estado": "em_curso",
-    "evidencia": "docs/evolucao/COBERTURA.md",
-    "proxima_acao": "Testar cada rota por ação e alcance, atualizar ROTAS.csv e travar a correspondência com ACCESS."
+    "estado": "validado",
+    "evidencia": "docs/evolucao/G09.md",
+    "proxima_acao": "Filtrar os nomes de /api/lookups por equipe, se o negócio pedir."
   },
   {
     "id": "G10",
     "fase": "01",
     "nome": "Redesenhar Usuários e acessos",
-    "estado": "em_curso",
-    "evidencia": "docs/evolucao/COBERTURA.md",
-    "proxima_acao": "Abas Pessoas, Cargos, Equipes e Histórico; confirmação em operação sensível."
+    "estado": "validado",
+    "evidencia": "docs/evolucao/G10.md",
+    "proxima_acao": ""
   },
   {
     "id": "G11",
@@ -91,9 +91,9 @@
     "id": "G12",
     "fase": "01",
     "nome": "Proteger dados privados",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_revisao",
+    "evidencia": "docs/evolucao/G12.md",
+    "proxima_acao": "Homologar revogação, recuperação e MFA no Supabase."
   },
   {
     "id": "G13",

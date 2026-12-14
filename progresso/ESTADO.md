@@ -4,6 +4,11 @@
 Estados por item: Green_Proxima_Fase/andamento.json. Evidências: docs/evolucao/. A migração (224 itens) segue
 como regressão.
 
+### Passo 3 da execução (G09–G12): feito localmente
+- Código em e6a2fc5. Matriz de rotas (119 autenticadas, 5 públicas), F02, F14, F16, abas de acessos.
+- Validados: G09, G10, G11. Em revisão: G12 (falta homologar no Supabase). Ver docs/evolucao/G09.md, G10.md, G12.md.
+- Último comando: vitest 310 aprovados, navegador 84, lint e typecheck certos.
+
 ### Primeira entrega (G01–G08 e parte de G13, G15, G17): feita localmente
 - Código em f57cb4f. Commits: cae2113, 6b158aa, c165153, 2173705, 36cdbef, 0b1231b, bde29f5, f57cb4f.
 - Último comando: clone limpo em f57cb4f, vitest 289 aprovados e 1 pulado; lint, typecheck e build certos.
@@ -12,9 +17,9 @@ como regressão.
 - Falha atual: nenhuma conhecida.
 
 ## Próxima ação
-EXECUCAO.md, passo 3 (G09–G12): revisar ROTAS.csv contra apps/api/src/access.ts, teste da correspondência
-exata, inventário das rotas públicas (login, webhook, saúde, config) e teste de cada rota permitido e negado.
-Depois F02, F14 e F16.
+
+EXECUCAO.md, passo 4 (G13–G19, com a paginação do G39): conferir o que falta em cada item de ENTREGAS.md, começando
+pelo login e sessão (G14) e pela navegação por função (G15).
 
 ## Decisões reversíveis da fase 3
 1. Alcance por domínio (carteira, vendas, financeiro): nenhum, próprios, equipes gerenciadas, todos. Cargo,
@@ -24,6 +29,9 @@ Depois F02, F14 e F16.
 4. Sem alcance de carteira, a venda sai sem observações comerciais.
 5. Usuário novo sem cargo, pela tela, começa com "próprios" em carteira e vendas (visível no formulário).
 6. "Excel" da lista de leads passa pelo servidor e fica registrado; nas outras listas continua no navegador.
+7. Excluída continua respondendo "não encontrada"; o histórico é pedido explícito de quem vê a auditoria.
+8. Tarefa desvinculada de oportunidade excluída vira tarefa geral do mesmo responsável.
+9. Copiar e revelar senha continuam numa permissão só.
 
 ## Bloqueios
 G44–G49 precisam de ambientes e decisões; G50–G53 não foram iniciados. Nada foi publicado.
