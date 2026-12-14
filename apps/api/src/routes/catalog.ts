@@ -1,12 +1,14 @@
 import type { FastifyInstance } from "fastify";
 import { catalog, grades, listMembers, type Database } from "@green/db";
+import { can } from "@green/domain";
 import { body, saved } from "./util";
 
 /** R108–R119. Como no PHP, as configurações exigem apenas usuário da equipe. */
 export function catalogRoutes(app: FastifyInstance, db: Database) {
-  app.get("/lookups", async () => {
+  app.get("/lookups", async (r) => {
     const [statuses, sources, operators, plans, members, commissionGrades] = await Promise.all([
-      catalog.listStatuses(db), catalog.listSources(db), catalog.listOperators(db), catalog.listPlans(db), listMembers(db), grades.gradeOptions(db),
+      catalog.listStatuses(db), catalog.listSources(db), catalog.listOperators(db), catalog.listPlans(db), listMembers(db),
+      can(r.user, "green_crm_view_commissions") ? grades.gradeOptions(db) : [],
     ]);
     return { statuses, sources, operators, plans, members, grades: commissionGrades };
   });

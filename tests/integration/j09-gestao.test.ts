@@ -111,8 +111,8 @@ describe("J09 · anúncios", () => {
     expect((await admin.del(`/api/ads/ad/${ad}`)).body.message).toBe("Registro inválido.");
   });
 
-  it("consultar pede acesso ao CRM; gravar pede gerenciar configurações", async () => {
-    const viewer = await t.login({ email: "veanuncios@example.test", permissions: { green_crm_view: "1", green_crm_manage_settings: "" } });
+  it("consultar pede ver campanhas; gravar pede gerenciar configurações", async () => {
+    const viewer = await t.login({ email: "veanuncios@example.test", permissions: { green_crm_view: "1", green_crm_view_marketing: "1", green_crm_manage_settings: "" } });
     expect((await viewer.get("/api/ads/campaign")).status).toBe(200);
     expect((await viewer.post("/api/ads/campaign", { name: "Não pode" })).body.message).toBe("Sem permissão.");
     const denied = await t.login({ email: "semver@example.test" });

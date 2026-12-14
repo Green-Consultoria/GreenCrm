@@ -73,9 +73,9 @@ export async function webhookRoutes(app: FastifyInstance, db: Database, config: 
 export function metaRoutes(app: FastifyInstance, db: Database, config: Config) {
   const env = metaEnv(config as Record<string, unknown> as Record<string, string | undefined>);
   app.get("/meta/overview", async () => ({ ...(await meta.overview(db)), token_configured: !!env.accessToken }));
-  app.get("/meta/leads", async (r) => ({ data: await meta.listRaw(db, query(r)) }));
+  app.get("/meta/leads", async (r) => ({ data: await meta.listRaw(db, r.user, query(r)) }));
   app.get("/meta/leads/:id", async (r) => {
-    const lead = await meta.getRaw(db, param(r));
+    const lead = await meta.getRaw(db, r.user, param(r));
     if (!lead) throw notFound("Lead não encontrado.");
     return { data: lead };
   });

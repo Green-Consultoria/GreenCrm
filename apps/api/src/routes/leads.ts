@@ -1,33 +1,36 @@
 import type { FastifyInstance } from "fastify";
-import { leadRecord, leads, tasks, type Database } from "@green/db";
+import { leadRecord, leads, tasks, transfers, type Database } from "@green/db";
 import { body, done, param, query, saved } from "./util";
 
 /** R011–R026. */
 export function leadRoutes(app: FastifyInstance, db: Database) {
-  app.get("/leads", async (r) => ({ data: await leads.listLeads(db, query(r)) }));
-  app.get("/leads/:id", async (r) => leadRecord(db, param(r)));
-  app.get("/leads/:id/form", async (r) => ({ data: await leads.requireLead(db, param(r)) }));
+  app.get("/leads", async (r) => leads.pageLeads(db, r.user, query(r)));
+  app.get("/leads/:id", async (r) => leadRecord(db, r.user, param(r)));
+  app.get("/leads/:id/form", async (r) => ({ data: await leads.requireLead(db, r.user, param(r)) }));
   app.post("/leads", async (r) => {
     const input = body(r);
     delete input.owner_id; // o formulário do legado não altera o responsável
-    return saved(await leads.saveLead(db, input, r.user.id), "Lead salvo com sucesso.");
+    return saved(await leads.saveLead(db, r.user, input), "Lead salvo com sucesso.");
   });
   app.delete("/leads/:id", async (r) => {
-    await leads.deleteLead(db, param(r), r.user.id);
+    await leads.deleteLead(db, r.user, param(r));
     return done("Lead excluido.");
   });
 
-  app.post("/contacts", async (r) => saved(await leads.saveContact(db, body(r), r.user.id), "Contato salvo."));
+  app.get("/leads/:id/transfer", async (r) => transfers.preview(db, r.user, param(r)));
+  app.post("/leads/:id/transfer", async (r) => done("Oportunidade transferida.", await transfers.transfer(db, r.user, param(r), body(r))));
+
+  app.post("/contacts", async (r) => saved(await leads.saveContact(db, r.user, body(r)), "Contato salvo."));
   app.delete("/contacts/:id", async (r) => {
-    await leads.deleteContact(db, param(r), r.user.id);
+    await leads.deleteContact(db, r.user, param(r));
     return done("Contato removido.");
   });
 
-  app.post("/leads/:id/lives", async (r) => saved(await leads.saveLife(db, param(r), body(r), r.user.id), "Vida salva."));
-  app.post("/leads/:id/interactions", async (r) => saved(await leads.saveInteraction(db, param(r), body(r), r.user.id), "Interação registrada."));
-  app.post("/leads/:id/tasks", async (r) => saved(await leads.saveLeadTask(db, param(r), body(r), r.user.id), "Tarefa criada."));
+  app.post("/leads/:id/lives", async (r) => saved(await leads.saveLife(db, r.user, param(r), body(r)), "Vida salva."));
+  app.post("/leads/:id/interactions", async (r) => saved(await leads.saveInteraction(db, r.user, param(r), body(r)), "Interação registrada."));
+  app.post("/leads/:id/tasks", async (r) => saved(await leads.saveLeadTask(db, r.user, param(r), body(r)), "Tarefa criada."));
   app.post("/tasks/:id/complete", async (r) => {
-    await tasks.updateTaskStatus(db, param(r), "concluida", r.user.id, "task_completed");
+    await tasks.updateTaskStatus(db, r.user, param(r), "concluida", "task_completed");
     return done("Tarefa concluida.");
   });
 }

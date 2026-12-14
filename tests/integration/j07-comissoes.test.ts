@@ -60,7 +60,7 @@ describe("J07 · baixas, recálculo, ajuste, estorno e cancelamento", () => {
   });
 
   it("recalcular exige permissão estrita e preserva o que já foi recebido", async () => {
-    const staff = await t.login({ email: "semrecalculo@example.test", permissions: {} });
+    const staff = await t.login({ email: "semrecalculo@example.test", permissions: { green_crm_view_commissions: "1" } });
     const denied = await staff.post(`/api/sales/${saleId}/recalculate`);
     expect(denied.status).toBe(403);
     expect(denied.body.message).toBe("Sem permissão para recalcular comissões.");

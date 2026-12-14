@@ -1,74 +1,79 @@
 import type { FastifyInstance } from "fastify";
-import { commissions, queries, quotes, sales, type Database } from "@green/db";
+import { commissions, notFound, queries, quotes, sales, scope, type Database } from "@green/db";
 import { can, toInt } from "@green/domain";
 import { body, done, param, query, saved } from "./util";
 
 /** R027–R029, R034–R066. Permissões em ../access.ts. */
 export function commerceRoutes(app: FastifyInstance, db: Database) {
   // Cotações
-  app.get("/quotes", async (r) => ({ data: await queries.listQuotes(db, { status: query(r).status }) }));
-  app.get("/quotes/:id", async (r) => quotes.quoteComparison(db, param(r)));
-  app.post("/quotes", async (r) => saved(await quotes.saveQuote(db, body(r), r.user.id), "Cotacao salva."));
-  app.get("/quote-options/:id", async (r) => ({ data: await quotes.getOption(db, param(r)) }));
-  app.post("/quote-options", async (r) => saved(await quotes.saveOption(db, body(r), r.user.id), "Opcao salva."));
+  app.get("/quotes", async (r) => ({ data: await queries.listQuotes(db, r.user, { status: query(r).status }) }));
+  app.get("/quotes/:id", async (r) => quotes.quoteComparison(db, r.user, param(r)));
+  app.post("/quotes", async (r) => saved(await quotes.saveQuote(db, r.user, body(r)), "Cotacao salva."));
+  app.get("/quote-options/:id", async (r) => ({ data: await quotes.getOption(db, r.user, param(r)) }));
+  app.post("/quote-options", async (r) => saved(await quotes.saveOption(db, r.user, body(r)), "Opcao salva."));
   app.delete("/quote-options/:id", async (r) => {
-    await quotes.deleteOption(db, param(r), r.user.id);
+    await quotes.deleteOption(db, r.user, param(r));
     return done("Opcao excluida.");
   });
   app.post("/quote-options/:id/select", async (r) => {
-    await quotes.selectOption(db, param(r));
+    await quotes.selectOption(db, r.user, param(r));
     return done("Opcao selecionada.");
   });
   app.post("/quotes/:id/send", async (r) => {
-    await quotes.markAsSent(db, param(r));
+    await quotes.markAsSent(db, r.user, param(r));
     return done("Proposta marcada como enviada.");
   });
   app.post("/quotes/:id/accept", async (r) => {
-    await quotes.acceptQuote(db, param(r), toInt(body(r).option_id), r.user.id);
+    await quotes.acceptQuote(db, r.user, param(r), toInt(body(r).option_id));
     return done("Cotação aceita. Converta a opção selecionada em venda.");
   });
   app.post("/quotes/:id/convert", async (r) =>
-    saved(await quotes.convertToSale(db, param(r), r.user.id), "Venda criada a partir da opcao selecionada. Abra a venda para selecionar a grade e gerar a comissão."));
+    saved(await quotes.convertToSale(db, r.user, param(r)), "Venda criada. Implantação pendente; a comissão aguarda a escolha da grade."));
 
   // Vendas
-  app.get("/sales", async (r) => ({ data: await queries.listSales(db, query(r)) }));
-  app.get("/sales/form", async (r) => sales.saleForm(db, query(r)));
-  app.route({ method: ["GET", "POST"], url: "/sales/search-leads", handler: async (r) => sales.searchLeads(db, body(r).q || query(r).q) });
-  app.route({ method: ["GET", "POST"], url: "/sales/search-clients", handler: async (r) => sales.searchClients(db, body(r).q || query(r).q) });
+  app.get("/sales", async (r) => ({ data: await queries.listSales(db, r.user, query(r)) }));
+  app.get("/sales/:id", async (r) => sales.saleRecord(db, r.user, param(r)));
+  app.get("/sales/form", async (r) => sales.saleForm(db, r.user, query(r)));
+  app.route({ method: ["GET", "POST"], url: "/sales/search-leads", handler: async (r) => sales.searchLeads(db, r.user, body(r).q || query(r).q) });
+  app.route({ method: ["GET", "POST"], url: "/sales/search-clients", handler: async (r) => sales.searchClients(db, r.user, body(r).q || query(r).q) });
   app.post("/sales", async (r) => {
-    const result = await sales.saveSale(db, body(r), r.user.id, { canRecalculate: can(r.user, "green_crm_recalculate_commissions") });
+    const result = await sales.saveSale(db, r.user, body(r), { canRecalculate: can(r.user, "green_crm_recalculate_commissions") });
     return saved(result.id, result.message);
   });
-  app.post("/sales/:id/cancel", async (r) => done(await sales.cancelSale(db, param(r), r.user.id)));
+  app.post("/sales/:id/cancel", async (r) => done(await sales.cancelSale(db, r.user, param(r))));
   app.post("/sales/preview-commission", async (r) => ({ success: true, ...(await sales.previewCommission(db, body(r))) }));
-  app.post("/sales/:id/recalculate", async (r) => done(await sales.recalculateCommission(db, param(r), r.user.id)));
-  app.get("/sales/:id/checklist", async (r) => sales.checklist(db, param(r), r.user.id));
+  app.post("/sales/:id/recalculate", async (r) => done(await sales.recalculateCommission(db, r.user, param(r))));
+  app.get("/sales/:id/checklist", async (r) => sales.checklist(db, r.user, param(r)));
   app.post("/checklist/:id", async (r) => {
     const input = body(r);
-    const saleId = await sales.updateChecklistItem(db, param(r), input.status, input.notes, r.user.id);
-    return done("Checklist atualizado.", await sales.checklist(db, saleId, r.user.id));
+    const saleId = await sales.updateChecklistItem(db, r.user, param(r), input.status, input.notes);
+    return done("Checklist atualizado.", await sales.checklist(db, r.user, saleId));
   });
 
   // Comissões
-  app.get("/commissions", async (r) => ({ data: await commissions.listInstallments(db, query(r)) }));
-  app.get("/commissions/summary", async (r) => ({ success: true, data: await commissions.totals(db, query(r)) }));
-  app.get("/sales/:id/commissions", async (r) => ({
-    sale: await sales.getSale(db, param(r)),
-    installments: param(r) ? await commissions.listInstallments(db, { sale_id: param(r) }) : [],
-  }));
-  app.post("/commissions/generate", async (r) => done(await commissions.generateManual(db, body(r), r.user.id)));
-  app.get("/commissions/:id", async (r) => ({ data: await commissions.getInstallment(db, param(r)) }));
+  app.get("/commissions", async (r) => ({ data: await commissions.listInstallments(db, r.user, query(r)) }));
+  app.get("/commissions/summary", async (r) => ({ success: true, data: await commissions.totals(db, r.user, query(r)) }));
+  app.get("/sales/:id/commissions", async (r) => {
+    const sale = await scope.guardFinance(db, r.user, param(r));
+    return { sale: await sales.getSale(db, r.user, sale.id), installments: await commissions.listInstallments(db, r.user, { sale_id: sale.id }) };
+  });
+  app.post("/commissions/generate", async (r) => done(await commissions.generateManual(db, r.user, body(r))));
+  app.get("/commissions/:id", async (r) => {
+    const installment = await commissions.getInstallment(db, r.user, param(r));
+    if (!installment) throw notFound("Parcela inválida.");
+    return { data: installment };
+  });
   app.post("/commissions/:id/payment", async (r) => {
-    await commissions.registerPayment(db, { ...body(r), id: param(r) }, r.user.id);
+    await commissions.registerPayment(db, r.user, { ...body(r), id: param(r) });
     return done("Baixa registrada.");
   });
   app.post("/commissions/:id/cancel", async (r) => {
-    await commissions.cancelInstallment(db, param(r), body(r).notes, r.user.id);
+    await commissions.cancelInstallment(db, r.user, param(r), body(r).notes);
     return done("Comissao cancelada.");
   });
   app.post("/commissions/:id/reverse", async (r) => {
-    await commissions.reverseInstallment(db, param(r), body(r).notes, r.user.id);
+    await commissions.reverseInstallment(db, r.user, param(r), body(r).notes);
     return done("Comissão estornada.");
   });
-  app.post("/commissions/adjustment", async (r) => saved(await commissions.createAdjustment(db, body(r), r.user.id), "Ajuste manual registrado."));
+  app.post("/commissions/adjustment", async (r) => saved(await commissions.createAdjustment(db, r.user, body(r)), "Ajuste manual registrado."));
 }

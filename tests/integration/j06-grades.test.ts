@@ -38,13 +38,14 @@ describe("J06 · grades, vigência e regras", () => {
   let firstSale: Awaited<ReturnType<typeof sell>>;
   let versionB = 0;
 
-  it("gerenciar exige a flag estrita; ver é da equipe", async () => {
-    const staff = await t.login({ email: "semflag@example.test", permissions: {} });
+  it("gerenciar exige a flag estrita; ver pede a permissão de ver comissões", async () => {
+    expect((await (await t.login({ email: "semvalores@example.test", permissions: {} })).get("/api/grades")).status).toBe(403);
+    const staff = await t.login({ email: "semflag@example.test", permissions: { green_crm_view_commissions: "1" } });
     expect((await staff.get("/api/grades")).status).toBe(200);
     const denied = await staff.post("/api/grades", { name: "X" });
     expect(denied.status).toBe(403);
     expect(denied.body.message).toBe("Sem permissão para gerenciar grades de comissão.");
-    const manager = await t.login({ email: "comflag@example.test", permissions: { green_crm_manage_commission_grades: "1" } });
+    const manager = await t.login({ email: "comflag@example.test", permissions: { green_crm_view_commissions: "1", green_crm_manage_commission_grades: "1" } });
     expect((await manager.post("/api/grades", { name: "Outra" })).status).toBe(200);
   });
 

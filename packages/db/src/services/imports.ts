@@ -7,6 +7,7 @@ import { audit } from "./audit";
 import { findOrCreateOperator, findOrCreatePlan } from "./catalog";
 import { generateForSale, today } from "./commissions";
 import { clientCode } from "./leads";
+import { teamOf } from "./scope";
 
 export const IMPORT_EXTENSIONS = ["xlsx", "xls", "csv"];
 const MAX_ROWS = 5000;
@@ -165,6 +166,7 @@ async function importRow(db: Db, row: PreviewRow, userId: number, year: string):
     implantation_date: row.implantation_date,
     fidelity_until: row.fidelity_until,
     consultant_id: userId,
+    team_id: await teamOf(db, userId),
     status: "Vendida",
     implantation_status: row.implantation_date ? "implantada" : "pendente",
     created_by: userId,

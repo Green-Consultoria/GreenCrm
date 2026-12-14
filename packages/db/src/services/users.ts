@@ -1,19 +1,19 @@
 /** Manutenção dos perfis da equipe: dados, cargo, exceções de permissão, situação, vínculo com o Auth e sessões. */
-import { ALL_PERMISSION_KEYS, effectivePermissions, grants, materializePermissions, toInt } from "@green/domain";
+import { ALL_PERMISSION_KEYS, effectivePermissions, grants, knownScopes, materializePermissions, toInt } from "@green/domain";
 import type { Db } from "../db";
 import { BusinessError, notFound } from "../errors";
 import { hashPassword } from "../users";
 import { audit, logChanges } from "./audit";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const AUDITED = ["first_name", "last_name", "email", "is_admin", "status", "role_id", "permissions", "auth_user_id"];
+const AUDITED = ["first_name", "last_name", "email", "is_admin", "status", "role_id", "permissions", "scopes", "auth_user_id"];
 const known = (keys: unknown[]) => keys.map(String).filter((k) => (ALL_PERMISSION_KEYS as string[]).includes(k));
 /** jsonb não preserva a ordem das chaves: compara sempre ordenado. */
 const canonical = (p: Record<string, unknown> | null) => JSON.stringify(Object.fromEntries(Object.entries(p ?? {}).sort()));
 
 export const listProfiles = (db: Db) =>
   db.query(
-    `select id, first_name, last_name, email, user_type, is_admin, status, role_id, permissions, auth_user_id
+    `select id, first_name, last_name, email, user_type, is_admin, status, role_id, permissions, scopes, scopes_inherited, auth_user_id
        from green.profiles where not deleted order by green.fold(first_name), green.fold(last_name), id`,
   );
 
@@ -40,6 +40,19 @@ async function nextPermissions(db: Db, input: Record<string, unknown>, old: Reco
   return keptPermissions(db, old, roleId);
 }
 
+/**
+ * Alcance gravado na pessoa. Informado, é o que vale (e deixa de ser "herdado"). Sem informar: fica como
+ * está; trocando de cargo passa a valer o do cargo novo; saindo do cargo, congela o que o cargo dava.
+ */
+async function nextScopes(db: Db, input: Record<string, unknown>, old: Record<string, any> | null, roleId: number | null) {
+  if (input.scopes && typeof input.scopes === "object") return { scopes: knownScopes(input.scopes), inherited: false };
+  const kept = { scopes: knownScopes(old?.scopes), inherited: !!old?.scopes_inherited };
+  if (!old || roleId === old.role_id) return kept;
+  if (roleId) return { scopes: {}, inherited: false };
+  const role = await db.one("select scopes from green.access_roles where id=$1 and not deleted", [old.role_id]);
+  return { scopes: { ...knownScopes(role?.scopes), ...kept.scopes }, inherited: false };
+}
+
 export async function saveProfile(database: Db, input: Record<string, unknown>, actorId: number): Promise<number> {
   return database.tx(async (db) => {
     const id = toInt(input.id);
@@ -63,6 +76,8 @@ export async function saveProfile(database: Db, input: Record<string, unknown>, 
     // Pedido sem o campo não mexe no cargo; campo vazio tira o cargo.
     const roleId = input.role_id === undefined ? (old?.role_id ?? null) : toInt(input.role_id) || null;
     if (roleId && !(await db.one("select 1 from green.access_roles where id=$1 and not deleted", [roleId]))) throw new BusinessError("Cargo inválido.");
+    const scopes = await nextScopes(db, input, old, roleId);
+    if (id === actorId && canonical(scopes.scopes) !== canonical(knownScopes(old!.scopes))) throw new BusinessError("Você não pode alterar o próprio alcance.", 403);
     const data = {
       first_name: firstName,
       last_name: String(input.last_name ?? "").trim(),
@@ -72,6 +87,8 @@ export async function saveProfile(database: Db, input: Record<string, unknown>, 
       auth_user_id: authUserId,
       role_id: roleId,
       permissions: canonical(await nextPermissions(db, input, old, roleId)),
+      scopes: canonical(scopes.scopes),
+      scopes_inherited: scopes.inherited,
     };
 
     let saveId = id;
@@ -87,7 +104,7 @@ export async function saveProfile(database: Db, input: Record<string, unknown>, 
       );
     }
 
-    const previous = old ? { ...old, permissions: canonical(old.permissions) } : {};
+    const previous = old ? { ...old, permissions: canonical(old.permissions), scopes: canonical(old.scopes) } : {};
     await logChanges(db, "user", saveId, previous, Object.fromEntries(AUDITED.map((k) => [k, data[k as keyof typeof data]])), actorId, id ? "user_updated" : "user_created");
     // Só o fato, nunca o valor: redefinir o acesso de outra pessoa precisa ficar rastreável (D-023).
     if (password) await audit(db, "user", saveId, "password_set", null, { password: "redefinida" }, actorId);

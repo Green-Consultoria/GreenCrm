@@ -222,7 +222,8 @@ describe("J11 · tela, sincronização e permissões", () => {
     const overview = (await admin.get("/api/meta/overview")).body;
     expect(overview).toMatchObject({ summary: { duplicated: 3 }, last_run: { status: "success" }, campaigns: ["Campanha Sintética"] });
     const raw = (await t.owner.one("select green_lead_id from green.meta_raw_leads where facebook_lead_id='3001'"))!;
-    expect((await t.owner.one("select owner_id from green.leads where id=$1", [raw.green_lead_id]))!.owner_id).toBe(admin.id);
+    // F01: quem sincroniza não vira responsável; a oportunidade espera a triagem, como no webhook.
+    expect(await t.owner.one("select owner_id, team_id, created_by from green.leads where id=$1", [raw.green_lead_id])).toEqual({ owner_id: null, team_id: null, created_by: admin.id });
     const since = Number(graph.requests.find((u) => u.searchParams.has("since"))!.searchParams.get("since"));
     expect(Math.round((Date.now() / 1000 - since) / 86400)).toBe(7);
   });

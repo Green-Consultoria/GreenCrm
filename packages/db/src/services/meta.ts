@@ -1,10 +1,12 @@
 /** Porte de Meta_lead_webhook_queue_service, Meta_lead_sync_service e dos modelos do plugin. */
-import { mapMetaLead, META_ID, metaNotes, parseDate, toInt, type MappedLead, type MetaLead, type WebhookEvent } from "@green/domain";
+import { can, mapMetaLead, META_ID, metaNotes, parseDate, toInt, type MappedLead, type MetaLead, type WebhookEvent } from "@green/domain";
 import { Where, type Database, type Db, type Row } from "../db";
 import { graphGet, graphUrl, MetaGraphError, type MetaEnv } from "../meta-graph";
 import { getSetting } from "../users";
 import { audit } from "./audit";
 import { addSystemInteraction, clientCode, leadCode, type Input } from "./leads";
+import { leadWhere } from "./scope";
+import type { Viewer } from "../viewer";
 
 export const SOURCE_TITLE = "Facebook Lead Ads";
 export const MAX_ATTEMPTS = 8;
@@ -211,7 +213,8 @@ export async function processLead(database: Database, lead: MetaLead, userId: nu
       } else {
         const now = new Date().toISOString();
         leadId = await db.insert("leads", {
-          ...tracking, region: m.region, notes, status_id: statusId, temperature: "quente", owner_id: userId || null,
+          // Webhook e sincronização deixam sem responsável: a distribuição é da triagem.
+          ...tracking, region: m.region, notes, status_id: statusId, temperature: "quente", owner_id: null,
           temperature_changed_at: now, status_changed_at: now, created_by: userId,
         });
         await db.update("leads", leadId, { lead_code: leadCode(leadId) });
@@ -310,35 +313,50 @@ export async function reprocessRaw(database: Database, rawId: number, userId: nu
 
 // ---- Consultas das telas ----
 
-// O payload bruto não sai nas respostas de tela.
-const RAW_COLUMNS = `id, facebook_lead_id, facebook_form_id, form_name, campaign_name, ad_name, full_name, phone_original, phone_normalized, email, region,
-  extra_fields, facebook_created_time, imported_at, green_lead_id, process_status, process_message`;
+/**
+ * O payload bruto não sai nas respostas de tela. Nome e contato só para quem enxerga a oportunidade ligada
+ * ou tem permissão para os contatos da Meta; o vínculo só aparece para quem enxerga a oportunidade.
+ */
+function rawView(w: Where, viewer: Viewer) {
+  const visible = `exists (select 1 from green.leads l where l.id=r.green_lead_id and not l.deleted and (${leadWhere(w, viewer)}))`;
+  const personal = can(viewer, "green_meta_leads_contacts") ? "true" : visible;
+  const guarded = ["full_name", "phone_original", "phone_normalized", "email", "extra_fields"].map((c) => `case when ${personal} then r.${c} end as ${c}`);
+  const columns = `r.id, r.facebook_lead_id, r.facebook_form_id, r.form_name, r.campaign_name, r.ad_name, r.region, r.facebook_created_time, r.imported_at,
+    r.process_status, r.process_message, ${guarded.join(", ")}, case when ${visible} then r.green_lead_id end as green_lead_id, r.green_lead_id is not null as has_lead`;
+  return { columns, visible, personal };
+}
 
-export function listRaw(db: Db, filters: Input = {}) {
+export function listRaw(db: Db, viewer: Viewer, filters: Input = {}) {
   const w = new Where();
+  const view = rawView(w, viewer);
   for (const field of ["process_status", "facebook_form_id", "campaign_name"] as const) {
     const value = String(filters[field] ?? "");
-    if (value) w.add(`${field}=${w.param(value)}`);
+    if (value) w.add(`r.${field}=${w.param(value)}`);
   }
   for (const [field, op] of [["captured_from", ">="], ["captured_to", "<="]] as const) {
     const date = parseDate(filters[field]);
-    if (date) w.add(`facebook_created_time::date ${op} ${w.param(date)}::date`);
+    if (date) w.add(`r.facebook_created_time::date ${op} ${w.param(date)}::date`);
   }
   const search = String(filters.search ?? "");
   if (search) {
     const p = w.param(search);
-    w.add(["full_name", "email", "phone_normalized", "campaign_name"].map((c) => `green.contains(${c},${p})`).join(" or "));
+    // A busca não alcança o que está oculto: senão revelaria que o contato existe.
+    const personal = ["full_name", "email", "phone_normalized"].map((c) => `green.contains(r.${c},${p})`).join(" or ");
+    w.add(`green.contains(r.campaign_name,${p}) or ((${view.personal}) and (${personal}))`);
   }
-  return db.query(`select ${RAW_COLUMNS} from green.meta_raw_leads where not deleted${w.and()} order by id desc`, w.params);
+  return db.query(`select ${view.columns} from green.meta_raw_leads r where not r.deleted${w.and()} order by r.id desc`, w.params);
 }
 
-export const getRaw = (db: Db, id: number) =>
-  db.one(
-    `select ${RAW_COLUMNS.split(",").map((c) => `r.${c.trim()}`).join(", ")}, l.lead_code
-       from green.meta_raw_leads r left join green.leads l on l.id=r.green_lead_id and not l.deleted
-      where r.id=$1 and not r.deleted`,
-    [id],
+export function getRaw(db: Db, viewer: Viewer, id: number) {
+  const w = new Where();
+  const key = w.param(id);
+  const view = rawView(w, viewer);
+  return db.one(
+    `select ${view.columns}, case when ${view.visible} then (select lead_code from green.leads where id=r.green_lead_id) end as lead_code
+       from green.meta_raw_leads r where r.id=${key} and not r.deleted`,
+    w.params,
   );
+}
 
 export async function overview(db: Db) {
   const summary = (await db.one(

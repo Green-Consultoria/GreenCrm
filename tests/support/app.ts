@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { expect, inject } from "vitest";
 import { createDatabase, createUser, type NewUser } from "@green/db";
+import { ALL_SCOPES } from "@green/domain";
 import { buildApp } from "../../apps/api/src/app";
 import { loadConfig } from "../../apps/api/src/config";
 import { logRoute } from "./route-log";
@@ -55,8 +56,9 @@ export async function createTestApp(env: Record<string, string> = {}) {
     }) as typeof app.inject;
   }
 
+  // Sem dizer o alcance, o teste trata de permissão: a pessoa enxerga tudo, como antes da divisão por carteira.
   async function login(user: Partial<NewUser> & { email: string }) {
-    const id = await createUser(database.owner, { firstName: user.email.split("@")[0]!, password: PASSWORD, ...user });
+    const id = await createUser(database.owner, { firstName: user.email.split("@")[0]!, password: PASSWORD, scopes: ALL_SCOPES, ...user });
     const response = await app.inject({ method: "POST", url: "/api/auth/local-login", payload: { email: user.email, password: PASSWORD } });
     const token = response.json().token as string | undefined;
     const call = async (method: "GET" | "POST" | "DELETE", url: string, payload?: unknown) => {

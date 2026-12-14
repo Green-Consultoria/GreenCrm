@@ -10,6 +10,8 @@ import { audit } from "./audit";
 import { EXPECTED_VALUE, money, OPEN, OPEN_VALUE, OVERDUE, RECEIVED_VALUE } from "./commission-sql";
 import { activeVersionForDate, findMatchingRule, ruleInstallments } from "./grades";
 import { addSystemInteraction } from "./leads";
+import { financeWhere, guardFinance } from "./scope";
+import type { Viewer } from "../viewer";
 
 type Input = Record<string, unknown>;
 
@@ -268,7 +270,8 @@ export async function generateFromGrade(database: Db, saleId: number, gradeId: n
 }
 
 /** R061: geração manual a partir do modal (agenda em linhas + bônus opcional). */
-export async function generateManual(database: Db, input: Input, userId: number): Promise<string> {
+export async function generateManual(database: Db, viewer: Viewer, input: Input): Promise<string> {
+  const userId = viewer.id;
   const saleId = toInt(input.sale_id) || toInt(input.id);
   return database.tx(async (db) => {
     const date = await today(db);
@@ -288,6 +291,7 @@ export async function generateManual(database: Db, input: Input, userId: number)
       );
     }
     if (!saleId || !schedule.length) throw new BusinessError("Informe a venda e ao menos uma parcela.");
+    await guardFinance(db, viewer, saleId);
     const result = await generateForSale(db, saleId, schedule, userId);
     if (result === null) throw new BusinessError("Nao foi possivel gerar. Verifique venda ou parcelas ja recebidas.");
     await audit(db, "sale", saleId, "commission_generated", null, { schedule, ...result }, userId);
@@ -297,8 +301,9 @@ export async function generateManual(database: Db, input: Input, userId: number)
 
 // ---- Consultas ----
 
-function commissionFilters(filters: Input) {
+function commissionFilters(viewer: Viewer, filters: Input) {
   const w = new Where();
+  w.add(financeWhere(w, viewer));
   for (const field of ["id", "sale_id", "due_month", "due_year"]) {
     const value = toInt(filters[field]);
     if (value) w.add(`i.${field}=${w.param(value)}`);
@@ -320,8 +325,8 @@ function commissionFilters(filters: Input) {
   return w;
 }
 
-export function listInstallments(db: Db, filters: Input = {}) {
-  const w = commissionFilters(filters);
+export function listInstallments(db: Db, viewer: Viewer, filters: Input = {}) {
+  const w = commissionFilters(viewer, filters);
   return db.query(
     `select i.*, (${RECEIVED_VALUE} - ${EXPECTED_VALUE})::numeric(14,2) as difference_amount, s.sale_code, s.sale_value, s.plan_name, s.lead_id, s.consultant_id,
             c.name as client_name, o.name as operator_name, nullif(trim(u.first_name || ' ' || u.last_name), '') as consultant_name
@@ -336,11 +341,12 @@ export function listInstallments(db: Db, filters: Input = {}) {
   );
 }
 
-export const getInstallment = async (db: Db, id: number): Promise<Row | null> => (id > 0 ? ((await listInstallments(db, { id }))[0] ?? null) : null);
+export const getInstallment = async (db: Db, viewer: Viewer, id: number): Promise<Row | null> =>
+  id > 0 ? ((await listInstallments(db, viewer, { id }))[0] ?? null) : null;
 
 /** Recorte dos totais: filtros da lista mais período (vencimento) e dados do lead. */
-export function commissionScope(filters: Input = {}) {
-  const w = commissionFilters(filters);
+export function commissionScope(viewer: Viewer, filters: Input = {}) {
+  const w = commissionFilters(viewer, filters);
   for (const [field, op] of [["date_from", ">="], ["date_to", "<="]] as const) {
     const value = text(filters[field]);
     if (value) w.add(`i.due_date ${op} ${w.param(value)}::date`);
@@ -360,8 +366,8 @@ export const COMMISSION_FROM = `from green.commission_installments i
   left join green.leads l on l.id=s.lead_id and not l.deleted`;
 
 /** get_totals: "Divergente" conta como recebido e fica fora do aberto/vencido. */
-export async function totals(db: Db, filters: Input = {}) {
-  const w = commissionScope(filters);
+export async function totals(db: Db, viewer: Viewer, filters: Input = {}) {
+  const w = commissionScope(viewer, filters);
   return (await db.one(
     `select ${money(EXPECTED_VALUE)} as expected_amount_total,
             ${money(RECEIVED_VALUE)} as received_amount_total,
@@ -377,9 +383,15 @@ export async function totals(db: Db, filters: Input = {}) {
 
 // ---- Baixa, cancelamento, estorno e ajuste ----
 
-const lockInstallment = (db: Db, id: number) => db.one("select * from green.commission_installments where id=$1 and not deleted for update", [id]);
+/** Trava a parcela e confere o alcance pela venda; fora dele, é como se não existisse. */
+async function lockInstallment(db: Db, viewer: Viewer, id: number): Promise<Row | null> {
+  const row = await db.one("select * from green.commission_installments where id=$1 and not deleted for update", [id]);
+  if (!row || !(await getInstallment(db, viewer, id))) return null;
+  return row;
+}
 
-export async function registerPayment(database: Db, input: Input, userId: number): Promise<void> {
+export async function registerPayment(database: Db, viewer: Viewer, input: Input): Promise<void> {
+  const userId = viewer.id;
   const id = toInt(input.id);
   const amount = parseMoney(input.received_amount);
   if (amount === null || new Decimal(amount).lte(0)) throw new BusinessError("Valor recebido deve ser maior que zero.");
@@ -388,14 +400,14 @@ export async function registerPayment(database: Db, input: Input, userId: number
 
   await database.tx(async (db) => {
     // A trava evita que duas baixas simultâneas percam um dos valores.
-    const row = await lockInstallment(db, id);
+    const row = await lockInstallment(db, viewer, id);
     if (!row || ["Cancelado", "Estornado"].includes(row.status)) throw new BusinessError("Nao foi possivel registrar a baixa.");
     // Outra pessoa (ou um envio repetido) já lançou uma baixa: somar de novo duplicaria o recebimento.
     const seen = parseMoney(input.previous_received);
     if (seen !== null && !new Decimal(row.received_amount).eq(seen)) {
       throw new BusinessError(`Esta parcela mudou: já constam R$ ${formatNumber(row.received_amount)} recebidos. Feche a janela e confira antes de lançar.`, 409);
     }
-    const before = await getInstallment(db, id);
+    const before = await getInstallment(db, viewer, id);
     const total = new Decimal(row.received_amount).plus(round(amount));
     await db.update("commission_installments", id, {
       received_amount: total.toFixed(2),
@@ -406,7 +418,7 @@ export async function registerPayment(database: Db, input: Input, userId: number
       status: paymentStatus(total, row.expected_amount),
       updated_by: userId,
     });
-    const after = await getInstallment(db, id);
+    const after = await getInstallment(db, viewer, id);
     await audit(db, "commission", id, "commission_paid", before, after, userId);
     if (after?.lead_id) {
       await addSystemInteraction(db, after.lead_id, "Baixa de comissão",
@@ -415,9 +427,10 @@ export async function registerPayment(database: Db, input: Input, userId: number
   });
 }
 
-export async function cancelInstallment(database: Db, id: number, notes: unknown, userId: number): Promise<void> {
+export async function cancelInstallment(database: Db, viewer: Viewer, id: number, notes: unknown): Promise<void> {
+  const userId = viewer.id;
   await database.tx(async (db) => {
-    const row = await lockInstallment(db, id);
+    const row = await lockInstallment(db, viewer, id);
     if (!row) throw notFound("Parcela inválida.");
     if (row.status === "Cancelado") return;
     if (["Recebido", "Divergente", "Estornado"].includes(row.status)) {
@@ -430,28 +443,29 @@ export async function cancelInstallment(database: Db, id: number, notes: unknown
   });
 }
 
-export async function reverseInstallment(database: Db, id: number, notesInput: unknown, userId: number): Promise<void> {
+export async function reverseInstallment(database: Db, viewer: Viewer, id: number, notesInput: unknown): Promise<void> {
+  const userId = viewer.id;
   const notes = String(notesInput ?? "").trim();
   if (!notes) throw new BusinessError("Informe a justificativa do estorno.");
   await database.tx(async (db) => {
-    const row = await lockInstallment(db, id);
+    const row = await lockInstallment(db, viewer, id);
     if (!row) throw new BusinessError("Parcela inválida.");
     if (row.status === "Estornado") throw new BusinessError("Parcela já estornada.");
-    const before = await getInstallment(db, id);
+    const before = await getInstallment(db, viewer, id);
     await db.update("commission_installments", id, { status: "Estornado", notes, updated_by: userId });
-    await audit(db, "commission", id, "commission_reversed", before, await getInstallment(db, id), userId);
+    await audit(db, "commission", id, "commission_reversed", before, await getInstallment(db, viewer, id), userId);
   });
 }
 
-export async function createAdjustment(database: Db, input: Input, userId: number): Promise<number> {
+export async function createAdjustment(database: Db, viewer: Viewer, input: Input): Promise<number> {
+  const userId = viewer.id;
   const saleId = toInt(input.sale_id);
   const amount = parseMoney(input.amount);
   if (!saleId || amount === null) throw new BusinessError("Informe a venda e o valor do ajuste.");
   const notes = String(input.notes ?? "").trim();
   if (!notes) throw new BusinessError("A justificativa do ajuste é obrigatória.");
   return database.tx(async (db) => {
-    const sale = await db.one("select * from green.sales where id=$1 and not deleted for update", [saleId]);
-    if (!sale) throw new BusinessError("Não foi possível criar o ajuste.");
+    const sale = await guardFinance(db, viewer, saleId, { lock: true, message: "Não foi possível criar o ajuste." });
     const now = competence(await today(db));
     const month = toInt(input.due_month) || now.due_month;
     const year = toInt(input.due_year) || now.due_year;

@@ -1,25 +1,28 @@
 /** Porte de Green_sales e do checklist de implantação (R027–R029, R034–R044). */
 import { Decimal } from "decimal.js";
 import {
-  CHECKLIST_ITEMS, CHECKLIST_STATUSES, digits, multiplierText, normalizeDocument, normalizeEmail, normalizePhone,
+  can, CHECKLIST_ITEMS, CHECKLIST_STATUSES, digits, multiplierText, normalizeDocument, normalizeEmail, normalizePhone,
   parseDate, parseMoney, round, text, toInt,
 } from "@green/domain";
-import type { Db, Row } from "../db";
+import { Where, type Db, type Row } from "../db";
 import { BusinessError, notFound } from "../errors";
 import { audit, logChanges } from "./audit";
-import { statusIdByTitle } from "./catalog";
-import { cancelFutureInstallments, CANCELLED_SALE, generateFromGrade, resolveCommission, today } from "./commissions";
+import { cancelFutureInstallments, CANCELLED_SALE, generateFromGrade, listInstallments, resolveCommission, today } from "./commissions";
 import { addSystemInteraction, clientCode, findExistingClient, getLead, listLeads } from "./leads";
-import { listSales } from "./queries";
+import { COMMISSION_NOTE, listSales } from "./queries";
+import { clientWhere, financeWhere, guardClient, guardFinance, guardSale, requireAssignee, teamOf } from "./scope";
+import { markLeadAsSold } from "./status";
+import type { Viewer } from "../viewer";
 
 type Input = Record<string, unknown>;
 
-export const getSale = async (db: Db, id: number): Promise<Row | null> => (id > 0 ? ((await listSales(db, { id }))[0] ?? null) : null);
+export const getSale = async (db: Db, viewer: Viewer, id: number): Promise<Row | null> =>
+  id > 0 ? ((await listSales(db, viewer, { id }))[0] ?? null) : null;
 
 // ---- Buscas do formulário (GET/POST) ----
 
-export async function searchLeads(db: Db, term: unknown) {
-  const rows = await listLeads(db, { search: String(term ?? "").trim() });
+export async function searchLeads(db: Db, viewer: Viewer, term: unknown) {
+  const rows = await listLeads(db, viewer, { search: String(term ?? "").trim() });
   return rows.map((l) => {
     const phone = l.phone_normalized || l.phone_original;
     return {
@@ -41,16 +44,16 @@ const CLIENT_SELECT = `select c.*, ct.phone_normalized, ct.phone_original, ct.em
   left join lateral (select phone_normalized, phone_original, email from green.client_contacts
      where client_id=c.id and not deleted and is_primary order by id limit 1) ct on true`;
 
-export async function searchClients(db: Db, term: unknown) {
+export async function searchClients(db: Db, viewer: Viewer, term: unknown) {
   const search = String(term ?? "").trim();
-  const numbers = digits(search) || search;
-  const rows = search
-    ? await db.query(
-        `${CLIENT_SELECT} where not c.deleted and (green.contains(c.name,$1) or green.contains(ct.email,$1)
-           or green.contains(c.document_number,$2) or green.contains(ct.phone_normalized,$2)) order by green.fold(c.name), c.id`,
-        [search, numbers],
-      )
-    : await db.query(`${CLIENT_SELECT} where not c.deleted order by green.fold(c.name), c.id`);
+  const w = new Where();
+  w.add(clientWhere(w, viewer));
+  if (search) {
+    const name = w.param(search);
+    const numbers = w.param(digits(search) || search);
+    w.add(`green.contains(c.name,${name}) or green.contains(ct.email,${name}) or green.contains(c.document_number,${numbers}) or green.contains(ct.phone_normalized,${numbers})`);
+  }
+  const rows = await db.query(`${CLIENT_SELECT} where not c.deleted${w.and()} order by green.fold(c.name), c.id`, w.params);
   return rows.map((c) => {
     const phone = c.phone_normalized || c.phone_original;
     return { id: c.id as number, text: [c.name, c.document_number, phone].filter(Boolean).join(" - "), document_number: c.document_number, phone: phone ?? null, email: c.email ?? null };
@@ -60,8 +63,8 @@ export async function searchClients(db: Db, term: unknown) {
 // ---- Formulário ----
 
 /** _model_from_lead: valores pré-preenchidos na conversão (nada é gravado). */
-export async function modelFromLead(db: Db, leadId: number): Promise<Row> {
-  const lead = await getLead(db, leadId);
+export async function modelFromLead(db: Db, viewer: Viewer, leadId: number): Promise<Row> {
+  const lead = await getLead(db, viewer, leadId);
   if (!lead || !lead.client_id) throw new BusinessError("Lead invalido para conversao.");
   return {
     lead_id: lead.id,
@@ -76,23 +79,57 @@ export async function modelFromLead(db: Db, leadId: number): Promise<Row> {
   };
 }
 
-export async function saleForm(db: Db, input: Input) {
+export async function saleForm(db: Db, viewer: Viewer, input: Input) {
   const id = toInt(input.id);
   const leadId = toInt(input.lead_id);
   let sale: Row | null = null;
   if (id) {
-    sale = await getSale(db, id);
+    sale = await getSale(db, viewer, id);
     if (!sale) throw notFound("Venda inválida.");
   } else if (leadId) {
-    sale = await modelFromLead(db, leadId);
+    sale = await modelFromLead(db, viewer, leadId);
   }
   const linkedLead = toInt(sale?.lead_id) || leadId;
   const clientId = toInt(sale?.client_id);
   return {
     sale,
-    lead: linkedLead ? await getLead(db, linkedLead) : null,
+    lead: linkedLead ? await getLead(db, viewer, linkedLead) : null,
     client: clientId ? await db.one(`${CLIENT_SELECT} where not c.deleted and c.id=$1`, [clientId]) : null,
   };
+}
+
+/** Ficha da venda: cada conjunto sai conforme o que a pessoa pode ver. */
+export async function saleRecord(db: Db, viewer: Viewer, id: number) {
+  const sale = await getSale(db, viewer, id);
+  if (!sale) throw notFound("Venda inválida.");
+  const access = {
+    commissions: can(viewer, "green_crm_view_commissions") && !!(await db.one(...financeProbe(viewer, id))),
+    audit: can(viewer, "green_crm_view_audit"),
+  };
+  const lead = sale.lead_id ? await getLead(db, viewer, sale.lead_id) : null;
+  return {
+    sale,
+    client: await db.one(`${CLIENT_SELECT} where not c.deleted and c.id=$1`, [sale.client_id]),
+    lead: lead ? { id: lead.id, lead_code: lead.lead_code, owner_name: lead.owner_name } : null,
+    ...(await checklist(db, viewer, id)),
+    commissions: access.commissions ? await listInstallments(db, viewer, { sale_id: id }) : [],
+    audit: access.audit
+      ? await db.query(
+          `select a.*, nullif(trim(u.first_name || ' ' || u.last_name), '') as user_name from green.audit_logs a
+             left join green.profiles u on u.id=a.user_id and not u.deleted
+            where not a.deleted and a.entity_type='sale' and a.entity_id=$1 and ($2 or a.action not like 'commission%') order by a.id desc`,
+          [id, access.commissions],
+        )
+      : [],
+    access,
+  };
+}
+
+function financeProbe(viewer: Viewer, saleId: number): [string, unknown[]] {
+  const w = new Where();
+  const key = w.param(saleId);
+  w.add(financeWhere(w, viewer));
+  return [`select 1 from green.sales s where s.id=${key} and not s.deleted${w.and()}`, w.params];
 }
 
 // ---- Gravação ----
@@ -102,14 +139,15 @@ const IMPLANTATION = ["nao_iniciada", "pendente", "em_andamento", "implantada", 
 const oneOf = (value: unknown, allowed: string[], fallback: string) => (allowed.includes(String(value)) ? String(value) : fallback);
 
 /** _create_quick_client: reaproveita cliente por documento, telefone ou e-mail. */
-async function quickClient(db: Db, input: Input, userId: number): Promise<number> {
+async function quickClient(db: Db, viewer: Viewer, input: Input): Promise<number> {
+  const userId = viewer.id;
   const name = String(input.quick_client_name ?? "").trim();
   if (!name) return 0;
   const document = normalizeDocument(input.quick_client_document);
   const phoneOriginal = String(input.quick_client_phone ?? "").trim();
   const phone = normalizePhone(phoneOriginal);
   const email = normalizeEmail(input.quick_client_email);
-  const existing = await findExistingClient(db, document, phone, email);
+  const existing = await findExistingClient(db, viewer, document, phone, email);
   if (existing) return existing.id;
 
   const clientId = await db.insert("clients", {
@@ -149,12 +187,6 @@ export async function ensureChecklist(db: Db, saleId: number, userId: number): P
   }
 }
 
-export async function markLeadAsSold(db: Db, leadId: number, userId: number): Promise<void> {
-  const statusId = await statusIdByTitle(db, "Vendido");
-  if (!statusId) return;
-  await db.exec("update green.leads set status_id=$2, updated_by=$3 where id=$1", [leadId, statusId, userId]);
-}
-
 const AUDITED = [
   "lead_id", "quote_id", "quote_option_id", "client_id", "operator_id", "plan_id", "plan_name", "sale_date", "sale_value",
   "commission_grade_id", "implantation_date", "fidelity_until", "contract_number", "consultant_id", "status", "implantation_status", "notes",
@@ -167,11 +199,13 @@ const cancellationDetails = ({ cancelled, overdueKept }: { cancelled: number; ov
   ].filter(Boolean).map((n) => ` ${n}`).join("");
 
 /** canRecalculate: trocar a grade de uma venda que já tem parcelas é um recálculo. */
-export async function saveSale(database: Db, input: Input, userId: number, { canRecalculate = false } = {}): Promise<{ id: number; message: string }> {
+export async function saveSale(database: Db, viewer: Viewer, input: Input, { canRecalculate = false } = {}): Promise<{ id: number; message: string }> {
+  const userId = viewer.id;
+  // Sem ver comissões, a pessoa não escolhe grade nem mexe no que foi registrado sobre elas.
+  const seesCommissions = can(viewer, "green_crm_view_commissions");
   return database.tx(async (db) => {
     const id = toInt(input.id);
-    const old = id ? await getSale(db, id) : null;
-    if (id && !old) throw notFound("Venda inválida.");
+    const old = id ? await guardSale(db, viewer, id, { lock: true }) : null;
 
     const saleDate = parseDate(input.sale_date);
     const implantationDate = parseDate(input.implantation_date);
@@ -184,9 +218,9 @@ export async function saveSale(database: Db, input: Input, userId: number, { can
     // Tudo numa transação: uma validação que falhe não deixa o cliente rápido órfão.
     let clientId = toInt(input.client_id);
     if (clientId) {
-      if (!(await db.one("select 1 from green.clients where id=$1 and not deleted", [clientId]))) throw new BusinessError("Cliente inválido.");
+      if (clientId !== old?.client_id) await guardClient(db, viewer, clientId);
     } else {
-      clientId = await quickClient(db, input, userId);
+      clientId = await quickClient(db, viewer, input);
     }
     if (!clientId) throw new BusinessError("Informe um cliente existente ou crie um cliente rapido.");
     if (!saleDate) throw new BusinessError("Data da venda invalida.");
@@ -200,8 +234,11 @@ export async function saveSale(database: Db, input: Input, userId: number, { can
     if (!planName && planId) planName = (await db.one("select name from green.plans where id=$1", [planId]))?.name ?? "";
 
     const leadId = toInt(input.lead_id) || null;
-    if (leadId && !(await db.one("select 1 from green.leads where id=$1", [leadId]))) throw new BusinessError("Lead invalido.");
-    const gradeId = toInt(input.commission_grade_id);
+    const lead = leadId ? await getLead(db, viewer, leadId) : null;
+    if (leadId && leadId !== old?.lead_id && !lead) throw new BusinessError("Lead invalido.");
+    const consultantId = toInt(input.consultant_id) || old?.consultant_id || userId;
+    if (consultantId !== userId && consultantId !== old?.consultant_id) await requireAssignee(db, viewer, consultantId, viewer.scopes.vendas);
+    const gradeId = seesCommissions ? toInt(input.commission_grade_id) : 0;
     if (gradeId && !(await db.one("select 1 from green.commission_grades where id=$1", [gradeId]))) throw new BusinessError("Grade inválida.");
 
     const data: Row = {
@@ -214,14 +251,17 @@ export async function saveSale(database: Db, input: Input, userId: number, { can
       plan_name: planName || null,
       sale_date: saleDate,
       sale_value: round(saleValue).toFixed(2),
-      commission_grade_id: gradeId || null,
+      commission_grade_id: seesCommissions ? gradeId || null : (old?.commission_grade_id ?? null),
       implantation_date: implantationDate,
       fidelity_until: fidelityUntil,
       contract_number: text(input.contract_number),
-      consultant_id: toInt(input.consultant_id) || userId,
+      consultant_id: consultantId,
+      team_id: old && consultantId === old.consultant_id ? old.team_id : (lead?.team_id ?? (await teamOf(db, consultantId))),
       status: oneOf(input.status, SALE_STATUS, "Vendida"),
       implantation_status: implantationStatus,
-      notes: notesWithManualFields(String(input.notes ?? "").trim(), input) || null,
+      notes: seesCommissions
+        ? notesWithManualFields(String(input.notes ?? "").trim(), input) || null
+        : [String(input.notes ?? "").trim(), ...String(old?.notes ?? "").split("\n").filter((line) => COMMISSION_NOTE.test(line))].filter(Boolean).join("\n") || null,
       updated_by: userId,
       deleted: false,
     };
@@ -239,7 +279,7 @@ export async function saveSale(database: Db, input: Input, userId: number, { can
     if (id) {
       await db.update("sales", id, data);
     } else {
-      saveId = await db.insert("sales", { ...data, created_by: userId });
+      saveId = await db.insert("sales", { ...data, commission_status: "comissao_nao_configurada", created_by: userId });
       const year = (await today(db)).slice(0, 4);
       await db.update("sales", saveId, { sale_code: `SALE-${year}-${String(saveId).padStart(6, "0")}` });
     }
@@ -250,18 +290,22 @@ export async function saveSale(database: Db, input: Input, userId: number, { can
     let message = "Venda salva com sucesso.";
     if (cancelled) {
       // Só na passagem para cancelada: ajustes lançados depois continuam valendo.
-      if (!wasCancelled) message += cancellationDetails(await cancelFutureInstallments(db, saveId, userId));
+      if (!wasCancelled) {
+        const details = cancellationDetails(await cancelFutureInstallments(db, saveId, userId));
+        if (seesCommissions) message += details;
+      }
     } else if (gradeChanged) {
       const result = await generateFromGrade(db, saveId, gradeId, userId);
       if (result.status === "ok") message = `Venda salva. ${result.count} parcela(s) de comissão gerada(s) (multiplicador ${multiplierText(result.multiplier ?? 0)}).${result.details}`;
       else if (result.status === "no_version") message = "Venda salva, mas nenhuma versão da grade vigente na data da venda. Configure a comissão manualmente.";
       else message = "Venda salva, mas nenhuma regra de comissão encontrada para esta venda. Configure manualmente.";
-    } else if (hasInstallments && !wasCancelled && !new Decimal(old!.sale_value).equals(data.sale_value)) {
+    } else if (seesCommissions && hasInstallments && !wasCancelled && !new Decimal(old!.sale_value).equals(data.sale_value)) {
       message += " O valor da venda mudou: use Recalcular comissão para atualizar as parcelas.";
     }
     if (wasCancelled && !cancelled) message += " Venda reativada: as parcelas canceladas não voltam sozinhas, gere ou recalcule as comissões.";
 
-    if (leadId) {
+    // Venda cancelada não registra ganho novo; editar uma venda ativa também não.
+    if (leadId && !cancelled && (!id || wasCancelled || leadId !== old?.lead_id)) {
       await markLeadAsSold(db, leadId, userId);
       if (!id) await addSystemInteraction(db, leadId, "Venda criada", "Lead convertido em venda.", userId);
     }
@@ -269,13 +313,15 @@ export async function saveSale(database: Db, input: Input, userId: number, { can
   });
 }
 
-export async function cancelSale(database: Db, id: number, userId: number): Promise<string> {
+export async function cancelSale(database: Db, viewer: Viewer, id: number): Promise<string> {
   return database.tx(async (db) => {
-    const sale = await db.one("select status, implantation_status from green.sales where id=$1 and not deleted for update", [id]);
-    if (!sale) throw new BusinessError("Venda invalida.");
-    await db.update("sales", id, { status: "Cancelada", implantation_status: "cancelada", updated_by: userId });
-    if (sale.status !== "Cancelada") await audit(db, "sale", id, "sale_cancelled", sale, { status: "Cancelada" }, userId);
-    return `Venda cancelada com sucesso.${cancellationDetails(await cancelFutureInstallments(db, id, userId))}`;
+    const sale = await guardSale(db, viewer, id, { lock: true, message: "Venda invalida." });
+    await db.update("sales", id, { status: "Cancelada", implantation_status: "cancelada", updated_by: viewer.id });
+    if (sale.status !== "Cancelada") {
+      await audit(db, "sale", id, "sale_cancelled", { status: sale.status, implantation_status: sale.implantation_status }, { status: "Cancelada" }, viewer.id);
+    }
+    const details = cancellationDetails(await cancelFutureInstallments(db, id, viewer.id));
+    return `Venda cancelada com sucesso.${can(viewer, "green_crm_view_commissions") ? details : ""}`;
   });
 }
 
@@ -311,10 +357,10 @@ export async function previewCommission(db: Db, input: Input) {
   return { status: "ok", version_name: resolved.version!.version_name as string, multiplier: resolved.multiplier, message: `${rows.length} parcela(s) prevista(s).`, rows };
 }
 
-export async function recalculateCommission(database: Db, id: number, userId: number): Promise<string> {
+export async function recalculateCommission(database: Db, viewer: Viewer, id: number): Promise<string> {
+  const userId = viewer.id;
   return database.tx(async (db) => {
-    const sale = await getSale(db, id);
-    if (!sale) throw notFound("Venda inválida.");
+    const sale = await guardFinance(db, viewer, id);
     if (!sale.commission_grade_id) throw new BusinessError("Esta venda não tem grade de comissão definida.");
     const result = await generateFromGrade(db, id, sale.commission_grade_id, userId);
     await db.exec("insert into green.audit_logs (entity_type, entity_id, action, new_data, user_id) values ('sale',$1,'commission_recalculated',$2,$3)",
@@ -331,10 +377,9 @@ const CHECKLIST_SELECT = `select k.*, nullif(trim(u.first_name || ' ' || u.last_
   from green.sale_implantation_checklist k left join green.profiles u on u.id=k.completed_by`;
 const ORDER = CHECKLIST_ITEMS.map(([key]) => key);
 
-export async function checklist(db: Db, saleId: number, userId: number) {
-  const sale = await getSale(db, saleId);
-  if (!sale) throw notFound("Venda não encontrada.");
-  await ensureChecklist(db, saleId, userId);
+export async function checklist(db: Db, viewer: Viewer, saleId: number) {
+  await guardSale(db, viewer, saleId, { message: "Venda não encontrada." });
+  await ensureChecklist(db, saleId, viewer.id);
   const items = await db.query(`${CHECKLIST_SELECT} where not k.deleted and k.sale_id=$1 order by array_position($2::text[], k.item_key::text), k.id`, [saleId, ORDER]);
   const completed = items.filter((i) => i.status === "concluido").length;
   return { items, progress: { completed, total: items.length || CHECKLIST_ITEMS.length } };
@@ -358,7 +403,8 @@ async function syncImplantation(db: Db, saleId: number, userId: number): Promise
   await db.update("sales", saleId, data);
 }
 
-export async function updateChecklistItem(database: Db, id: number, statusInput: unknown, notes: unknown, userId: number): Promise<number> {
+export async function updateChecklistItem(database: Db, viewer: Viewer, id: number, statusInput: unknown, notes: unknown): Promise<number> {
+  const userId = viewer.id;
   return database.tx(async (db) => {
     const item = await db.one(
       `select k.* from green.sale_implantation_checklist k join green.sales s on s.id=k.sale_id and not s.deleted
@@ -366,6 +412,7 @@ export async function updateChecklistItem(database: Db, id: number, statusInput:
       [id],
     );
     if (!item) throw new BusinessError("Item de implantação inválido.");
+    await guardSale(db, viewer, item.sale_id, { message: "Item de implantação inválido." });
     const status = String(statusInput ?? "");
     if (!Object.hasOwn(CHECKLIST_STATUSES, status)) throw new BusinessError("Status de implantação inválido.");
     await db.exec(

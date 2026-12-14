@@ -4,7 +4,7 @@
  * O relatório leva somente nomes de tabela e coluna, IDs, contagens e somas: nenhum dado pessoal.
  */
 import Decimal from "decimal.js";
-import { GREEN_PERMISSIONS, META_PERMISSIONS } from "@green/domain";
+import { GREEN_PERMISSIONS, META_PERMISSIONS, preservedAccess } from "@green/domain";
 import type { Database, Db } from "../db";
 import { createVaultCipher, type VaultCipher } from "../vault-cipher";
 import { decryptCi4, phpUnserialize } from "./legacy-format";
@@ -484,13 +484,15 @@ async function importRoles(db: Db, dump: Map<string, DumpTable>, prefix: string,
       continue;
     }
     const permissions = greenFlags(parsed);
+    // Quem via o CRM continua vendo tudo (alcance herdado, a revisar na tela de usuários).
+    const access = preservedAccess(permissions);
     // Papéis que não falam do Green e não têm ninguém da equipe não viram cargo.
     if (!used.has(legacyId) && !Object.keys(permissions).length) continue;
 
     const current = await db.one("select id from green.access_roles where legacy_role_id=$1", [legacyId]);
     let name = String(role.title ?? "").trim() || `Papel ${legacyId}`;
     if (await db.one("select 1 from green.access_roles where green.fold(name)=green.fold($1) and not deleted and legacy_role_id is distinct from $2", [name, legacyId])) name = `${name} (legado ${legacyId})`;
-    const data = { name, permissions: JSON.stringify(permissions), deleted: false };
+    const data = { name, permissions: JSON.stringify(access.permissions), scopes: JSON.stringify(access.scopes), scopes_inherited: true, deleted: false };
     const id = current ? Number(current.id) : await db.insert("access_roles", { ...data, legacy_role_id: legacyId });
     if (current) await db.update("access_roles", id, data);
     map.set(legacyId, id);
@@ -536,6 +538,9 @@ async function importUsers(db: Db, dump: Map<string, DumpTable>, prefix: string,
     }
     if (!deleted) emails.add(email);
 
+    const roleId = roleMap.get(Number(user.role_id)) ?? null;
+    // Sem cargo, o sistema antigo liberava o que não era estrito: a pessoa mantém o que via.
+    const alone = roleId || user.is_admin === "1" || user.user_type !== "staff" ? null : preservedAccess({});
     const data = [
       user.first_name ?? "",
       user.last_name ?? "",
@@ -544,15 +549,17 @@ async function importUsers(db: Db, dump: Map<string, DumpTable>, prefix: string,
       user.is_admin === "1",
       user.status === "inactive" || deleted ? "inactive" : "active",
       // As permissões ficam no cargo; a pessoa começa sem exceções.
-      "{}",
-      roleMap.get(Number(user.role_id)) ?? null,
+      JSON.stringify(alone?.permissions ?? {}),
+      roleId,
       deleted,
+      JSON.stringify(alone?.scopes ?? {}),
+      !!alone,
     ];
 
     let id = byLegacy.get(legacyId);
     if (id !== undefined) {
       await db.query(
-        "update green.profiles set first_name=$1, last_name=$2, email=$3, user_type=$4, is_admin=$5, status=$6, permissions=$7, role_id=$8, deleted=$9 where id=$10",
+        "update green.profiles set first_name=$1, last_name=$2, email=$3, user_type=$4, is_admin=$5, status=$6, permissions=$7, role_id=$8, deleted=$9, scopes=$10, scopes_inherited=$11 where id=$12",
         [...data, id],
       );
     } else if (!deleted && byEmail.has(email)) {
@@ -562,8 +569,8 @@ async function importUsers(db: Db, dump: Map<string, DumpTable>, prefix: string,
     } else {
       id = taken.has(legacyId) ? ++next : legacyId;
       await db.query(
-        `insert into green.profiles (first_name, last_name, email, user_type, is_admin, status, permissions, role_id, deleted, id, legacy_user_id)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+        `insert into green.profiles (first_name, last_name, email, user_type, is_admin, status, permissions, role_id, deleted, scopes, scopes_inherited, id, legacy_user_id)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
         [...data, id, legacyId],
       );
     }

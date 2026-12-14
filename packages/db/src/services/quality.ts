@@ -1,7 +1,9 @@
 /** Porte de Green_data_quality_model (R007–R008). */
-import { toInt } from "@green/domain";
-import type { Db } from "../db";
+import { can, toInt } from "@green/domain";
+import { Where, type Db } from "../db";
+import type { Viewer } from "../viewer";
 import { OVERDUE } from "./commission-sql";
+import { clientWhere, financeWhere, leadWhere, saleWhere } from "./scope";
 
 export type QualityType = "client" | "lead" | "sale" | "commission";
 
@@ -67,33 +69,38 @@ const COMMISSION_CHECKS: Check[] = [
   ["i.status not in ('Cancelado','Estornado') and i.received_amount > 0 and round(i.received_amount - i.expected_amount, 2) <> 0", "divergencia entre recebido e esperado", "alta", "Conciliar diferenca da comissao"],
 ];
 
-export async function dataQuality(db: Db, days: unknown = 30): Promise<QualityRow[]> {
-  const groups: [QualityType, string, Check[], (condition: string) => string][] = [
-    ["client", "Cliente", CLIENT_CHECKS, (cond) =>
+export async function dataQuality(db: Db, viewer: Viewer, days: unknown = 30): Promise<QualityRow[]> {
+  type Sql = (condition: string, w: Where) => string;
+  const groups: [QualityType, string, Check[], Sql][] = [
+    ["client", "Cliente", CLIENT_CHECKS, (cond, w) =>
       `select c.id as record_id, 'Cliente #' || c.id as record_label, c.name as client_name,
-              (select min(l.id) from green.leads l where l.client_id=c.id and not l.deleted) as lead_id,
-              (select min(s.id) from green.sales s where s.client_id=c.id and not s.deleted) as sale_id
-         from green.clients c where not c.deleted and (${cond}) order by c.id`],
-    ["lead", "Lead", LEAD_CHECKS, (cond) =>
+              (select min(l.id) from green.leads l where l.client_id=c.id and not l.deleted and (${leadWhere(w, viewer)})) as lead_id,
+              (select min(s.id) from green.sales s where s.client_id=c.id and not s.deleted and (${saleWhere(w, viewer)})) as sale_id
+         from green.clients c where not c.deleted and (${clientWhere(w, viewer)}) and (${cond}) order by c.id`],
+    ["lead", "Lead", LEAD_CHECKS, (cond, w) =>
       `select l.id as record_id, coalesce(l.lead_code, 'LEAD-' || l.id) as record_label, c.name as client_name, l.id as lead_id, null::int as sale_id
          from green.leads l join green.clients c on c.id=l.client_id and not c.deleted
-        where not l.deleted and (${cond}) order by l.id`],
-    ["sale", "Venda", saleChecks(pendingDays(days)), (cond) =>
+        where not l.deleted and (${leadWhere(w, viewer)}) and (${cond}) order by l.id`],
+    ["sale", "Venda", saleChecks(pendingDays(days)), (cond, w) =>
       `select s.id as record_id, coalesce(s.sale_code, 'SALE-' || s.id) as record_label, c.name as client_name, s.lead_id, s.id as sale_id
          from green.sales s join green.clients c on c.id=s.client_id and not c.deleted
-        where not s.deleted and s.status not in ('Cancelada','Estornada') and (${cond}) order by s.id`],
-    ["commission", "Comissao", COMMISSION_CHECKS, (cond) =>
+        where not s.deleted and s.status not in ('Cancelada','Estornada') and (${saleWhere(w, viewer)}) and (${cond}) order by s.id`],
+    ["commission", "Comissao", COMMISSION_CHECKS, (cond, w) =>
       `select i.id as record_id, 'Comissao #' || i.id as record_label, c.name as client_name, s.lead_id, s.id as sale_id
          from green.commission_installments i
          join green.sales s on s.id=i.sale_id and not s.deleted
          join green.clients c on c.id=s.client_id and not c.deleted
-        where not i.deleted and (${cond}) order by i.id`],
+        where not i.deleted and (${financeWhere(w, viewer)}) and (${cond}) order by i.id`],
   ];
 
   const rows: QualityRow[] = [];
   for (const [type_key, type, checks, sql] of groups) {
     for (const [condition, problem, severity, suggested_action] of checks) {
-      for (const row of await db.query(sql(condition))) {
+      // "Sem comissão gerada" é um dado financeiro: some para quem não vê comissões.
+      if (problem === "sem comissao gerada" && !can(viewer, "green_crm_view_commissions")) continue;
+      const w = new Where();
+      const query = sql(condition, w);
+      for (const row of await db.query(query, w.params)) {
         rows.push({ ...(row as Pick<QualityRow, "record_id" | "record_label" | "client_name" | "lead_id" | "sale_id">), type_key, type, problem, severity, suggested_action });
       }
     }

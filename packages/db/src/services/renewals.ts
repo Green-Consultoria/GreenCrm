@@ -2,7 +2,9 @@
 import { parseDate, text, toInt } from "@green/domain";
 import { Where, type Db } from "../db";
 import { BusinessError } from "../errors";
+import type { Viewer } from "../viewer";
 import { getLead, type Input } from "./leads";
+import { leadWhere, saleWhere } from "./scope";
 
 const clamp = (value: unknown, fallback: number, max: number) => Math.min(Math.max(toInt(value) || fallback, 1), max);
 
@@ -16,13 +18,15 @@ export function monthsBetween(from: string, to: string): number[] {
   return [...months];
 }
 
-export function listRenewals(db: Db, filters: Input = {}) {
+export function listRenewals(db: Db, viewer: Viewer, filters: Input = {}) {
   const inactiveDays = clamp(filters.inactive_days, 30, 365);
   const fidelityDays = clamp(filters.fidelity_days, 90, 730);
   const w = new Where(); // parâmetros compartilhados pelas duas partes do UNION
   const window = `current_date and current_date + ${w.param(fidelityDays)}::int`;
-  const lead: string[] = [];
-  const sale: string[] = [`s.lead_id is null and s.fidelity_until between ${window}`];
+  const lead: string[] = [leadWhere(w, viewer)];
+  const sale: string[] = [`s.lead_id is null and s.fidelity_until between ${window}`, saleWhere(w, viewer)];
+  // A fidelidade mostrada na linha do lead só vem de venda que a pessoa enxerga.
+  const linked = saleWhere(w, viewer, "fsales");
   const excludeSales = () => sale.push("false");
 
   const renewalMonth = toInt(filters.renewal_month);
@@ -84,8 +88,8 @@ export function listRenewals(db: Db, filters: Input = {}) {
 
   return db.query(
     `with fs as (
-       select distinct on (lead_id) * from green.sales
-        where not deleted and lead_id is not null and status not in ('Cancelada','Estornada') and fidelity_until between ${window}
+       select distinct on (lead_id) * from green.sales fsales
+        where not deleted and lead_id is not null and status not in ('Cancelada','Estornada') and fidelity_until between ${window} and (${linked})
         order by lead_id, fidelity_until, id
      ),
      ft as (
@@ -132,21 +136,30 @@ export function listRenewals(db: Db, filters: Input = {}) {
   );
 }
 
-export async function createRenewalFollowup(db: Db, input: Input, userId: number): Promise<number> {
+/** Um retorno de reajuste aberto por oportunidade: repetir o pedido devolve o que já existe. */
+export async function createRenewalFollowup(db: Db, viewer: Viewer, input: Input): Promise<{ id: number; created: boolean }> {
   const leadId = toInt(input.lead_id);
   const due = parseDate(input.due_at);
   if (!leadId || !due) throw new BusinessError("Informe o lead e a data do follow-up.");
-  const lead = await getLead(db, leadId);
-  if (!lead) throw new BusinessError("Lead inválido.");
-  return db.insert("tasks", {
-    lead_id: leadId,
-    title: "Follow-up de reajuste",
-    due_date: `${due} 09:00:00`,
-    responsible_id: lead.owner_id || userId,
-    status: "aberta",
-    priority: "media",
-    notes: "Criado pelo módulo Green Reajustes.",
-    created_by: userId,
-    updated_by: userId,
+  return db.tx(async (tx) => {
+    await tx.query("select id from green.leads where id=$1 for update", [leadId]);
+    const lead = await getLead(tx, viewer, leadId);
+    if (!lead) throw new BusinessError("Lead inválido.");
+    const open = await tx.one("select id from green.tasks where lead_id=$1 and purpose='renovacao' and not deleted and status in ('aberta','em_andamento') order by id limit 1", [leadId]);
+    if (open) return { id: open.id as number, created: false };
+    const id = await tx.insert("tasks", {
+      lead_id: leadId,
+      client_id: lead.client_id,
+      title: "Follow-up de reajuste",
+      due_date: `${due} 09:00:00`,
+      responsible_id: lead.owner_id || viewer.id,
+      status: "aberta",
+      priority: "media",
+      purpose: "renovacao",
+      notes: "Criado pelo módulo Green Reajustes.",
+      created_by: viewer.id,
+      updated_by: viewer.id,
+    });
+    return { id, created: true };
   });
 }

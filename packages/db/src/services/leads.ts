@@ -2,8 +2,11 @@
 import { digits, normalizeDocument, normalizeEmail, normalizePhone, parseDate, parseDateTimeInput, parseMoney, parseTaskDue, text, toInt, validMonth } from "@green/domain";
 import { Where, type Db, type Row } from "../db";
 import { BusinessError, notFound } from "../errors";
+import type { Viewer } from "../viewer";
 import { audit, logChanges } from "./audit";
 import { statusIdByTitle } from "./catalog";
+import { clientWhere, guardClient, leadWhere, requireAssignee, sharedBeyond, teamOf } from "./scope";
+import { checkTransition, getStatus, transitionLead } from "./status";
 
 export type Input = Record<string, unknown>;
 
@@ -13,10 +16,11 @@ const PRIMARY_CONTACT = `left join lateral (
      where client_id=c.id and not deleted and is_primary order by id limit 1
   ) ct on true`;
 
-const LEAD_SELECT = `select l.*, c.client_code, c.name as client_name, c.legal_name, c.client_type, c.document_type, c.document_number,
+const LEAD_COLUMNS = `l.*, c.client_code, c.name as client_name, c.legal_name, c.client_type, c.document_type, c.document_number,
     ct.phone_normalized, ct.phone_original, ct.email, st.title as status_title, so.title as source_title, op.name as operator_name,
-    nullif(trim(u.first_name || ' ' || u.last_name), '') as owner_name
-  from green.leads l
+    nullif(trim(u.first_name || ' ' || u.last_name), '') as owner_name`;
+
+const LEAD_FROM = `from green.leads l
   join green.clients c on c.id=l.client_id
   ${PRIMARY_CONTACT}
   left join green.lead_statuses st on st.id=l.status_id and not st.deleted
@@ -24,12 +28,15 @@ const LEAD_SELECT = `select l.*, c.client_code, c.name as client_name, c.legal_n
   left join green.operators op on op.id=l.current_operator_id and not op.deleted
   left join green.profiles u on u.id=l.owner_id and not u.deleted`;
 
-export async function listLeads(db: Db, filters: Input = {}) {
+/** Filtros da tela somados ao alcance de quem pede. */
+function leadFilters(viewer: Viewer, filters: Input): Where {
   const w = new Where();
-  for (const [field, column] of [["id", "l.id"], ["client_id", "l.client_id"], ["status_id", "l.status_id"], ["source_id", "l.source_id"], ["operator_id", "l.current_operator_id"], ["renewal_month", "l.renewal_month"], ["lives_qty", "l.lives_qty"]] as const) {
+  w.add(leadWhere(w, viewer));
+  for (const [field, column] of [["id", "l.id"], ["client_id", "l.client_id"], ["status_id", "l.status_id"], ["source_id", "l.source_id"], ["operator_id", "l.current_operator_id"], ["renewal_month", "l.renewal_month"], ["lives_qty", "l.lives_qty"], ["owner_id", "l.owner_id"]] as const) {
     const value = toInt(filters[field]);
     if (value) w.add(`${column}=${w.param(value)}`);
   }
+  if (toInt(filters.unassigned)) w.add("l.owner_id is null");
   const temperature = text(filters.temperature);
   if (temperature) w.add(`l.temperature=${w.param(temperature)}`);
 
@@ -57,30 +64,117 @@ export async function listLeads(db: Db, filters: Input = {}) {
     w.add(`green.contains(l.lead_code, ${term}) or green.contains(c.name, ${term})
       or ${contact(`(green.contains(x.email, ${term}) or green.contains(x.phone_normalized, ${phoneTerm}))`)}`);
   }
-  return db.query(`${LEAD_SELECT} where not l.deleted${w.and()} order by l.id desc`, w.params);
+  return w;
 }
 
-export async function getLead(db: Db, id: number): Promise<Row | null> {
-  return id > 0 ? db.one(`${LEAD_SELECT} where not l.deleted and l.id=$1`, [id]) : null;
+export async function listLeads(db: Db, viewer: Viewer, filters: Input = {}) {
+  const w = leadFilters(viewer, filters);
+  return db.query(`select ${LEAD_COLUMNS} ${LEAD_FROM} where not l.deleted${w.and()} order by l.id desc`, w.params);
 }
 
-export async function requireLead(db: Db, id: number): Promise<Row> {
-  const lead = await getLead(db, id);
+/** Colunas pelas quais a lista pode ser ordenada: a expressão e o tipo com que o cursor volta. */
+export const LEAD_SORTS = {
+  id: ["l.id", "int"],
+  client_name: ["green.fold(c.name)", "text"],
+  status_title: ["st.sort", "int"],
+  temperature: ["case l.temperature when 'quente' then 1 when 'morno' then 2 when 'frio' then 3 else 4 end", "int"],
+  owner_name: ["green.fold(nullif(trim(u.first_name || ' ' || u.last_name), ''))", "text"],
+  next_followup_at: ["l.next_followup_at", "timestamp"],
+  proposed_value: ["l.proposed_value", "numeric"],
+  current_paid_value: ["l.current_paid_value", "numeric"],
+  renewal_month: ["l.renewal_month", "int"],
+  created_at: ["l.created_at", "timestamptz"],
+} as const;
+
+export const PAGE_SIZE = 25;
+const MAX_PAGE = 100;
+
+type Cursor = [sort: string, dir: string, empty: number, value: string | null, id: number];
+
+const encodeCursor = (cursor: Cursor) => Buffer.from(JSON.stringify(cursor)).toString("base64url");
+
+function decodeCursor(value: unknown, sort: string, dir: string): Cursor | null {
+  if (!value) return null;
+  try {
+    const cursor = JSON.parse(Buffer.from(String(value), "base64url").toString("utf8")) as Cursor;
+    if (cursor[0] === sort && cursor[1] === dir && Number.isInteger(cursor[4])) return cursor;
+  } catch {
+    /* tratado abaixo */
+  }
+  throw new BusinessError("Página inválida. Volte ao início da lista.");
+}
+
+/** Lista paginada: o total e a página respeitam o mesmo recorte; vazios vão para o fim; o id desempata. */
+export async function pageLeads(db: Db, viewer: Viewer, filters: Input = {}) {
+  const sort = Object.hasOwn(LEAD_SORTS, String(filters.sort)) ? (String(filters.sort) as keyof typeof LEAD_SORTS) : "id";
+  const dir = filters.dir === "asc" ? "asc" : "desc";
+  const limit = Math.min(Math.max(toInt(filters.limit) || PAGE_SIZE, 1), MAX_PAGE);
+  const [expr, type] = LEAD_SORTS[sort];
+
+  const counting = leadFilters(viewer, filters);
+  const total = (await db.one(`select count(*) as total ${LEAD_FROM} where not l.deleted${counting.and()}`, counting.params))!.total as number;
+
+  const w = leadFilters(viewer, filters);
+  const cursor = decodeCursor(filters.cursor, sort, dir);
+  if (cursor) {
+    const [, , empty, value, id] = cursor;
+    const op = dir === "asc" ? ">" : "<";
+    const last = w.param(id);
+    if (empty) w.add(`(${expr}) is null and l.id ${op} ${last}`);
+    else {
+      const v = `${w.param(value)}::${type}`;
+      w.add(`(${expr}) is null or (${expr}) ${op} ${v} or ((${expr}) = ${v} and l.id ${op} ${last})`);
+    }
+  }
+  const rows = await db.query(
+    `select ${LEAD_COLUMNS}, (${expr})::text as sort_value ${LEAD_FROM} where not l.deleted${w.and()}
+      order by ((${expr}) is null), (${expr}) ${dir}, l.id ${dir} limit ${limit + 1}`,
+    w.params,
+  );
+  const page = rows.slice(0, limit);
+  const tail = page.at(-1);
+  const next = rows.length > limit && tail ? encodeCursor([sort, dir, tail.sort_value === null ? 1 : 0, tail.sort_value, tail.id]) : null;
+  return { data: page.map(({ sort_value: _, ...row }) => row), total, next_cursor: next, limit, sort, dir };
+}
+
+export async function getLead(db: Db, viewer: Viewer, id: number): Promise<Row | null> {
+  if (id <= 0) return null;
+  const w = new Where();
+  const key = w.param(id);
+  w.add(leadWhere(w, viewer));
+  return db.one(`select ${LEAD_COLUMNS} ${LEAD_FROM} where not l.deleted and l.id=${key}${w.and()}`, w.params);
+}
+
+export async function requireLead(db: Db, viewer: Viewer, id: number, { lock = false } = {}): Promise<Row> {
+  if (lock && id > 0) await db.query("select id from green.leads where id=$1 for update", [id]);
+  const lead = await getLead(db, viewer, id);
   if (!lead) throw notFound("Lead não encontrado.");
   return lead;
 }
 
-export async function findExistingClient(db: Db, document: ReturnType<typeof normalizeDocument>, phone: string | null, email: string | null): Promise<Row | null> {
+/**
+ * Deduplica por documento, telefone ou e-mail, só entre os cadastros que a pessoa enxerga: ligar a um cadastro
+ * de fora revelaria os dados dele e deixaria alterá-los. O repetido fica para a triagem.
+ */
+export async function findExistingClient(db: Db, viewer: Viewer, document: ReturnType<typeof normalizeDocument>, phone: string | null, email: string | null): Promise<Row | null> {
   if (document.documentNumber) {
-    const row = await db.one("select * from green.clients where document_type=$1 and document_number=$2 and not deleted order by id limit 1", [document.documentType, document.documentNumber]);
+    const w = new Where();
+    const type = w.param(document.documentType);
+    const number = w.param(document.documentNumber);
+    w.add(clientWhere(w, viewer));
+    const row = await db.one(`select c.* from green.clients c where c.document_type=${type} and c.document_number=${number} and not c.deleted${w.and()} order by c.id limit 1`, w.params);
     if (row) return row;
   }
-  const byContact = (column: "phone_normalized" | "email", value: string) =>
-    db.one(
+  const byContact = (column: "phone_normalized" | "email", value: string) => {
+    const w = new Where();
+    const key = w.param(value);
+    w.add(clientWhere(w, viewer));
+    return db.one(
       `select c.* from green.clients c join green.client_contacts x on x.client_id=c.id
-        where not c.deleted and not x.deleted and x.${column}=$1 order by x.is_primary desc, x.id limit 1`,
-      [value],
+        where not c.deleted and not x.deleted and x.${column}=${key}${w.and()} order by x.is_primary desc, x.id limit 1`,
+      w.params,
     );
+  };
   return (phone ? await byContact("phone_normalized", phone) : null) ?? (email ? await byContact("email", email) : null);
 }
 
@@ -89,14 +183,16 @@ export const leadCode = (id: number) => `GREEN-${String(id).padStart(6, "0")}`;
 
 const TEMPERATURE = new Set(["quente", "morno", "frio", "sem_classificacao"]);
 const TRACKED = ["current_operator_id", "current_plan_name", "desired_plan_type", "lives_qty", "renewal_month", "current_paid_value", "proposed_value", "region", "preferred_hospital_text", "notes"];
+const IDENTITY = ["client_type", "name", "legal_name", "document_type", "document_number"];
 
-export async function saveLead(database: Db, input: Input, userId: number): Promise<number> {
+export async function saveLead(database: Db, viewer: Viewer, input: Input): Promise<number> {
+  const userId = viewer.id;
   const name = String(input.name ?? "").trim();
   if (!name) throw new BusinessError("Informe o nome.");
 
   return database.tx(async (db) => {
     const id = toInt(input.id);
-    const oldLead = id ? await requireLead(db, id) : null;
+    const oldLead = id ? await requireLead(db, viewer, id, { lock: true }) : null;
     const document = normalizeDocument(input.document_number);
     const phoneOriginal = String(input.phone ?? "").trim();
     const phone = normalizePhone(phoneOriginal);
@@ -106,10 +202,13 @@ export async function saveLead(database: Db, input: Input, userId: number): Prom
     const explicitClient = toInt(input.client_id);
     let existing: Row | null = null;
     if (explicitClient) {
-      existing = await db.one("select * from green.clients where id=$1 and not deleted", [explicitClient]);
+      // O cadastro da própria oportunidade sempre vale; outro precisa estar no alcance.
+      existing = explicitClient === oldLead?.client_id
+        ? await db.one("select * from green.clients where id=$1 and not deleted", [explicitClient])
+        : await guardClient(db, viewer, explicitClient);
       if (!existing) throw new BusinessError("Cliente inválido.");
     } else {
-      existing = await findExistingClient(db, document, phone, email);
+      existing = await findExistingClient(db, viewer, document, phone, email);
     }
     let clientId: number = explicitClient || existing?.id || 0;
     // D-002: cliente localizado por deduplicação (não editado) não tem dados apagados por campos vazios.
@@ -130,9 +229,16 @@ export async function saveLead(database: Db, input: Input, userId: number): Prom
     if (code) clientData.client_code = code;
     if (matched && clientData.client_type === "NAO_INFORMADO") delete clientData.client_type;
 
+    const identity = (row: Row) => Object.fromEntries(IDENTITY.map((k) => [k, row[k] ?? null]));
+    const changedIdentity = !!existing && IDENTITY.some((k) => clientData[k] !== undefined && (clientData[k] ?? null) !== (existing![k] ?? null));
+    if (changedIdentity && (await sharedBeyond(db, viewer, clientId))) {
+      throw new BusinessError("Este cadastro também é usado fora da sua carteira. Peça a alteração de nome ou documento a quem tem acesso geral.", 403);
+    }
+
     if (clientId) await db.update("clients", clientId, clientData);
     else clientId = await db.insert("clients", { ...clientData, created_by: userId });
     await db.exec("update green.clients set client_code=$2 where id=$1 and coalesce(client_code,'')=''", [clientId, clientCode(year, clientId)]);
+    if (changedIdentity) await logChanges(db, "client", clientId, identity(existing!), identity({ ...existing!, ...JSON.parse(JSON.stringify(clientData)) }), userId, "client_updated");
 
     if (phone || email) {
       const contact = await db.one("select id from green.client_contacts where client_id=$1 and not deleted order by is_primary desc, id limit 1", [clientId]);
@@ -150,21 +256,16 @@ export async function saveLead(database: Db, input: Input, userId: number): Prom
       else await db.insert("client_contacts", { ...contactData, created_by: userId });
     }
 
-    const statusId = toInt(input.status_id) || (await statusIdByTitle(db, "Novo"));
+    const statusId = toInt(input.status_id) || oldLead?.status_id || (await statusIdByTitle(db, "Novo"));
     const temperature = TEMPERATURE.has(String(input.temperature)) ? String(input.temperature) : "sem_classificacao";
-    const ownerId = toInt(input.owner_id) || (oldLead?.owner_id ?? userId);
-    const statusChanged = !!oldLead && (oldLead.status_id ?? 0) !== (statusId ?? 0);
     const temperatureChanged = !!oldLead && oldLead.temperature !== temperature;
-    const ownerChanged = !!oldLead && (oldLead.owner_id ?? 0) !== ownerId;
     const now = (await db.one("select now()::text as now"))!.now as string;
 
     const data: Row = {
       client_id: clientId,
       source_id: toInt(input.source_id) || 1,
       source_lead_id: text(input.source_lead_id),
-      status_id: statusId,
       temperature,
-      owner_id: ownerId,
       current_operator_id: toInt(input.current_operator_id) || null,
       current_plan_name: text(input.current_plan_name),
       desired_plan_type: text(input.desired_plan_type),
@@ -178,7 +279,6 @@ export async function saveLead(database: Db, input: Input, userId: number): Prom
       notes: text(input.notes),
       // D-003: o formulário não envia o follow-up; o PHP apagava a data agendada a cada edição.
       next_followup_at: "next_followup_at" in input ? parseDateTimeInput(input.next_followup_at) : undefined,
-      status_changed_at: !oldLead || statusChanged ? now : undefined,
       temperature_changed_at: !oldLead || temperatureChanged ? now : undefined,
       updated_by: userId,
       deleted: false,
@@ -186,15 +286,27 @@ export async function saveLead(database: Db, input: Input, userId: number): Prom
 
     let leadId = id;
     if (oldLead) {
+      // O responsável só muda por transferência; o status, pelo mesmo caminho do funil.
       await db.update("leads", id, data);
-      if (statusChanged) await audit(db, "lead", id, "status_changed", { status_id: oldLead.status_id ?? 0 }, { status_id: statusId ?? 0 }, userId);
+      if (statusId && statusId !== (oldLead.status_id ?? 0)) await transitionLead(db, oldLead, statusId, input.lost_reason, userId);
       if (temperatureChanged) await audit(db, "lead", id, "temperature_changed", { temperature: oldLead.temperature }, { temperature }, userId);
-      if (ownerChanged) await audit(db, "lead", id, "owner_changed", { owner_id: oldLead.owner_id ?? 0 }, { owner_id: ownerId }, userId);
       const before = Object.fromEntries(TRACKED.map((k) => [k, oldLead[k] ?? null]));
       const after = Object.fromEntries(TRACKED.map((k) => [k, data[k] ?? null]));
       await logChanges(db, "lead", id, before, after, userId, "updated");
     } else {
-      leadId = await db.insert("leads", { ...data, created_by: userId });
+      const status = statusId ? await getStatus(db, statusId) : null;
+      const lostReason = status ? await checkTransition(db, null, status, input.lost_reason) : "";
+      const owner = userId || null;
+      leadId = await db.insert("leads", {
+        ...data,
+        status_id: statusId,
+        status_changed_at: now,
+        lost_reason: lostReason || null,
+        owner_id: owner,
+        team_id: await teamOf(db, owner),
+        assigned_at: owner ? now : null,
+        created_by: userId,
+      });
       await db.update("leads", leadId, { lead_code: leadCode(leadId) });
       await audit(db, "lead", leadId, "created", null, { lead_code: leadCode(leadId), status_id: statusId, temperature }, userId);
     }
@@ -202,12 +314,12 @@ export async function saveLead(database: Db, input: Input, userId: number): Prom
   });
 }
 
-export async function deleteLead(database: Db, id: number, userId: number): Promise<void> {
+export async function deleteLead(database: Db, viewer: Viewer, id: number): Promise<void> {
   if (!id) throw new BusinessError("Lead invalido.");
   await database.tx(async (db) => {
-    const changed = await db.exec("update green.leads set deleted=true, updated_by=$2 where id=$1 and not deleted", [id, userId]);
-    if (!changed) throw notFound("Lead não encontrado.");
-    await audit(db, "lead", id, "deleted", null, null, userId);
+    await requireLead(db, viewer, id, { lock: true });
+    await db.exec("update green.leads set deleted=true, updated_by=$2 where id=$1", [id, viewer.id]);
+    await audit(db, "lead", id, "deleted", null, null, viewer.id);
   });
 }
 
@@ -215,12 +327,16 @@ export async function deleteLead(database: Db, id: number, userId: number): Prom
 
 export const getContact = (db: Db, id: number) => db.one("select * from green.client_contacts where id=$1 and not deleted", [id]);
 
-export async function saveContact(database: Db, input: Input, userId: number): Promise<number> {
+const PROTECTED_CONTACT = "Este cadastro também é usado fora da sua carteira: acrescente um contato novo ou peça a alteração a quem tem acesso geral.";
+
+export async function saveContact(database: Db, viewer: Viewer, input: Input): Promise<number> {
+  const userId = viewer.id;
   const clientId = toInt(input.client_id);
   if (!clientId) throw new BusinessError("Cliente invalido.");
   return database.tx(async (db) => {
+    await guardClient(db, viewer, clientId, "Cliente invalido.");
     // A trava no cliente serializa duas trocas simultâneas do contato principal.
-    if (!(await db.one("select 1 from green.clients where id=$1 and not deleted for update", [clientId]))) throw new BusinessError("Cliente invalido.");
+    await db.query("select 1 from green.clients where id=$1 for update", [clientId]);
     const id = toInt(input.id);
     const data: Row = {
       client_id: clientId,
@@ -233,11 +349,10 @@ export async function saveContact(database: Db, input: Input, userId: number): P
       updated_by: userId,
       deleted: false,
     };
-    if (id) {
-      const current = await getContact(db, id);
-      if (!current || current.client_id !== clientId) throw notFound("Contato invalido.");
-      await db.update("client_contacts", id, data);
-    }
+    const current = id ? await getContact(db, id) : null;
+    if (id && (!current || current.client_id !== clientId)) throw notFound("Contato invalido.");
+    if ((current || data.is_primary) && (await sharedBeyond(db, viewer, clientId))) throw new BusinessError(PROTECTED_CONTACT, 403);
+    if (id) await db.update("client_contacts", id, data);
     const saveId = id || (await db.insert("client_contacts", { ...data, created_by: userId }));
     if (data.is_primary) {
       await db.exec("update green.client_contacts set is_primary=false, updated_by=$3 where client_id=$1 and id<>$2 and is_primary and not deleted", [clientId, saveId, userId]);
@@ -246,15 +361,20 @@ export async function saveContact(database: Db, input: Input, userId: number): P
   });
 }
 
-export async function deleteContact(db: Db, id: number, userId: number): Promise<void> {
-  if (!id || !(await db.exec("update green.client_contacts set deleted=true, updated_by=$2 where id=$1 and not deleted", [id, userId]))) {
-    throw new BusinessError("Contato invalido.");
-  }
+export async function deleteContact(database: Db, viewer: Viewer, id: number): Promise<void> {
+  await database.tx(async (db) => {
+    const contact = id ? await getContact(db, id) : null;
+    if (!contact) throw new BusinessError("Contato invalido.");
+    await guardClient(db, viewer, contact.client_id, "Contato invalido.");
+    if (await sharedBeyond(db, viewer, contact.client_id)) throw new BusinessError(PROTECTED_CONTACT, 403);
+    await db.exec("update green.client_contacts set deleted=true, updated_by=$2 where id=$1", [id, viewer.id]);
+  });
 }
 
-export async function saveLife(database: Db, leadId: number, input: Input, userId: number): Promise<number> {
+export async function saveLife(database: Db, viewer: Viewer, leadId: number, input: Input): Promise<number> {
+  const userId = viewer.id;
   return database.tx(async (db) => {
-    await requireLead(db, leadId);
+    await requireLead(db, viewer, leadId);
     const id = toInt(input.id);
     const data: Row = {
       lead_id: leadId,
@@ -272,11 +392,12 @@ export async function saveLife(database: Db, leadId: number, input: Input, userI
   });
 }
 
-export async function saveInteraction(database: Db, leadId: number, input: Input, userId: number): Promise<number> {
+export async function saveInteraction(database: Db, viewer: Viewer, leadId: number, input: Input): Promise<number> {
+  const userId = viewer.id;
   const subject = String(input.subject ?? "").trim();
   if (!leadId || !subject) throw new BusinessError("Informe o lead e o assunto.");
   return database.tx(async (db) => {
-    await requireLead(db, leadId);
+    await requireLead(db, viewer, leadId);
     const id = await db.insert("interactions", {
       lead_id: leadId,
       interaction_type: text(input.interaction_type) ?? "manual",
@@ -285,7 +406,7 @@ export async function saveInteraction(database: Db, leadId: number, input: Input
       created_by: userId,
       updated_by: userId,
     });
-    await db.exec("update green.leads set last_interaction_at=now() where id=$1", [leadId]);
+    await db.exec("update green.leads set last_interaction_at=now(), first_contact_at=coalesce(first_contact_at, now()) where id=$1", [leadId]);
     await audit(db, "lead", leadId, "interaction_added", null, { subject }, userId);
     return id;
   });
@@ -297,18 +418,21 @@ export const addSystemInteraction = (db: Db, leadId: number, subject: string, de
 export const validPriority = (p: unknown) => (["baixa", "media", "alta", "urgente"].includes(String(p)) ? String(p) : "media");
 
 /** save_task (tarefa criada a partir da ficha ou do funil). */
-export async function saveLeadTask(database: Db, leadId: number, input: Input, userId: number): Promise<number> {
+export async function saveLeadTask(database: Db, viewer: Viewer, leadId: number, input: Input): Promise<number> {
+  const userId = viewer.id;
   const title = String(input.title ?? "").trim();
   if (!leadId || !title) throw new BusinessError("Informe o lead e o titulo.");
   return database.tx(async (db) => {
-    const lead = await requireLead(db, leadId);
+    const lead = await requireLead(db, viewer, leadId);
+    const responsible = toInt(input.responsible_id) || userId;
+    if (responsible !== userId) await requireAssignee(db, viewer, responsible);
     const id = await db.insert("tasks", {
       lead_id: leadId,
       client_id: lead.client_id,
       title,
       description: text(input.description),
       due_date: parseTaskDue(input.due_date),
-      responsible_id: toInt(input.responsible_id) || userId,
+      responsible_id: responsible,
       priority: validPriority(input.priority),
       status: "aberta",
       notes: text(input.notes),

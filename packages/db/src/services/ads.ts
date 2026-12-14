@@ -1,9 +1,11 @@
 /** Porte de Green_ads e seus modelos (R097–R107). */
-import { isNumericString, parseMoney, text, toInt } from "@green/domain";
+import { can, isNumericString, parseMoney, text, toInt } from "@green/domain";
 import { Where, type Db, type Row } from "../db";
 import { BusinessError, notFound } from "../errors";
 import { EXPECTED_VALUE, money, RECEIVED_VALUE } from "./commission-sql";
 import type { Input } from "./leads";
+import { clientWhere, financeWhere, saleWhere } from "./scope";
+import type { Viewer } from "../viewer";
 
 export type AdKind = "campaign" | "adset" | "ad";
 const TABLES: Record<AdKind, string> = { campaign: "ad_campaigns", adset: "ad_sets", ad: "ads" };
@@ -14,7 +16,8 @@ const LIVE_SALE = "not s.deleted and s.status not in ('Cancelada','Estornada')";
 /** _valid_type: qualquer valor desconhecido vira campanha. */
 export const adKind = (value: unknown): AdKind => (value === "adset" || value === "ad" ? value : "campaign");
 
-export function listAds(db: Db, kind: AdKind, filters: Input = {}) {
+/** Os agregados contam todos os registros (é o desempenho da campanha); comissão só para quem vê valores. */
+export function listAds(db: Db, viewer: Viewer, kind: AdKind, filters: Input = {}) {
   const w = new Where();
   const id = toInt(filters.id);
   if (id) w.add(`a.id=${w.param(id)}`);
@@ -38,8 +41,9 @@ export function listAds(db: Db, kind: AdKind, filters: Input = {}) {
   const adset = kind === "ad" ? "left join green.ad_sets st on st.id=a.adset_id and not st.deleted" : "";
   const columns = `a.*, calc.record_sales, calc.record_commission${kind === "campaign" ? "" : ", cp.name as campaign_name"}${kind === "ad" ? ", st.name as adset_name" : ""}`;
   // Os números digitados continuam como estão; ao lado vai o que os registros mostram para o mesmo ID externo.
+  const commission = can(viewer, "green_crm_view_commissions") ? money(EXPECTED_VALUE, "i.id is not null") : "null::numeric";
   const records = `left join lateral (
-    select count(distinct s.id) as record_sales, ${money(EXPECTED_VALUE, "i.id is not null")} as record_commission
+    select count(distinct s.id) as record_sales, ${commission} as record_commission
       from green.leads l
       join green.sales s on s.lead_id=l.id and ${LIVE_SALE}
       left join green.commission_installments i on i.sale_id=s.id and not i.deleted
@@ -52,7 +56,8 @@ export function listAds(db: Db, kind: AdKind, filters: Input = {}) {
   );
 }
 
-export const getAd = async (db: Db, kind: AdKind, id: number): Promise<Row | null> => (id > 0 ? ((await listAds(db, kind, { id }))[0] ?? null) : null);
+export const getAd = async (db: Db, viewer: Viewer, kind: AdKind, id: number): Promise<Row | null> =>
+  id > 0 ? ((await listAds(db, viewer, kind, { id }))[0] ?? null) : null;
 
 const integer = (value: unknown) => {
   const raw = String(value ?? "").trim();
@@ -63,7 +68,8 @@ const decimal = (value: unknown) => {
   return raw !== "" && isNumericString(raw) ? raw : null;
 };
 
-export async function saveAd(db: Db, kind: AdKind, input: Input, userId: number): Promise<number> {
+export async function saveAd(db: Db, viewer: Viewer, kind: AdKind, input: Input): Promise<number> {
+  const userId = viewer.id;
   const name = String(input.name ?? "").trim();
   if (!name) throw new BusinessError("Informe o nome.");
   const id = toInt(input.id);
@@ -91,7 +97,7 @@ export async function saveAd(db: Db, kind: AdKind, input: Input, userId: number)
 
   try {
     if (!id) return await db.insert(TABLES[kind], { ...data, created_by: userId });
-    if (!(await getAd(db, kind, id))) throw notFound("Registro inválido.");
+    if (!(await getAd(db, viewer, kind, id))) throw notFound("Registro inválido.");
     await db.update(TABLES[kind], id, data);
     return id;
   } catch (error) {
@@ -106,10 +112,18 @@ export async function deleteAd(db: Db, kind: AdKind, id: number, userId: number)
   }
 }
 
-/** get_roi_by_sale. Comissão pela mesma regra do painel: cancelada e estornada não inflam o previsto. */
-export const roiBySale = (db: Db) =>
-  db.query(
-    `select s.id as sale_id, s.sale_code, s.sale_date, s.sale_value, c.name as client_name, o.name as operator_name, s.plan_name,
+/**
+ * get_roi_by_sale. Comissão pela mesma regra do painel: cancelada e estornada não inflam o previsto.
+ * Linha a linha só entram as vendas do alcance; o nome do cliente só para quem enxerga o cadastro e os
+ * valores de comissão só para quem os vê.
+ */
+export function roiBySale(db: Db, viewer: Viewer) {
+  const w = new Where();
+  w.add(saleWhere(w, viewer));
+  const client = clientWhere(w, viewer);
+  const finance = financeWhere(w, viewer);
+  return db.query(
+    `select s.id as sale_id, s.sale_code, s.sale_date, s.sale_value, case when (${client}) then c.name end as client_name, o.name as operator_name, s.plan_name,
             l.campaign_id, l.adset_id, l.ad_id, totals.expected_commission, totals.received_commission
        from green.sales s
        join green.leads l on l.id=s.lead_id and not l.deleted
@@ -117,8 +131,11 @@ export const roiBySale = (db: Db) =>
        left join green.operators o on o.id=s.operator_id
        left join lateral (
          select ${money(EXPECTED_VALUE)} as expected_commission, ${money(RECEIVED_VALUE)} as received_commission
-           from green.commission_installments i where i.sale_id=s.id and not i.deleted
+           from green.commission_installments i where i.sale_id=s.id and not i.deleted and (${finance})
+         having ${can(viewer, "green_crm_view_commissions") ? "true" : "false"}
        ) totals on true
-      where ${LIVE_SALE} and (l.campaign_id is not null or l.ad_id is not null)
+      where ${LIVE_SALE} and (l.campaign_id is not null or l.ad_id is not null)${w.and()}
       order by s.sale_date desc, s.id desc`,
+    w.params,
   );
+}

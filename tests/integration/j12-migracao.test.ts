@@ -132,9 +132,15 @@ describe("J12 · carga", () => {
     ]);
     // O papel vira cargo com as flags do Green; a pessoa fica ligada a ele, sem exceções.
     const migrated = (await one("select p.legacy_user_id, p.permissions, p.status, r.legacy_role_id, r.name, r.permissions as role_permissions from green.profiles p join green.access_roles r on r.id=p.role_id where p.id=5"))!;
-    const roleFlags = { green_crm_view: "1", green_crm_manage_sales: "", green_crm_manage_commission_grades: "", green_crm_view_passwords: "1" };
+    // Quem via o CRM recebe marcadas as permissões de consulta criadas depois, para nada mudar na virada.
+    const roleFlags = {
+      green_crm_view: "1", green_crm_manage_sales: "", green_crm_manage_commission_grades: "", green_crm_view_passwords: "1",
+      green_crm_view_commissions: "1", green_crm_view_audit: "1", green_crm_view_marketing: "1", green_crm_export: "1", green_meta_leads_contacts: "1",
+    };
     expect(migrated).toEqual({ legacy_user_id: 5, status: "active", permissions: {}, legacy_role_id: 2, name: "Consultor", role_permissions: roleFlags });
-    expect((await findSessionUser(t.apiDb, { provider: "local", subject: "5", issuedAt: Math.floor(Date.now() / 1000) }))!.permissions).toEqual(roleFlags);
+    expect(await findSessionUser(t.apiDb, { provider: "local", subject: "5", issuedAt: Math.floor(Date.now() / 1000) })).toMatchObject({
+      permissions: roleFlags, scopes: { carteira: "all", vendas: "all", financeiro: "all" },
+    });
     expect(await one("select status, deleted from green.profiles where id=12")).toEqual({ status: "inactive", deleted: true });
     expect(await one("select legacy_user_id from green.profiles where id=$1", [admin.id])).toEqual({ legacy_user_id: 1 });
     // Nenhuma senha veio junto: só existe a credencial local criada antes da carga.

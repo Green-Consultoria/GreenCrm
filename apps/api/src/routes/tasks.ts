@@ -1,34 +1,34 @@
 import type { FastifyInstance } from "fastify";
-import { listMembers, tasks, notFound, type Database } from "@green/db";
+import { scope, tasks, notFound, type Database } from "@green/db";
 import { body, done, param, query, saved } from "./util";
 
 /** R084–R089 e funil R009–R010. Permissões em ../access.ts. */
 export function taskRoutes(app: FastifyInstance, db: Database) {
 
-  app.get("/tasks", async (r) => ({ data: await tasks.listTasks(db, query(r)) }));
-  app.get("/tasks/options", async () => ({
-    members: await listMembers(db),
-    leads: await tasks.leadOptions(db),
+  app.get("/tasks", async (r) => ({ data: await tasks.listTasks(db, r.user, query(r)) }));
+  app.get("/tasks/options", async (r) => ({
+    members: await scope.assignableMembers(db, r.user),
+    leads: await tasks.leadOptions(db, r.user),
   }));
   app.get("/tasks/:id", async (r) => {
-    const task = await tasks.getTask(db, param(r));
+    const task = await tasks.getTask(db, r.user, param(r));
     if (!task) throw notFound("Tarefa invalida.");
     return { data: task };
   });
-  app.post("/tasks", async (r) => saved(await tasks.saveGeneralTask(db, body(r), r.user.id), "Tarefa salva."));
+  app.post("/tasks", async (r) => saved(await tasks.saveGeneralTask(db, r.user, body(r)), "Tarefa salva."));
   app.post("/tasks/:id/status", async (r) => {
-    await tasks.updateTaskStatus(db, param(r), body(r).status, r.user.id);
+    await tasks.updateTaskStatus(db, r.user, param(r), body(r).status);
     return done("Status atualizado.");
   });
   app.delete("/tasks/:id", async (r) => {
-    await tasks.deleteTask(db, param(r), r.user.id);
+    await tasks.deleteTask(db, r.user, param(r));
     return done("Tarefa removida.");
   });
 
-  app.get("/kanban", async () => tasks.kanban(db));
+  app.get("/kanban", async (r) => tasks.kanban(db, r.user));
   app.post("/kanban/move", async (r) => {
     const input = body(r);
-    const result = await tasks.updateLeadStatus(db, Number(input.lead_id) || 0, Number(input.status_id) || 0, input.lost_reason, r.user.id);
+    const result = await tasks.updateLeadStatus(db, r.user, Number(input.lead_id) || 0, Number(input.status_id) || 0, input.lost_reason);
     return { success: true, ...result };
   });
 }

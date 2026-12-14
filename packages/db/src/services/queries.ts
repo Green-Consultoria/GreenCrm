@@ -1,11 +1,14 @@
 /** Consultas compartilhadas entre ficha, listagens e painel (get_details dos modelos). */
-import { text, toInt } from "@green/domain";
-import { Where, type Db } from "../db";
+import { can, text, toInt } from "@green/domain";
+import { Where, type Db, type Row } from "../db";
+import type { Viewer } from "../viewer";
+import { financeWhere, leadWhere, saleWhere } from "./scope";
 
 export type Filters = Record<string, unknown>;
 
-export function listQuotes(db: Db, filters: Filters = {}) {
+export function listQuotes(db: Db, viewer: Viewer, filters: Filters = {}) {
   const w = new Where();
+  w.add(leadWhere(w, viewer));
   for (const [field, column] of [["id", "q.id"], ["lead_id", "q.lead_id"]] as const) {
     const value = toInt(filters[field]);
     if (value) w.add(`${column}=${w.param(value)}`);
@@ -27,8 +30,24 @@ export function listQuotes(db: Db, filters: Filters = {}) {
   );
 }
 
-export function listSales(db: Db, filters: Filters = {}) {
+const COMMISSION_FIELDS = [
+  "total_commission_multiplier", "bonus_amount", "legacy_total", "commission_status",
+  "commission_grade_id", "commission_grade_version_id", "commission_grade_name", "commission_grade_version_name",
+];
+/** Linhas que o formulário de venda acrescenta às observações. */
+export const COMMISSION_NOTE = /^(Multiplicador de comissao total informado|Bonus informado):/;
+
+/** Sem permissão de ver comissões, a venda sai sem os campos e sem as observações que os repetem. */
+function redactSale(viewer: Viewer, sale: Row): Row {
+  if (can(viewer, "green_crm_view_commissions")) return sale;
+  const clean = Object.fromEntries(Object.entries(sale).filter(([key]) => !COMMISSION_FIELDS.includes(key)));
+  if (clean.notes) clean.notes = String(clean.notes).split("\n").filter((line) => !COMMISSION_NOTE.test(line)).join("\n").trim() || null;
+  return clean;
+}
+
+export async function listSales(db: Db, viewer: Viewer, filters: Filters = {}) {
   const w = new Where();
+  w.add(saleWhere(w, viewer));
   for (const field of ["id", "lead_id", "client_id", "operator_id", "plan_id", "consultant_id"]) {
     const value = toInt(filters[field]);
     if (value) w.add(`s.${field}=${w.param(value)}`);
@@ -46,7 +65,7 @@ export function listSales(db: Db, filters: Filters = {}) {
     const term = w.param(search);
     w.add(`green.contains(s.sale_code,${term}) or green.contains(c.name,${term}) or green.contains(l.lead_code,${term}) or green.contains(s.contract_number,${term})`);
   }
-  return db.query(
+  const rows = await db.query(
     `select s.*, c.name as client_name, l.lead_code, op.name as operator_name, p.name as plan_registered_name,
             g.name as commission_grade_name, gv.version_name as commission_grade_version_name,
             coalesce(chk.total_items, 9) as implantation_checklist_total,
@@ -68,12 +87,17 @@ export function listSales(db: Db, filters: Filters = {}) {
       where not s.deleted${w.and()} order by s.sale_date desc, s.id desc`,
     w.params,
   );
+  return rows.map((sale) => redactSale(viewer, sale));
 }
 
-export const commissionsByLead = (db: Db, leadId: number) =>
-  db.query(
+export function commissionsByLead(db: Db, viewer: Viewer, leadId: number) {
+  const w = new Where();
+  const lead = w.param(leadId);
+  w.add(financeWhere(w, viewer));
+  return db.query(
     `select i.*, s.sale_code from green.commission_installments i
        join green.sales s on s.id=i.sale_id and not s.deleted
-      where not i.deleted and s.lead_id=$1 order by i.due_year desc, i.due_month desc, i.installment_no`,
-    [leadId],
+      where not i.deleted and s.lead_id=${lead}${w.and()} order by i.due_year desc, i.due_month desc, i.installment_no`,
+    w.params,
   );
+}
