@@ -1,9 +1,9 @@
 /** R120–R129. O webhook é público (assinado); as demais rotas exigem sessão. */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { FastifyInstance, FastifyReply } from "fastify";
-import { listResponse, meta, metaEnv, notFound, saveSetting, BusinessError, type Database } from "@green/db";
+import { listResponse, meta, metaEnv, notFound, queueHealth, saveSetting, BusinessError, type Database } from "@green/db";
 import { isPageWebhook, toInt, webhookEvents } from "@green/domain";
-import type { Config } from "../config";
+import { workerThresholds, type Config } from "../config";
 import { body, done, param, query } from "./util";
 
 export const WEBHOOK_PATH = "/green_meta_leads/webhook";
@@ -72,7 +72,7 @@ export async function webhookRoutes(app: FastifyInstance, db: Database, config: 
 
 export function metaRoutes(app: FastifyInstance, db: Database, config: Config) {
   const env = metaEnv(config as Record<string, unknown> as Record<string, string | undefined>);
-  app.get("/meta/overview", async () => ({ ...(await meta.overview(db)), token_configured: !!env.accessToken }));
+  app.get("/meta/overview", async () => ({ ...(await meta.overview(db)), token_configured: !!env.accessToken, queue_health: await queueHealth.queueHealth(db, workerThresholds(config)) }));
   app.get("/meta/leads", async (r) => listResponse(db, r.user, "meta_lead", meta.rawList(r.user, query(r)), query(r)));
   app.get("/meta/leads/:id", async (r) => {
     const lead = await meta.getRaw(db, r.user, param(r));
@@ -105,6 +105,7 @@ export function metaRoutes(app: FastifyInstance, db: Database, config: Config) {
       page_id_configured: !!env.pageId,
       webhook_url: `${r.protocol}://${r.host}${WEBHOOK_PATH}`,
       queue: await meta.queueStats(db),
+      queue_health: await queueHealth.queueHealth(db, workerThresholds(config)),
     };
   });
   app.post("/meta/settings", async (r) => {

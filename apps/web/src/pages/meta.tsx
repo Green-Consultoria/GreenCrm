@@ -24,8 +24,22 @@ interface Run {
   message: string | null;
 }
 
+/** G40: estado da fila calculado no servidor (alertas, sinal do worker, idade, falhas e latência). */
+interface QueueHealth {
+  status: "ok" | "warning" | "critical";
+  alerts: { code: string; severity: "critical" | "warning"; message: string }[];
+  worker: { beat_at: string | null; seconds_ago: number | null; processed: number; errors: number };
+  events: {
+    pending_ready: number; scheduled_retry: number; processing: number; stuck_processing: number; failed: number; failed_24h: number;
+    completed_24h: number; retried_24h: number; oldest_ready_seconds: number;
+  };
+  latency_seconds: { p50: number | null; p95: number | null; max: number | null };
+  sync: { queued: number; oldest_queued_seconds: number };
+}
+
 interface Overview {
   summary: Record<string, number>;
+  queue_health: QueueHealth;
   last_run: Run | null;
   worker_seconds_ago: number | null;
   campaigns: string[];
@@ -43,6 +57,20 @@ function SyncProgress({ run, workerSecondsAgo }: { run: Run; workerSecondsAgo: n
     ? `Sincronização na fila.${silent ? " O processador não dá sinal: a busca começa quando ele voltar." : ""}`
     : run.total === null ? "Buscando leads na Meta…" : `Sincronizando: ${run.processed + run.errors} de ${run.total}.`;
   return <div className="alert alert-info" role="status">{text}</div>;
+}
+
+const span = (seconds: number | null) => (seconds === null ? "indisponível" : seconds >= 120 ? `${Math.round(seconds / 60)} min` : `${Math.round(seconds)} s`);
+
+/** Worker parado ou fila atrasada aparece aqui, com o site no ar: quem usa a tela não descobre pelo silêncio. */
+function QueueAlerts({ health }: { health: QueueHealth | undefined }) {
+  if (!health?.alerts.length) return null;
+  const critical = health.status === "critical";
+  return (
+    <div className={`alert ${critical ? "alert-danger" : "alert-warning"}`} role="alert" data-testid="queue-alert">
+      <strong>{critical ? "A fila da Meta precisa de atenção." : "Aviso sobre a fila da Meta."}</strong>
+      <ul className="mb-0">{health.alerts.map((a) => <li key={a.code} data-code={a.code}>{a.message}</li>)}</ul>
+    </div>
+  );
 }
 
 function extraFields(json: string | null): [string, string][] {
@@ -208,6 +236,7 @@ export function MetaLeadsPage() {
             {admin ? <>Acesse <Link to="/green_meta_leads/settings">Configurações</Link> para definir os Form IDs; credenciais são mantidas somente no ambiente do servidor.</> : "Solicite a um administrador que configure a integração."}
           </div>
         )}
+        <QueueAlerts health={overview.data?.queue_health} />
         {isActive(run) && <SyncProgress run={run!} workerSecondsAgo={overview.data!.worker_seconds_ago} />}
         <div className="row">
           <KpiCard col={card} label="Total captados" value={summary.total ?? "-"} icon={Share2} color="primary" />
@@ -294,9 +323,13 @@ export function MetaSettingsPage() {
               </div>
               <div className="green-crm-section-panel">
                 <h4>Fila e worker</h4>
+                <QueueAlerts health={data.queue_health} />
                 <div>Pendentes: {data.queue.pending} · Em processamento: {data.queue.processing} · Com falha definitiva: {data.queue.failed}</div>
-                <div>Evento mais antigo na fila: {Math.round(data.queue.oldest_seconds / 60)} min</div>
-                <div>Último sinal do worker: {data.queue.worker ? formatDate(data.queue.worker.beat_at, true) : "nunca"}</div>
+                <div>Prontos para processar: {data.queue_health.events.pending_ready} · Agendados para nova tentativa: {data.queue_health.events.scheduled_retry}</div>
+                <div>Evento pronto mais antigo: {span(data.queue_health.events.oldest_ready_seconds)}</div>
+                <div>Últimas 24 h: {data.queue_health.events.completed_24h} concluído(s), {data.queue_health.events.retried_24h} só após nova tentativa, {data.queue_health.events.failed_24h} com falha definitiva</div>
+                <div>Tempo do recebimento até concluir (24 h): mediana {span(data.queue_health.latency_seconds.p50)} · p95 {span(data.queue_health.latency_seconds.p95)}</div>
+                <div>Último sinal do worker: {data.queue.worker ? `${formatDate(data.queue.worker.beat_at, true)} (há ${span(data.queue_health.worker.seconds_ago)})` : "nunca"}</div>
                 {data.queue.failed > 0 && <Requeue count={data.queue.failed} onDone={() => settings.refetch()} />}
               </div>
               <SettingsForm data={data} />

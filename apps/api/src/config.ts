@@ -26,6 +26,10 @@ const schema = z
     META_PAGE_ID: optional,
     META_GRAPH_API_VERSION: optional,
     META_GRAPH_BASE_URL: optional,
+    // G40: quando o processador da fila é dado como parado e quando a fila pronta é dada como atrasada.
+    // O padrão supõe o intervalo normal do worker (até 60 s); com intervalo maior, aumente os dois.
+    WORKER_STALE_SECONDS: z.coerce.number().int().min(30).max(86_400).default(180),
+    QUEUE_STALE_SECONDS: z.coerce.number().int().min(30).max(86_400).default(300),
   })
   .superRefine((env, ctx) => {
     const need = (key: keyof typeof env, message: string) => {
@@ -51,6 +55,9 @@ const schema = z
   });
 
 export type Config = z.infer<typeof schema>;
+
+/** Limiares do alerta de worker parado e de fila atrasada (G40). */
+export const workerThresholds = (config: Config) => ({ workerStaleSeconds: config.WORKER_STALE_SECONDS, queueStaleSeconds: config.QUEUE_STALE_SECONDS });
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
   const parsed = schema.safeParse(env);

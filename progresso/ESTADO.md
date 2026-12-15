@@ -48,7 +48,12 @@ G38 (fechamento mensal) em revisão, sem migração (docs/evolucao/G38.md, D-080
 rotas GET /api/closing, /closing/sales e /closing/occurrences, página /green_crm/closing (menu Financeiro), testes
 tests/integration/g38-fechamento.test.ts (21) e tests/e2e/j33-fechamento.spec.ts. Prova: vitest g38 + matriz de rotas 30/30;
 navegador J33 4/4; reg-responsivo 4/4 em claro e 4/4 em escuro (inclui as telas novas). O aceite do financeiro (validar
-totais de amostra real) depende de dados de homologação e continua pendente. Próximo: G40 (fila e resiliência). A suíte completa do navegador não roda inteira desde o G31: rodar
+totais de amostra real) depende de dados de homologação e continua pendente.
+G40 (fila e resiliência) em revisão, sem migração (docs/evolucao/G40.md, D-081): packages/db/src/services/queue-health.ts,
+GET /health/worker (público, para monitor externo), aviso na tela da Meta, WORKER_STALE_SECONDS e QUEUE_STALE_SECONDS.
+Prova: tests/integration/g40-fila.test.ts (15, com o processo real do worker parado e religado), j11-meta e matriz de rotas
+57/57; navegador J34 e J11 8/8. Pendente em homologação: monitor externo apontado para /health/worker.
+Próximo: G41 (operação segura). A suíte completa do navegador não roda inteira desde o G31: rodar
 antes do relatório final.
 
 ## Decisões reversíveis da fase 3

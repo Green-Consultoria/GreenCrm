@@ -315,9 +315,9 @@
     "id": "G40",
     "fase": "06",
     "nome": "Fila e resiliência",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_revisao",
+    "evidencia": "docs/evolucao/G40.md; D-081; tests/integration/g40-fila.test.ts; tests/integration/j11-meta.test.ts; tests/e2e/j34-fila.spec.ts",
+    "proxima_acao": "Em homologação: apontar o monitor externo para /health/worker, parar e religar o worker por alguns minutos e conferir o alerta e a drenagem."
   },
   {
     "id": "G41",

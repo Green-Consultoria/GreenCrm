@@ -5,10 +5,10 @@ import compress from "@fastify/compress";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import fastifyStatic from "@fastify/static";
-import { BusinessError, createVaultCipher, listMigrations, pendingMigrations, type Database } from "@green/db";
+import { BusinessError, createVaultCipher, listMigrations, pendingMigrations, queueHealth, type Database } from "@green/db";
 import { authorize, guardRoutes } from "./access";
 import { authenticate, createVerifier, publicAuthRoutes, sessionRoutes } from "./auth";
-import type { Config } from "./config";
+import { workerThresholds, type Config } from "./config";
 import { catalogRoutes } from "./routes/catalog";
 import { commerceRoutes } from "./routes/commerce";
 import { gradeRoutes } from "./routes/grades";
@@ -88,6 +88,19 @@ export async function buildApp({ db, config, webRoot, logger = false, logStream,
       const pending = await pendingMigrations(db, migrations);
       if (!pending.length) return { status: "ok" };
       return reply.status(503).send({ status: "outdated_database", pending: pending.length });
+    } catch {
+      return reply.status(503).send({ status: "unavailable" });
+    }
+  });
+
+  // G40: o web saudável não prova que o consumidor da fila está vivo. Este endereço é para o monitor externo:
+  // 503 quando o processador está parado ou a fila pronta está atrasada. Só estado e códigos, sem dados de lead.
+  // Fica separado de /health de propósito: reiniciar o web não conserta o worker e não deve derrubar o deploy.
+  app.get("/health/worker", async (_request, reply) => {
+    reply.header("cache-control", "no-store");
+    try {
+      const health = await queueHealth.queueHealth(db, workerThresholds(config));
+      return reply.status(health.status === "critical" ? 503 : 200).send(queueHealth.publicView(health));
     } catch {
       return reply.status(503).send({ status: "unavailable" });
     }

@@ -52,7 +52,7 @@ Cada item tem teste de regressão em `tests/integration/` (ou `tests/e2e/` quand
 | 6 | "Sincronizar" do Meta roda dentro do pedido: formulários grandes podem estourar o tempo do provedor. | Janela de dias curta; o webhook é o caminho normal. |
 | 7 | Sem limite de requisições nas rotas autenticadas e no webhook (o login é do Supabase). | Limite na borda, se houver abuso. |
 | 8 | Resolvido no G35: o XLSX descompactado tem teto de 60 MB e o CSV é cortado durante a leitura. | [evolucao/G35.md](evolucao/G35.md). |
-| 9 | `/health` não enxerga o worker, e o Railway só o consulta no deploy. | Monitor externo e a tela de fila. |
+| 9 | Resolvido no G40 para o consumidor: `/health/worker` (para monitor externo) e o aviso na tela da Meta enxergam worker parado e fila atrasada. O Railway continua consultando só `/health`, no deploy. | [evolucao/G40.md](evolucao/G40.md). Falta configurar o monitor externo (homologação). |
 | 10 | Referências opcionais sem chave estrangeira (como no legado). | `pnpm deploy:check` aponta as perdidas. |
 | 11 | Resolvido no G34: toda baixa exige chave de operação e versão da parcela. | [evolucao/G34.md](evolucao/G34.md). |
 | 12 | O build depende do site do SheetJS; `pnpm add`/`update` apagam o hash do lockfile. | O teste acusa a falta do hash. |

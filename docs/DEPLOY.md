@@ -82,6 +82,12 @@ limite do plano do Supabase antes de aumentar.
 `/health` responde 503 enquanto o banco não tiver as migrações da versão publicada. Assim o Railway mantém o
 deploy anterior no ar se alguém publicar antes de migrar.
 
+`/health/worker` (G40) é para o monitor externo, e não para o healthcheck do Railway: responde 503 quando o
+processador da fila está parado ou há evento pronto esperando demais, e 200 com `warning` para falha definitiva.
+Só devolve estado, códigos e segundos. Fica separado de `/health` de propósito: reiniciar o web não conserta o
+worker. Limites: `WORKER_STALE_SECONDS` (padrão 180) e `QUEUE_STALE_SECONDS` (padrão 300), no serviço web; com
+`WORKER_INTERVAL_SECONDS` maior que 60, aumente os dois.
+
 ## 4. Verificação de homologação
 
 1. `curl https://<domínio>/health` responde `{"status":"ok"}`.
@@ -95,6 +101,8 @@ deploy anterior no ar se alguém publicar antes de migrar.
    `curl "https://<domínio>/green_meta_leads/webhook?hub.mode=subscribe&hub.verify_token=<token>&hub.challenge=123"`
    responde `123`.
 7. Log do worker mostra `Worker: iniciado.` e Leads Meta Ads → Configurações mostra o último sinal.
+   `curl https://<domínio>/health/worker` responde `{"status":"ok",...}`. Pare o worker por alguns minutos
+   (ambiente de homologação): a tela da Meta e o `/health/worker` passam a alertar, e ao religar a fila é drenada.
 8. Reiniciar os dois serviços e conferir que nada se perdeu.
 9. Cofre: gravar e revelar uma senha sintética.
 10. Celular real: menu, lista de leads, ficha, baixa de comissão.
@@ -116,7 +124,8 @@ deploy anterior no ar se alguém publicar antes de migrar.
 - **Versão nova:** backup, `pnpm db:migrate`, `pnpm deploy:check`, publicar os dois serviços. Os processos não
   migram sozinhos e não recebem a credencial do dono.
 - **Monitorar de fora:** o `/health` do Railway só vale no momento do deploy. Aponte um monitor externo para
-  ele e acompanhe, em Leads Meta Ads → Configurações, o último sinal do worker e os eventos com falha.
+  `/health` (web e banco) **e** para `/health/worker` (consumidor da fila), cada um com o seu alerta, e acompanhe,
+  em Leads Meta Ads, o aviso de fila e, em Configurações, o sinal do worker, a idade da fila, as falhas e a latência.
 - **Fila com falha definitiva:** depois de corrigir a causa (em geral, token da página vencido), use
   "Tentar de novo" na mesma tela. São 8 tentativas em cerca de 22 horas antes de desistir.
 - **Backup:** ative os do Supabase e **ensaie uma restauração** em projeto descartável antes da virada.

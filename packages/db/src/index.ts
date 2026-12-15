@@ -38,6 +38,7 @@ export * as distribution from "./services/distribution";
 export * as roles from "./services/roles";
 export * from "./vault-cipher";
 export * as meta from "./services/meta";
+export * as queueHealth from "./services/queue-health";
 export * from "./meta-graph";
 export * from "./migration/legacy";
 export * from "./migration/legacy-format";
