@@ -50,7 +50,7 @@ Cada item tem teste de regressão em `tests/integration/` (ou `tests/e2e/` quand
 | 4 | Administrador pode redefinir o acesso de outra pessoa e entrar como ela (D-023). O sistema não exige segundo fator. | Poucos administradores; MFA no provedor de e-mail; a troca fica na auditoria. |
 | 5 | Listas sem paginação no servidor: resolvido no G39. Com 100 mil leads, reajustes e dados pendentes do administrador ainda passam da meta. | [evolucao/G39.md](evolucao/G39.md). |
 | 6 | "Sincronizar" do Meta roda dentro do pedido: formulários grandes podem estourar o tempo do provedor. | Janela de dias curta; o webhook é o caminho normal. |
-| 7 | Sem limite de requisições nas rotas autenticadas e no webhook (o login é do Supabase). | Limite na borda, se houver abuso. |
+| 7 | Resolvido no G41: limite por pessoa, para exportar e importar, no webhook e na saúde, com 429 e `Retry-After`. O contador é em memória, por processo (exato com uma réplica do web). | [evolucao/G41.md](evolucao/G41.md). Limite na borda, se houver abuso real. |
 | 8 | Resolvido no G35: o XLSX descompactado tem teto de 60 MB e o CSV é cortado durante a leitura. | [evolucao/G35.md](evolucao/G35.md). |
 | 9 | Resolvido no G40 para o consumidor: `/health/worker` (para monitor externo) e o aviso na tela da Meta enxergam worker parado e fila atrasada. O Railway continua consultando só `/health`, no deploy. | [evolucao/G40.md](evolucao/G40.md). Falta configurar o monitor externo (homologação). |
 | 10 | Referências opcionais sem chave estrangeira (como no legado). | `pnpm deploy:check` aponta as perdidas. |

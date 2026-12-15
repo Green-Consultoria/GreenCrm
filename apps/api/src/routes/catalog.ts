@@ -30,6 +30,6 @@ export function catalogRoutes(app: FastifyInstance, db: Database) {
     const { id, moved } = await catalog.saveStatus(db, body(r), r.user.id);
     return saved(id, moved ? `Status salvo. ${moved} oportunidade(s) mudaram de etapa.` : "Status salvo.", { moved });
   });
-  app.post("/settings/operators", async (r) => saved(await catalog.saveOperator(db, body(r)), "Operadora salva."));
-  app.post("/settings/plans", async (r) => saved(await catalog.savePlan(db, body(r)), "Plano salvo."));
+  app.post("/settings/operators", async (r) => saved(await catalog.saveOperator(db, body(r), r.user.id), "Operadora salva."));
+  app.post("/settings/plans", async (r) => saved(await catalog.savePlan(db, body(r), r.user.id), "Plano salvo."));
 }

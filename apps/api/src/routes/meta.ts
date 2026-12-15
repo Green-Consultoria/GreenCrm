@@ -1,13 +1,15 @@
 /** R120–R129. O webhook é público (assinado); as demais rotas exigem sessão. */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { FastifyInstance, FastifyReply } from "fastify";
-import { listResponse, meta, metaEnv, notFound, queueHealth, saveSetting, BusinessError, type Database } from "@green/db";
+import { listResponse, meta, metaEnv, notFound, queueHealth, BusinessError, type Database } from "@green/db";
 import { isPageWebhook, toInt, webhookEvents } from "@green/domain";
 import { workerThresholds, type Config } from "../config";
 import { body, done, param, query } from "./util";
 
 export const WEBHOOK_PATH = "/green_meta_leads/webhook";
 export const WEBHOOK_MAX_BYTES = 2_097_152;
+/** Eventos aceitos por entrega. A Meta manda poucos por vez; o excedente é recuperado pela sincronização. */
+export const WEBHOOK_MAX_EVENTS = 1_000;
 
 const text = (reply: FastifyReply, status: number, message: string) => reply.status(status).type("text/plain; charset=UTF-8").send(message);
 const sameText = (a: string, b: string) => {
@@ -22,11 +24,13 @@ export async function webhookRoutes(app: FastifyInstance, db: Database, config: 
     scope.addContentTypeParser("*", { parseAs: "buffer" }, (_request, payload, next) => next(null, payload));
     scope.setErrorHandler((error: { statusCode?: number }, request, reply) => {
       if (error.statusCode === 413) return text(reply, 413, "Payload too large");
+      if (error.statusCode === 429) return text(reply, 429, "Too many requests");
       request.log.error("falha no webhook");
       return text(reply, error.statusCode && error.statusCode < 500 ? error.statusCode : 500, "Temporary webhook storage failure");
     });
 
-    scope.get(WEBHOOK_PATH, async (request, reply) => {
+    const limit = { config: { rateLimit: { max: config.WEBHOOK_RATE_LIMIT_PER_MINUTE, timeWindow: "1 minute" } } };
+    scope.get(WEBHOOK_PATH, limit, async (request, reply) => {
       const expected = config.META_WEBHOOK_VERIFY_TOKEN;
       if (!expected) return text(reply, 503, "Webhook is not configured");
       const q = request.query as Record<string, unknown>;
@@ -39,7 +43,7 @@ export async function webhookRoutes(app: FastifyInstance, db: Database, config: 
       return text(reply, 200, challenge);
     });
 
-    scope.post(WEBHOOK_PATH, { bodyLimit: WEBHOOK_MAX_BYTES }, async (request, reply) => {
+    scope.post(WEBHOOK_PATH, { bodyLimit: WEBHOOK_MAX_BYTES, ...limit }, async (request, reply) => {
       if (!config.META_APP_SECRET) return text(reply, 503, "Webhook is not configured");
       const raw = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
       const signature = String(request.headers["x-hub-signature-256"] ?? "").trim().match(/^sha256=([a-f0-9]{64})$/i)?.[1];
@@ -55,7 +59,10 @@ export async function webhookRoutes(app: FastifyInstance, db: Database, config: 
       if (!isPageWebhook(payload)) return text(reply, 400, "Invalid webhook payload");
       if (!config.META_PAGE_ID) return text(reply, 503, "Webhook is not configured");
 
-      const events = webhookEvents(payload, config.META_PAGE_ID);
+      // Lote com teto: quem passa disso é recuperado por "Sincronizar", e o log leva só a contagem.
+      const all = webhookEvents(payload, config.META_PAGE_ID);
+      const events = all.slice(0, WEBHOOK_MAX_EVENTS);
+      if (all.length > events.length) request.log.warn({ ignored: all.length - events.length }, "eventos do webhook acima do teto");
       if (events.length) {
         try {
           await meta.enqueue(db, events);
@@ -109,9 +116,7 @@ export function metaRoutes(app: FastifyInstance, db: Database, config: Config) {
     };
   });
   app.post("/meta/settings", async (r) => {
-    const input = body(r);
-    await saveSetting(db, "green_meta_form_ids", String(input.green_meta_form_ids ?? "").trim());
-    await saveSetting(db, "green_meta_since_days", String(toInt(input.green_meta_since_days) || 30));
+    await meta.saveSyncSettings(db, body(r), r.user.id);
     return done("Configurações salvas.");
   });
 }

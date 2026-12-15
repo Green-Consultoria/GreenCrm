@@ -88,6 +88,18 @@ Só devolve estado, códigos e segundos. Fica separado de `/health` de propósit
 worker. Limites: `WORKER_STALE_SECONDS` (padrão 180) e `QUEUE_STALE_SECONDS` (padrão 300), no serviço web; com
 `WORKER_INTERVAL_SECONDS` maior que 60, aumente os dois.
 
+**Credenciais por processo (G41).** O web recebe `DATABASE_URL` (login de `green_api`), os segredos da Meta e do
+cofre (`VAULT_KEYS`, `META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN`) e, no modo Supabase, a chave pública. O worker
+recebe só `DATABASE_URL` (login de `green_worker`), `META_PAGE_ID`, `META_PAGE_ACCESS_TOKEN` e a versão da Graph:
+sem `VAULT_KEYS`, sem segredo do app, sem nada do Supabase e **sem** a credencial do dono. A credencial do dono
+fica só na máquina do operador, para migração e carga. Nenhuma variável vai para o navegador.
+
+**Limites.** O web limita por pessoa (600/min), exportar e importar (30/min), webhook e saúde por endereço, e
+responde 429 com `Retry-After`; o contador é em memória, por processo, e é exato com uma réplica. O banco cancela
+consulta acima de 60 s e desiste de trava após 10 s (503 com mensagem para a pessoa); a Graph tem 20 s por chamada.
+Todos os valores são ajustáveis (`.env.example`). Atrás do proxy do Railway, o endereço de cada pessoa vem de um
+salto só (`trustProxy`).
+
 ## 4. Verificação de homologação
 
 1. `curl https://<domínio>/health` responde `{"status":"ok"}`.
@@ -106,6 +118,12 @@ worker. Limites: `WORKER_STALE_SECONDS` (padrão 180) e `QUEUE_STALE_SECONDS` (p
 8. Reiniciar os dois serviços e conferir que nada se perdeu.
 9. Cofre: gravar e revelar uma senha sintética.
 10. Celular real: menu, lista de leads, ficha, baixa de comissão.
+11. **Papéis do banco (G41):** `pnpm deploy:check` com `DATABASE_URL` do web e `WORKER_DATABASE_URL` do worker não
+    pode ter nenhuma falha; confira os itens «não cria objetos», «sem TRUNCATE…», «só acrescenta à auditoria» e «não
+    lê venda, comissão, cofre nem credenciais». Um login criado no Supabase pode herdar privilégio padrão.
+12. **Limites (G41):** com um usuário de teste, repita uma lista mais de 600 vezes em um minuto e confira o 429 com a
+    mensagem em português; derrube o banco de homologação por um minuto (ou segure uma trava) e confira o 503 com
+    `Retry-After`, sem endereço nem usuário na tela e nos logs do Railway.
 
 ## 5. Meta (somente em janela autorizada)
 

@@ -5,6 +5,7 @@
 import { can, isNumericString, parseDate, parseMoney, text, toInt } from "@green/domain";
 import { Where, type Db, type Row } from "../db";
 import { BusinessError, notFound } from "../errors";
+import { audit, logChanges } from "./audit";
 import { EXPECTED_VALUE, money, RECEIVED_VALUE } from "./commission-sql";
 import type { Input } from "./leads";
 import { clientWhere, financeWhere, saleWhere } from "./scope";
@@ -150,11 +151,21 @@ export async function saveAd(db: Db, viewer: Viewer, kind: AdKind, input: Input)
     data.campaign_id ??= set?.campaign_id ?? null;
   }
 
+  // G41: gasto declarado alimenta custo por lead e ROI, então quem criou ou mudou o quê fica registrado.
+  const { updated_by: _by, ...shown } = data;
   try {
-    if (!id) return await db.insert(TABLES[kind], { ...data, created_by: userId });
-    if (!(await getAd(db, viewer, kind, id))) throw notFound("Registro inválido.");
-    await db.update(TABLES[kind], id, data);
-    return id;
+    return await db.tx(async (tx) => {
+      if (!id) {
+        const created = await tx.insert(TABLES[kind], { ...data, created_by: userId });
+        await audit(tx, `ad_${kind}`, created, "ad_created", null, shown, userId);
+        return created;
+      }
+      if (!(await getAd(tx, viewer, kind, id))) throw notFound("Registro inválido.");
+      const old = await tx.one(`select * from green.${TABLES[kind]} where id=$1 for update`, [id]);
+      await tx.update(TABLES[kind], id, data);
+      await logChanges(tx, `ad_${kind}`, id, old ?? {}, shown, userId, "ad_updated");
+      return id;
+    });
   } catch (error) {
     if ((error as { code?: string }).code === "23505") throw new BusinessError("Já existe um registro com esse ID externo.", 409);
     throw error;
@@ -162,9 +173,13 @@ export async function saveAd(db: Db, viewer: Viewer, kind: AdKind, input: Input)
 }
 
 export async function deleteAd(db: Db, kind: AdKind, id: number, userId: number): Promise<void> {
-  if (!id || !(await db.exec(`update green.${TABLES[kind]} set deleted=true, updated_by=$2 where id=$1 and not deleted`, [id, userId]))) {
-    throw new BusinessError("Registro inválido.");
-  }
+  await db.tx(async (tx) => {
+    const old = id ? await tx.one(`select name, external_id, spend from green.${TABLES[kind]} where id=$1 and not deleted for update`, [id]) : null;
+    if (!old || !(await tx.exec(`update green.${TABLES[kind]} set deleted=true, updated_by=$2 where id=$1 and not deleted`, [id, userId]))) {
+      throw new BusinessError("Registro inválido.");
+    }
+    await audit(tx, `ad_${kind}`, id, "ad_deleted", old, null, userId);
+  });
 }
 
 /**

@@ -68,6 +68,10 @@ export interface PoolOptions {
   timeZone?: string;
   max?: number;
   ssl?: boolean;
+  /** Uma consulta que passa disso é cancelada pelo banco (G41). Sem valor (ou 0), sem limite: é o caso da migração e da carga do legado. */
+  statementTimeoutMs?: number;
+  /** Espera por trava de outra transação antes de desistir. Sem valor (ou 0), sem limite. */
+  lockTimeoutMs?: number;
 }
 
 export type Database = Db & { pool: pg.Pool; close(): Promise<void> };
@@ -75,13 +79,22 @@ export type Database = Db & { pool: pg.Pool; close(): Promise<void> };
 /** TLS sempre verificado. DATABASE_CA (PEM) cobre provedores com autoridade própria, como o Supabase. */
 export const tlsOptions = () => ({ rejectUnauthorized: true, ca: process.env.DATABASE_CA?.replaceAll("\\n", "\n") || undefined });
 
-export function createDatabase({ connectionString, timeZone = "America/Sao_Paulo", max = 10, ssl }: PoolOptions): Database {
+export function createDatabase({ connectionString, timeZone = "America/Sao_Paulo", max = 10, ssl, statementTimeoutMs = 0, lockTimeoutMs = 0 }: PoolOptions): Database {
   if (!/^[A-Za-z0-9_+\-/]+$/.test(timeZone)) throw new Error("Fuso horário inválido.");
+  const limit = (value: number, name: string) => {
+    if (!Number.isInteger(value) || value < 0 || value > 3_600_000) throw new Error(`${name} inválido.`);
+    return value;
+  };
   const pool = new pg.Pool({
     connectionString,
     max,
     // Requer conexão direta ou pooler em modo de sessão.
-    options: `-c search_path=green,public -c TimeZone=${timeZone}`,
+    // Limites no banco, e não só no cliente: uma consulta lenta ou uma trava esquecida não prende a conexão para sempre.
+    options: [
+      `-c search_path=green,public -c TimeZone=${timeZone}`,
+      statementTimeoutMs ? `-c statement_timeout=${limit(statementTimeoutMs, "statementTimeoutMs")} -c idle_in_transaction_session_timeout=${Math.max(statementTimeoutMs * 2, 120_000)}` : "",
+      lockTimeoutMs ? `-c lock_timeout=${limit(lockTimeoutMs, "lockTimeoutMs")}` : "",
+    ].filter(Boolean).join(" "),
     ssl: ssl ? tlsOptions() : undefined,
     connectionTimeoutMillis: 10_000,
     idleTimeoutMillis: 30_000,

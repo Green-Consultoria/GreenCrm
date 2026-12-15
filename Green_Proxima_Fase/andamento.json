@@ -323,9 +323,9 @@
     "id": "G41",
     "fase": "06",
     "nome": "Operação segura",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_revisao",
+    "evidencia": "docs/evolucao/G41.md; D-082; migração 0021; tests/integration/g41-papeis-banco.test.ts; tests/integration/g41-operacao.test.ts; tests/e2e/j35-seguranca.spec.ts; vitest completo 528/528",
+    "proxima_acao": "Em homologação: rodar pnpm deploy:check com os logins reais do web e do worker no Supabase (papéis, privilégios padrão herdados), provocar 429 e 503 e conferir logs do Railway sem dado de pessoa."
   },
   {
     "id": "G42",

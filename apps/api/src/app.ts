@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import Fastify, { type FastifyInstance } from "fastify";
+import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import compress from "@fastify/compress";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
@@ -8,7 +8,8 @@ import fastifyStatic from "@fastify/static";
 import { BusinessError, createVaultCipher, listMigrations, pendingMigrations, queueHealth, type Database } from "@green/db";
 import { authorize, guardRoutes } from "./access";
 import { authenticate, createVerifier, publicAuthRoutes, sessionRoutes } from "./auth";
-import { workerThresholds, type Config } from "./config";
+import { apiRateLimit, heavyRateLimit, workerThresholds, type Config } from "./config";
+import { databaseFailure } from "./database-errors";
 import { catalogRoutes } from "./routes/catalog";
 import { commerceRoutes } from "./routes/commerce";
 import { gradeRoutes } from "./routes/grades";
@@ -63,7 +64,11 @@ export async function buildApp({ db, config, webRoot, logger = false, logStream,
       },
     },
   });
-  await app.register(rateLimit, { global: false });
+  await app.register(rateLimit, {
+    global: false,
+    errorResponseBuilder: (_request, context) =>
+      Object.assign(new Error(`Muitas requisições em pouco tempo. Aguarde ${Math.max(1, Math.ceil(context.ttl / 1000))} s e tente de novo.`), { statusCode: context.statusCode }),
+  });
   // As listas vêm inteiras, como no legado: comprimidas pesam uma fração. A sessão vai em cabeçalho, não em
   // cookie, então outro site não consegue provocar respostas autenticadas para medir o tamanho.
   // Só as respostas: pedidos comprimidos não são descompactados.
@@ -76,14 +81,23 @@ export async function buildApp({ db, config, webRoot, logger = false, logStream,
       request.log.warn({ code: error.code }, "entrada rejeitada pelo banco");
       return reply.status(400).send({ success: false, message: "Dados inválidos. Revise os campos informados." });
     }
+    // Excesso de pedidos (G41): a mensagem é a do limitador, já em português, e o Retry-After vai no cabeçalho.
+    if (error.statusCode === 429) return reply.status(429).send({ success: false, message: error.message });
     if (error.statusCode && error.statusCode < 500) return reply.status(error.statusCode).send({ success: false, message: "Requisição inválida." });
+    // Banco lento, ocupado ou fora do ar: 503 com o que a pessoa pode fazer. O log leva só o código.
+    const failure = databaseFailure(error, request.method !== "GET");
+    if (failure) {
+      request.log.warn({ code: failure.code }, "banco de dados lento ou indisponível");
+      return reply.header("retry-after", "5").status(503).send({ success: false, message: failure.message, code: failure.code });
+    }
     request.log.error({ code: error.code, name: error.name }, "erro interno");
     return reply.status(500).send({ success: false, message: "Erro interno." });
   });
 
   // 503 enquanto o banco não tiver as migrações desta versão: o provedor mantém o deploy anterior no ar.
   const migrations = await listMigrations();
-  app.get("/health", async (_request, reply) => {
+  const publicLimit = { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } };
+  app.get("/health", publicLimit, async (_request, reply) => {
     try {
       const pending = await pendingMigrations(db, migrations);
       if (!pending.length) return { status: "ok" };
@@ -96,7 +110,7 @@ export async function buildApp({ db, config, webRoot, logger = false, logStream,
   // G40: o web saudável não prova que o consumidor da fila está vivo. Este endereço é para o monitor externo:
   // 503 quando o processador está parado ou a fila pronta está atrasada. Só estado e códigos, sem dados de lead.
   // Fica separado de /health de propósito: reiniciar o web não conserta o worker e não deve derrubar o deploy.
-  app.get("/health/worker", async (_request, reply) => {
+  app.get("/health/worker", publicLimit, async (_request, reply) => {
     reply.header("cache-control", "no-store");
     try {
       const health = await queueHealth.queueHealth(db, workerThresholds(config));
@@ -120,6 +134,19 @@ export async function buildApp({ db, config, webRoot, logger = false, logStream,
         authorize(request);
       });
       guardRoutes(api);
+      // G41: limite por pessoa, depois de autenticar e antes de ler o corpo. Importar e exportar têm limite próprio, menor.
+      const perUser = app.createRateLimit({ max: apiRateLimit(config), timeWindow: "1 minute", keyGenerator: (request) => `u:${(request as { user?: { id?: number } }).user?.id ?? request.ip}` });
+      const heavy = app.createRateLimit({ max: heavyRateLimit(config), timeWindow: "1 minute", keyGenerator: (request) => `h:${(request as { user?: { id?: number } }).user?.id ?? request.ip}` });
+      const isHeavy = (request: FastifyRequest) => /^\/api\/imports\/preview|^\/api\/leads\/export/.test(request.url) || /(^|[?&])exportar=1\b/.test(request.url.split("?")[1] ?? "");
+      api.addHook("onRequest", async (request, reply) => {
+        for (const limiter of isHeavy(request) ? [perUser, heavy] : [perUser]) {
+          const result = await limiter(request);
+          if (!result.isAllowed && result.isExceeded) {
+            reply.header("retry-after", String(result.ttlInSeconds));
+            throw new BusinessError(`Muitas requisições em pouco tempo. Aguarde ${result.ttlInSeconds} s e tente de novo.`, 429);
+          }
+        }
+      });
       sessionRoutes(api);
       catalogRoutes(api, db);
       leadRoutes(api, db);

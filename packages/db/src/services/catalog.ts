@@ -2,7 +2,7 @@
 import { asciiKey, normalizeOperator, normalizePlan, parseDate, toInt } from "@green/domain";
 import type { Db, Row } from "../db";
 import { BusinessError, isUniqueViolation, notFound } from "../errors";
-import { audit } from "./audit";
+import { audit, logChanges } from "./audit";
 
 /** G27: só o que está ativo e dentro da vigência é oferecido em escolhas novas; o resto continua no histórico. */
 const current = (a: string) =>
@@ -41,11 +41,21 @@ export async function withUses(db: Db, kind: keyof typeof USES, rows: Row[]): Pr
   }));
 }
 
-async function saveRecord(db: Db, table: string, id: number, data: Record<string, unknown>, duplicate: string): Promise<number> {
+/** `who` registra a mudança (G41): operadora, plano e etapa definem o que a venda e a comissão aceitam. */
+async function saveRecord(db: Db, table: string, id: number, data: Record<string, unknown>, duplicate: string, who?: { entity: string; userId: number }): Promise<number> {
+  const { normalized_name: _key, deleted: _deleted, ...shown } = data;
   try {
-    if (!id) return await db.insert(table, data);
-    if (!(await db.update(table, id, data))) throw notFound();
-    return id;
+    return await db.tx(async (tx) => {
+      if (!id) {
+        const created = await tx.insert(table, data);
+        if (who) await audit(tx, who.entity, created, `${who.entity}_created`, null, shown, who.userId);
+        return created;
+      }
+      const old = who ? await tx.one(`select * from green.${table} where id=$1`, [id]) : null;
+      if (!(await tx.update(table, id, data))) throw notFound();
+      if (who) await logChanges(tx, who.entity, id, old ?? {}, shown, who.userId, `${who.entity}_updated`);
+      return id;
+    });
   } catch (error) {
     if (isUniqueViolation(error)) throw new BusinessError(duplicate, 409);
     throw error;
@@ -68,16 +78,16 @@ function validity(input: Record<string, unknown>): Record<string, string | null>
   return data;
 }
 
-export function saveOperator(db: Db, input: Record<string, unknown>) {
+export function saveOperator(db: Db, input: Record<string, unknown>, userId: number) {
   const raw = String(input.name ?? "").trim();
   if (!raw) throw new BusinessError("Informe o nome.");
   const name = normalizeOperator(raw);
   return saveRecord(db, "operators", toInt(input.id), {
     name, normalized_name: asciiKey(name), aliases: String(input.aliases ?? ""), status: status(input.status), deleted: false, ...validity(input),
-  }, "Já existe uma operadora com este nome.");
+  }, "Já existe uma operadora com este nome.", { entity: "operator", userId });
 }
 
-export async function savePlan(db: Db, input: Record<string, unknown>) {
+export async function savePlan(db: Db, input: Record<string, unknown>, userId: number) {
   const raw = String(input.name ?? "").trim();
   if (!raw) throw new BusinessError("Informe o nome.");
   const id = toInt(input.id);
@@ -91,7 +101,7 @@ export async function savePlan(db: Db, input: Record<string, unknown>) {
   } else if (!id) {
     throw new BusinessError("Selecione a operadora do plano.");
   }
-  return saveRecord(db, "plans", id, data, "Este plano já existe para a operadora.");
+  return saveRecord(db, "plans", id, data, "Este plano já existe para a operadora.", { entity: "plan", userId });
 }
 
 /** Etapas que o próprio sistema procura pelo nome: entrada, venda e perda. */
@@ -110,7 +120,7 @@ export function saveStatus(database: Db, input: Record<string, unknown>, userId:
     const moved = old?.active && !active ? await emptyStage(db, old, toInt(input.destination_id), userId) : 0;
     const saved = await saveRecord(db, "lead_statuses", id, {
       title, sort: toInt(input.sort), is_final: flag(input.is_final), is_won: flag(input.is_won), is_lost: flag(input.is_lost), active, deleted: false,
-    }, "Já existe um status com este título.");
+    }, "Já existe um status com este título.", { entity: "lead_status", userId });
     return { id: saved, moved };
   });
 }

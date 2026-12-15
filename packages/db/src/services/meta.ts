@@ -1,10 +1,10 @@
 /** Porte de Meta_lead_webhook_queue_service, Meta_lead_sync_service e dos modelos do plugin. */
 import { can, mapMetaLead, META_ID, metaNotes, parseDate, toInt, type MappedLead, type MetaLead, type WebhookEvent } from "@green/domain";
 import { Where, type Database, type Db, type Row } from "../db";
-import { graphGet, graphUrl, MetaGraphError, type MetaEnv } from "../meta-graph";
+import { describeGraphFailure, graphGet, graphUrl, MetaGraphError, type MetaEnv } from "../meta-graph";
 import { all, shownDate, type ListSql } from "../paging";
-import { getSetting } from "../users";
-import { audit } from "./audit";
+import { getSetting, saveSetting } from "../users";
+import { audit, logChanges } from "./audit";
 import { findExistingClient, flagClientMatches, flagRepeatedOpportunity, PLACEHOLDER_NAME, type Incoming } from "./identity";
 import { addSystemInteraction, clientCode, leadCode, type Input } from "./leads";
 import { restrictToPanel } from "./panel";
@@ -74,6 +74,7 @@ export const completeEvent = (db: Db, event: Row) =>
 
 export function failureCode(error: unknown): { httpStatus: number | null; code: string } {
   if (!(error instanceof MetaGraphError)) return { httpStatus: null, code: "processing_error" };
+  if (error.reason === "timeout" || error.reason === "unreachable" || error.reason === "invalid_response") return { httpStatus: error.httpStatus, code: `graph_${error.reason}` };
   return { httpStatus: error.httpStatus, code: error.graphCode === null ? "graph_api_error" : `graph_api_code_${error.graphCode}` };
 }
 
@@ -246,6 +247,18 @@ export async function syncSettings(db: Db) {
   return { formIds, forms: formIds.split(",").map((f) => f.trim()).filter(Boolean), sinceDays: toInt(await getSetting(db, "green_meta_since_days")) || 30 };
 }
 
+/** G41: quais formulários e quantos dias a sincronização busca definem o que entra no CRM; a mudança fica registrada. */
+export function saveSyncSettings(database: Database, input: Input, userId: number): Promise<void> {
+  return database.tx(async (db) => {
+    const before = await syncSettings(db);
+    const formIds = String(input.green_meta_form_ids ?? "").trim();
+    const sinceDays = toInt(input.green_meta_since_days) || 30;
+    await saveSetting(db, "green_meta_form_ids", formIds);
+    await saveSetting(db, "green_meta_since_days", String(sinceDays));
+    await logChanges(db, "settings", 0, { form_ids: before.formIds, since_days: before.sinceDays }, { form_ids: formIds, since_days: sinceDays }, userId, "meta_settings_saved");
+  });
+}
+
 async function fetchFormLeads(env: MetaEnv, forms: string[], sinceDays: number, onPage: () => Promise<unknown>, maxPages = 100): Promise<MetaLead[]> {
   if (!env.accessToken) throw new Error("Token de acesso do Facebook (Page Access Token) não configurado.");
   if (!forms.length) throw new Error("Nenhum Form ID configurado.");
@@ -345,9 +358,9 @@ export async function processSyncQueue(database: Database, env: MetaEnv, shouldS
     }
     status = totals.errors ? "partial" : "success";
     message = `processed=${totals.processed} created=${totals.created} updated=${totals.updated} duplicate_updates=${totals.duplicate_updates} errors=${totals.errors}`;
-  } catch {
+  } catch (error) {
     status = "failed";
-    message = "Falha na sincronização. Verifique a configuração da integração.";
+    message = error instanceof MetaGraphError ? describeGraphFailure(error, env.timeoutMs) : "Falha na sincronização. Verifique a configuração da integração.";
     totals.errors++;
   }
   await save({ ...totals, finished_at: new Date().toISOString(), status, message, locked_at: null });

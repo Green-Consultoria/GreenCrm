@@ -53,7 +53,14 @@ G40 (fila e resiliência) em revisão, sem migração (docs/evolucao/G40.md, D-0
 GET /health/worker (público, para monitor externo), aviso na tela da Meta, WORKER_STALE_SECONDS e QUEUE_STALE_SECONDS.
 Prova: tests/integration/g40-fila.test.ts (15, com o processo real do worker parado e religado), j11-meta e matriz de rotas
 57/57; navegador J34 e J11 8/8. Pendente em homologação: monitor externo apontado para /health/worker.
-Próximo: G41 (operação segura). A suíte completa do navegador não roda inteira desde o G31: rodar
+G41 (operação segura) em revisão, uma migração (0021, auditoria só de acréscimo) (docs/evolucao/G41.md, D-082):
+limites de ritmo e de lote (429), timeouts do banco e da Graph com mensagem compreensível (503), logs sem dado de pessoa,
+auditoria de anúncios, operadoras, planos, etapas e configuração da Meta, `pnpm deploy:check` revalida o acesso mínimo.
+Arquivos: apps/api/src/{app,config,server,preflight,database-errors}.ts, apps/api/src/routes/{meta,catalog}.ts,
+apps/worker/src/main.ts, packages/db/src/{db,meta-graph}.ts, packages/db/src/services/{ads,catalog,meta}.ts,
+supabase/migrations/0021_operacao_segura.sql. Prova: vitest completo 528/528 (g41-papeis-banco 11, g41-operacao 17);
+navegador J35 6/6. Pendente em homologação: deploy:check com logins reais; 429 e 503 no ambiente real.
+Próximo: G42 (privacidade e recuperação). A suíte completa do navegador não roda inteira desde o G31: rodar
 antes do relatório final.
 
 ## Decisões reversíveis da fase 3

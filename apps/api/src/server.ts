@@ -9,6 +9,8 @@ const db = createDatabase({
   ssl: config.DATABASE_SSL === "true",
   timeZone: config.APP_TIMEZONE,
   max: config.DATABASE_POOL_MAX,
+  statementTimeoutMs: config.DATABASE_STATEMENT_TIMEOUT_MS,
+  lockTimeoutMs: config.DATABASE_LOCK_TIMEOUT_MS,
 });
 const app = await buildApp({ db, config, webRoot: resolve(process.env.WEB_ROOT ?? "dist/web"), logger: true });
 

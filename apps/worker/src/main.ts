@@ -27,6 +27,9 @@ const db = createDatabase({
   ssl: process.env.DATABASE_SSL === "true",
   timeZone: process.env.APP_TIMEZONE || "America/Sao_Paulo",
   max: Number(process.env.DATABASE_POOL_MAX) || 2,
+  // O lote da fila pode demorar mais que um pedido de tela; ainda assim, nada fica preso para sempre.
+  statementTimeoutMs: Number(process.env.DATABASE_STATEMENT_TIMEOUT_MS) || 120_000,
+  lockTimeoutMs: Number(process.env.DATABASE_LOCK_TIMEOUT_MS) || 10_000,
 });
 
 let stopping = false;

@@ -28,7 +28,40 @@ async function checkLogin(db: Database, role: "green_api" | "green_worker", repo
   const restricted = !row.rolsuper && !row.rolbypassrls && !row.owner;
   report(restricted, `login ${row.login} é restrito`, "não use o dono do banco, superusuário ou BYPASSRLS nos serviços");
   report(row.member, `login ${row.login} pertence a ${role}`, `crie o login com "in role ${role}"`);
+  if (restricted && row.member) await checkMinimumAccess(db, row.login, role, report);
   return restricted && row.member;
+}
+
+/** G41: revalida, no banco de verdade, o que o ambiente de teste já prova: acesso mínimo e auditoria só de acréscimo. */
+async function checkMinimumAccess(db: Database, login: string, role: "green_api" | "green_worker", report: Report) {
+  const create = (await db.one(
+    `select has_schema_privilege(current_user, 'green', 'CREATE') as green, has_schema_privilege(current_user, 'public', 'CREATE') as pub,
+            has_database_privilege(current_user, current_database(), 'CREATE') as db`,
+  ))!;
+  report(!create.green, `login ${login} não cria objetos no schema green`, "retire o CREATE do schema green");
+  report(!create.pub && !create.db, `login ${login} não cria objetos no banco`, "retire o CREATE do schema public e do banco do login", "aviso");
+
+  const excess = await db.query(
+    `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'green' and c.relkind in ('r', 'p')
+        and (has_table_privilege(current_user, c.oid, 'TRUNCATE') or has_table_privilege(current_user, c.oid, 'REFERENCES') or has_table_privilege(current_user, c.oid, 'TRIGGER'))
+      order by 1`,
+  );
+  report(!excess.length, `login ${login} sem TRUNCATE, REFERENCES nem TRIGGER`, excess.map((r) => r.relname).join(", "));
+
+  const audit = (await db.one(
+    `select has_table_privilege(current_user, 'green.audit_logs', 'UPDATE') as changes, has_table_privilege(current_user, 'green.audit_logs', 'DELETE') as erases`,
+  ))!;
+  report(!audit.changes && !audit.erases, `login ${login} só acrescenta à auditoria`, "retire UPDATE e DELETE de green.audit_logs (migração 0021)");
+
+  if (role === "green_worker") {
+    const reads = await db.query(
+      `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+        where n.nspname = 'green' and c.relname in ('sales', 'password_vault', 'password_vault_access', 'local_credentials', 'commission_installments', 'quotes')
+          and has_table_privilege(current_user, c.oid, 'SELECT') order by 1`,
+    );
+    report(!reads.length, "login do worker não lê venda, comissão, cofre nem credenciais", reads.map((r) => r.relname).join(", "));
+  }
 }
 
 async function checkDatabase(db: Database, config: Config, report: Report) {
