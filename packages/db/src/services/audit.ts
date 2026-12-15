@@ -10,6 +10,30 @@ export async function audit(db: Db, entityType: string, entityId: number, action
   );
 }
 
+/**
+ * G42: a auditoria repete o valor dos campos que muda, então quem lê a trilha de um registro não pode ler por ela o que
+ * a própria tela esconde. Tira `fields` do antes e do depois; a linha que só tinha esses campos some, porque o resto
+ * dela (quem, quando, qual ação) já diria que uma observação mudou.
+ */
+export function withoutFields<T extends { old_data?: unknown; new_data?: unknown }>(rows: T[], fields: readonly string[]): T[] {
+  const strip = (value: unknown): string | null => {
+    if (typeof value !== "string" || !value) return null;
+    try {
+      const data = JSON.parse(value) as Record<string, unknown>;
+      if (!data || typeof data !== "object" || Array.isArray(data)) return value;
+      for (const field of fields) delete data[field];
+      return Object.keys(data).length ? JSON.stringify(data) : null;
+    } catch {
+      return value;
+    }
+  };
+  return rows.flatMap((row) => {
+    const before = strip(row.old_data);
+    const after = strip(row.new_data);
+    return (row.old_data || row.new_data) && !before && !after ? [] : [{ ...row, old_data: before, new_data: after }];
+  });
+}
+
 const comparable = (v: unknown) => {
   if (v === null || v === undefined) return "";
   if (typeof v === "boolean") return v ? "1" : "";

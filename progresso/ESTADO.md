@@ -60,7 +60,17 @@ Arquivos: apps/api/src/{app,config,server,preflight,database-errors}.ts, apps/ap
 apps/worker/src/main.ts, packages/db/src/{db,meta-graph}.ts, packages/db/src/services/{ads,catalog,meta}.ts,
 supabase/migrations/0021_operacao_segura.sql. Prova: vitest completo 528/528 (g41-papeis-banco 11, g41-operacao 17);
 navegador J35 6/6. Pendente em homologação: deploy:check com logins reais; 429 e 503 no ambiente real.
-Próximo: G42 (privacidade e recuperação). A suíte completa do navegador não roda inteira desde o G31: rodar
+G41 commitado em f5dd35d. G42 (privacidade e recuperação) em revisão, sem migração (docs/evolucao/G42.md, D-083):
+inventário de dados com finalidade e retenção (packages/db/src/privacy-inventory.ts; docs/PRIVACIDADE.md gerado por
+`pnpm privacidade`), vidas e observações restritas ao Financeiro e à Implantação sem permissão (sales.ts, implantation.ts,
+audit.ts `withoutFields`), ensaio de backup, restauração e rotação de chave em base sintética (tests/support/recuperacao.ts,
+scripts/ensaio-recuperacao.ts, `pnpm ensaio:recuperacao`, docs/RECUPERACAO.md). Prova: vitest completo 564/564 (g42-privacidade
+20, g42-inventario 6, g42-recuperacao 8); navegador J05, J27, J12 e paridade 48/48; ensaio 17 OK; lint e typecheck limpos.
+Pendente com o responsável por privacidade: base de tratamento, prazos, pedidos de titulares, contato do cliente para o
+financeiro, prazo dos backups. Pendente em homologação: restauração do backup do Supabase e rotação de VAULT_KEYS em cópia.
+Próxima ação: G43 (qualidade de release: contratos antigos x novos, testes por papel e jornada, migração que falha de forma
+controlada, CI e Docker; Docker e pg_dump não existem nesta máquina, então o build da imagem vira script e fluxo de CI para
+homologação). Depois, roteiros G44–G49 (só preparar). A suíte completa do navegador não roda inteira desde o G31: rodar
 antes do relatório final.
 
 ## Decisões reversíveis da fase 3

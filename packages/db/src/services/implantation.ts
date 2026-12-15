@@ -1,6 +1,6 @@
 /** G30: checklist de implantação. A conclusão sai dos itens obrigatórios (F09); reabrir exige justificativa. */
 import {
-  CHECKLIST_ITEMS, CHECKLIST_STATUSES, DEFAULT_REQUIRED_ITEMS, FINAL_ITEM, formatDate, itemSatisfied, parseDate, text, toInt,
+  can, CHECKLIST_ITEMS, CHECKLIST_STATUSES, DEFAULT_REQUIRED_ITEMS, FINAL_ITEM, formatDate, itemSatisfied, parseDate, text, toInt,
 } from "@green/domain";
 import type { Database, Db, Row } from "../db";
 import { BusinessError } from "../errors";
@@ -64,7 +64,9 @@ export async function checklist(db: Db, viewer: Viewer, saleId: number) {
   const sale = await guardSale(db, viewer, saleId, { message: "Venda não encontrada." });
   await ensureChecklist(db, saleId, viewer.id);
   const required = await requiredItems(db);
-  const items = (await itemsOf(db, saleId, await today(db))).map((item) => ({ ...item, required: required.includes(item.item_key) }) as Row);
+  // G42: a observação de um item é texto livre de quem opera a implantação; quem só consulta a venda (financeiro, direção) não a lê.
+  const reads = can(viewer, "green_crm_manage_sales");
+  const items = (await itemsOf(db, saleId, await today(db))).map((item) => ({ ...item, notes: reads ? item.notes : null, required: required.includes(item.item_key) }) as Row);
   const reopened = await db.query(
     `select a.created_at, a.old_data, a.new_data, nullif(trim(u.first_name || ' ' || u.last_name), '') as user_name
        from green.audit_logs a left join green.profiles u on u.id=a.user_id

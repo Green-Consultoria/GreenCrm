@@ -331,9 +331,9 @@
     "id": "G42",
     "fase": "06",
     "nome": "Privacidade e recuperação",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_revisao",
+    "evidencia": "docs/evolucao/G42.md; docs/PRIVACIDADE.md; docs/RECUPERACAO.md; D-083; tests/integration/g42-privacidade.test.ts (20); tests/integration/g42-inventario.test.ts (6); tests/integration/g42-recuperacao.test.ts (8); pnpm ensaio:recuperacao (17 OK); vitest completo 564/564; navegador J05, J27, J12 e paridade 48/48",
+    "proxima_acao": "Com o responsável por privacidade: base de tratamento, prazos de retenção, pedidos de titulares, contato do cliente para o financeiro e prazo dos backups. Em homologação: ensaiar restauração do backup do Supabase em projeto descartável (RECUPERACAO.md, seção 3) e a rotação de VAULT_KEYS em cópia."
   },
   {
     "id": "G43",

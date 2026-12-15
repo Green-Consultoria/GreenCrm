@@ -22,6 +22,7 @@ também é exercitada, permitida e negada por alcance, em `g09-matriz-rotas` (ve
 | Meta (fila) | permissão; contatos só com permissão ou lead visível | gerente, marketing | marketing sem nomes e busca | testado |
 | Importação | permissões e alcance total nos três domínios | admin | gerente | testado |
 | Cofre | dono e autorizados (fase anterior) | dono | gerente e admin | testado |
+| Observações, vidas e trilhas de auditoria (G42) | alcance de carteira; trilha só com permissão própria; observação do checklist só com `green_crm_manage_sales` | admin, gerente, consultor dono, implantação com a permissão | financeiro, marketing, outro consultor, sem alcance | testado: marca sentinela em cada campo, ~50 rotas por perfil (`g42-privacidade`) |
 | Usuários, cargos, equipes, exceções | somente administrador; sem autoelevação | admin | demais e o próprio | testado |
 | Buscas do formulário de venda | carteira | consultor | de outro | testado |
 

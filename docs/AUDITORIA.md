@@ -56,7 +56,8 @@ Cada item tem teste de regressão em `tests/integration/` (ou `tests/e2e/` quand
 | 10 | Referências opcionais sem chave estrangeira (como no legado). | `pnpm deploy:check` aponta as perdidas. |
 | 11 | Resolvido no G34: toda baixa exige chave de operação e versão da parcela. | [evolucao/G34.md](evolucao/G34.md). |
 | 12 | O build depende do site do SheetJS; `pnpm add`/`update` apagam o hash do lockfile. | O teste acusa a falta do hash. |
-| 13 | Backup e restauração nunca ensaiados; perder `VAULT_KEYS` perde as senhas. | Itens de operação em [DEPLOY.md](DEPLOY.md). |
+| 13 | Backup e restauração: ensaiados no G42 só em base sintética local (as 42 tabelas voltam iguais, cofre legível com a chave certa, rotação na cópia); o ensaio com o backup do provedor e com volume real falta. Perder `VAULT_KEYS` continua perdendo as senhas. | [RECUPERACAO.md](RECUPERACAO.md) e itens de operação em [DEPLOY.md](DEPLOY.md). |
+| 14 | Privacidade: base de tratamento, prazos de retenção, pedidos de titulares e prazo dos backups sem definição; contato do cliente visível ao Financeiro; nenhuma rotina de expurgo. | [PRIVACIDADE.md](PRIVACIDADE.md), "Decisões pendentes". |
 
 ## Mantido como no sistema antigo (pede decisão sua)
 

@@ -146,8 +146,9 @@ salto só (`trustProxy`).
   em Leads Meta Ads, o aviso de fila e, em Configurações, o sinal do worker, a idade da fila, as falhas e a latência.
 - **Fila com falha definitiva:** depois de corrigir a causa (em geral, token da página vencido), use
   "Tentar de novo" na mesma tela. São 8 tentativas em cerca de 22 horas antes de desistir.
-- **Backup:** ative os do Supabase e **ensaie uma restauração** em projeto descartável antes da virada.
-  Guarde cópia de `VAULT_KEYS` fora do provedor: sem ela as senhas do cofre não voltam.
+- **Backup:** ative os do Supabase e **ensaie uma restauração** em projeto descartável antes da virada, pelo roteiro de
+  [RECUPERACAO.md](RECUPERACAO.md) (o contrato do ensaio local já está provado: `pnpm ensaio:recuperacao`).
+  Guarde cópia de `VAULT_KEYS` fora do provedor: sem ela as senhas do cofre não voltam. A rotação de chave também está lá.
 - **Domínio e logs:** aponte o domínio no Railway e ajuste a Site URL no Supabase. Os logs trazem método,
   caminho sem query, status, códigos e contagens; não acrescente corpo de requisição, documentos, telefones
   ou tokens.

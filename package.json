@@ -23,6 +23,8 @@
     "db:seed": "tsx packages/db/src/cli/seed.ts",
     "deploy:check": "tsx apps/api/src/preflight-cli.ts",
     "ensaio:producao": "tsx scripts/ensaio-producao.ts",
+    "ensaio:recuperacao": "tsx scripts/ensaio-recuperacao.ts",
+    "privacidade": "tsx scripts/privacidade.ts",
     "admin:create": "tsx packages/db/src/cli/create-user.ts",
     "vault:rotate": "tsx packages/db/src/cli/rotate-vault.ts",
     "admin:link": "tsx packages/db/src/cli/link-user.ts",

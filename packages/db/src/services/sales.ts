@@ -6,7 +6,7 @@ import {
 } from "@green/domain";
 import { likeTerm, Where, type Db, type Row } from "../db";
 import { BusinessError, notFound } from "../errors";
-import { audit, logChanges } from "./audit";
+import { audit, logChanges, withoutFields } from "./audit";
 import { appliedRule, cancelFutureInstallments, cancellationImpact, CANCELLED_SALE, criterionLabel, generateFromGrade, listInstallments, resolutionNotes, resolveCommission, today } from "./commissions";
 import { getRule } from "./grades";
 import { findExistingClient, flagClientMatches, type Incoming } from "./identity";
@@ -53,6 +53,9 @@ export async function searchLeads(db: Db, viewer: Viewer, term: unknown) {
 const CLIENT_SELECT = `select c.*, ct.phone_normalized, ct.phone_original, ct.email from green.clients c
   left join lateral (select phone_normalized, phone_original, email from green.client_contacts
      where client_id=c.id and not deleted and is_primary order by id limit 1) ct on true`;
+
+/** G42: a observação do cadastro (a que veio do sistema antigo) é do atendimento: quem não tem carteira não a lê. */
+const clientCard = (viewer: Viewer, client: Row | null): Row | null => (client && viewer.scopes.carteira === "none" ? { ...client, notes: null } : client);
 
 export async function searchClients(db: Db, viewer: Viewer, term: unknown) {
   const search = String(term ?? "").trim();
@@ -111,7 +114,7 @@ export async function saleForm(db: Db, viewer: Viewer, input: Input) {
     // G34: o recálculo confere que as parcelas continuam como a tela as viu.
     agenda_version: id && can(viewer, "green_crm_view_commissions") ? await agendaVersion(db, id) : null,
     lead: linkedLead ? await getLead(db, viewer, linkedLead) : null,
-    client: clientId ? await db.one(`${CLIENT_SELECT} where not c.deleted and c.id=$1`, [clientId]) : null,
+    client: clientId ? clientCard(viewer, await db.one(`${CLIENT_SELECT} where not c.deleted and c.id=$1`, [clientId])) : null,
   };
 }
 
@@ -124,22 +127,24 @@ export async function saleRecord(db: Db, viewer: Viewer, id: number) {
     audit: can(viewer, "green_crm_view_audit"),
   };
   const lead = sale.lead_id ? await getLead(db, viewer, sale.lead_id, { archived: true }) : null;
+  const trail = access.audit
+    ? await db.query(
+        `select a.*, nullif(trim(u.first_name || ' ' || u.last_name), '') as user_name from green.audit_logs a
+           left join green.profiles u on u.id=a.user_id and not u.deleted
+          where not a.deleted and a.entity_type='sale' and a.entity_id=$1 and ($2 or a.action not like 'commission%') order by a.id desc`,
+        [id, access.commissions],
+      )
+    : [];
   return {
     sale,
     renewal: await renewalLinks(db, viewer, sale),
-    client: await db.one(`${CLIENT_SELECT} where not c.deleted and c.id=$1`, [sale.client_id]),
+    client: clientCard(viewer, await db.one(`${CLIENT_SELECT} where not c.deleted and c.id=$1`, [sale.client_id])),
     lead: lead ? { id: lead.id, lead_code: lead.lead_code, owner_name: lead.owner_name, archived: !!lead.deleted } : null,
     ...(await checklist(db, viewer, id)),
     commissions: access.commissions ? await listInstallments(db, viewer, { sale_id: id }) : [],
     commission_rule: access.commissions ? await appliedRule(db, id) : null,
-    audit: access.audit
-      ? await db.query(
-          `select a.*, nullif(trim(u.first_name || ' ' || u.last_name), '') as user_name from green.audit_logs a
-             left join green.profiles u on u.id=a.user_id and not u.deleted
-            where not a.deleted and a.entity_type='sale' and a.entity_id=$1 and ($2 or a.action not like 'commission%') order by a.id desc`,
-          [id, access.commissions],
-        )
-      : [],
+    // Sem alcance de carteira a venda sai sem as observações comerciais: a trilha também não as repete (G42).
+    audit: viewer.scopes.carteira === "none" ? withoutFields(trail, ["notes"]) : trail,
     access,
   };
 }
