@@ -21,7 +21,14 @@ Abra `http://127.0.0.1:4180`. O terminal mostra as contas; a senha de todas é `
 5. **lia@example.test**: a lista mostra Ana como responsável e o status "Vendido". Converter de novo a mesma
    cotação é recusado e aponta a venda existente.
 
+## Padrão visual
+O rodapé traz os atalhos; «Menu» abre o menu completo numa folha lateral. `Ctrl K` abre a busca. O botão do topo
+alterna claro e escuro. (A fonte do padrão é baixada por `pnpm fontes`; sem ela a tela usa a do sistema.)
+
 ## Também dá para mostrar
+- **bia@example.test** (financeiro): Financeiro → Fechamento mensal, por competência (sem comissões geradas o
+  relatório mostra o estado vazio). Na venda, as observações comerciais e a do cadastro do cliente não aparecem
+  para quem não tem carteira (G42).
 - **admin@example.test**: Usuários → "Ver acesso" (alcance e origem), "Simular impacto", Equipes.
 - **semalcance@example.test**: entra, mas não enxerga registro nenhum, até alguém definir o alcance.
 

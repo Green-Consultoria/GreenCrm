@@ -7,7 +7,7 @@ test("J01 · admin vê o menu completo e navega", async ({ page }) => {
   const errors = watchErrors(page);
   await login(page);
   await expect(mainMenu(page).getByRole("link", { includeHidden: true })).toHaveText([
-    "Meu dia", "Triagem", "Dashboard", "Leads", "Funil / Kanban", "Tarefas e lembretes", "Cotações", "Vendas", "Reajustes", "Comissões", "Grades de comissão",
+    "Meu dia", "Triagem", "Dashboard", "Leads", "Funil / Kanban", "Tarefas e lembretes", "Cotações", "Vendas", "Reajustes", "Comissões", "Fechamento mensal", "Grades de comissão",
     "Gerenciador de anúncios", "Leads Meta Ads", "Dados Pendentes", "Banco de senhas", "Configurações", "Usuários e permissões",
   ]);
   await goTo(page, "Grades de comissão");

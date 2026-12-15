@@ -80,7 +80,10 @@ G43 commitado em a367915. Roteiros G44–G49 preparados (docs/HOMOLOGACAO.md): o
 de teste, passos com comando, evidência e aceite; scripts ensaiados localmente: `pnpm homologacao:cenario` e `pnpm homologacao:acesso`
 (tests/integration/g44-homologacao.test.ts, 7) e `pnpm meta:evento` (g45-evento-teste, 6). G44–G49 seguem `bloqueado` (ambiente,
 contas e autorização) e nenhum foi validado. G50–G53 não foram iniciados.
-Próxima ação: relatório final: suíte completa e do navegador em partes, node conferir.mjs, README e instruções de demonstração.
+Fechamento (2026-12-15): vitest completo 648 aprovados e 2 pulados por desenho (63 arquivos); navegador completo em 4 partes, 156 testes,
+155 aprovados e 1 pulado por desenho (zoom do J18 só no desktop); o J01 foi atualizado para o menu com «Fechamento mensal» (G38);
+node conferir.mjs: R 129/129, V 51/54, D 29/29, J 12/12, "3 itens sem comprovação"; lint e typecheck limpos. README e DEMONSTRACAO atualizados.
+Próxima ação: nenhuma local. O que resta depende de decisão da Green e de ambientes (docs/AUDITORIA.md, docs/PRIVACIDADE.md, docs/HOMOLOGACAO.md).
 
 ## Decisões reversíveis da fase 3
 1. Alcance por domínio (carteira, vendas, financeiro): nenhum, próprios, equipes gerenciadas, todos. Cargo,

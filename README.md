@@ -12,11 +12,17 @@ desenvolver e testar: o PostgreSQL 17 vem pelo pacote `embedded-postgres`.
 
 ```sh
 pnpm install --frozen-lockfile
+pnpm fontes     # uma vez: baixa a fonte do padrão visual (não entra no Git; `pnpm build` já faz isto)
 pnpm dev
 ```
 
 Abre em `http://localhost:5173`. Na primeira execução o terminal mostra a senha do administrador local.
-Os dados ficam em `.pgdata/`, fora do Git.
+Os dados ficam em `.pgdata/`, fora do Git. Depois de atualizar o código, reinicie o `pnpm dev`: ele aplica as
+migrações novas (`supabase/migrations`) ao iniciar.
+
+A interface segue o padrão do front de referência ([docs/evolucao/PADRAO-VISUAL.md](docs/evolucao/PADRAO-VISUAL.md)):
+atalhos no rodapé (o botão «Menu» abre o menu completo numa folha lateral), busca com `Ctrl K`, e tema claro ou
+escuro no botão do topo.
 
 Para mostrar o isolamento entre carteiras com dados sintéticos: `pnpm demo` ([roteiro](docs/DEMONSTRACAO.md)).
 
@@ -48,7 +54,15 @@ node conferir.mjs                  # contagem de evidências do plano
 | `pnpm legacy:sample` / `pnpm legacy:import` | Massa sintética e carga do banco antigo. |
 | `pnpm start:web` / `pnpm start:worker` | Processos compilados de produção. |
 | `pnpm deploy:check` | Confere ambiente, login do banco, isolamento e cofre antes de publicar (só lê). |
-| `pnpm ensaio:producao` | Ensaia a publicação inteira nesta máquina, sem serviços externos. |
+| `pnpm ensaio:producao` | Ensaia a publicação inteira nesta máquina, sem serviços externos (inclui web e worker independentes). |
+| `pnpm ensaio:recuperacao` | Backup, restauração e rotação de chave em base sintética e banco descartável. |
+| `pnpm ensaio:imagem` | Constrói e sobe a imagem Docker em ambiente limpo. **Exige Docker** (sem ele sai com 3 e não prova nada). |
+| `pnpm privacidade` | Regera [docs/PRIVACIDADE.md](docs/PRIVACIDADE.md) a partir do inventário de dados. |
+| `pnpm release:conferir <versão publicada>` | Os seis portões de release contra a versão publicada ([docs/RELEASE.md](docs/RELEASE.md)). |
+| `pnpm release:portao <nome> <ref>` | Um portão: `permissoes`, `financeiro`, `migracao`, `contratos`, `recuperacao` ou `imagem`. |
+| `pnpm contrato:atualizar` / `pnpm ouro:atualizar` | Regravam o contrato da API e os valores fixos (revise o diff; mudança de valor exige autorização de negócio). |
+| `pnpm migracoes:compat --base <ref>` | Compara as migrações com as da versão publicada. |
+| `pnpm homologacao:cenario` / `pnpm homologacao:acesso` / `pnpm meta:evento` | Apoio à homologação ([docs/HOMOLOGACAO.md](docs/HOMOLOGACAO.md)); só com confirmação explícita e recusam endereço de produção. |
 
 As variáveis de cada processo estão em [.env.example](.env.example).
 
@@ -68,6 +82,10 @@ As variáveis de cada processo estão em [.env.example](.env.example).
 
 - [docs/DEPLOY.md](docs/DEPLOY.md): Supabase, Railway e Meta.
 - [docs/MIGRACAO.md](docs/MIGRACAO.md): carga do banco antigo, virada e reversão.
+- [docs/RELEASE.md](docs/RELEASE.md): os portões que bloqueiam uma versão (permissão, valor financeiro, migração, contrato, recuperação, imagem).
+- [docs/HOMOLOGACAO.md](docs/HOMOLOGACAO.md): roteiros G44 a G49 e o que bloqueia a homologação e a produção.
+- [docs/RECUPERACAO.md](docs/RECUPERACAO.md): backup, restauração e rotação da chave do cofre.
+- [docs/PRIVACIDADE.md](docs/PRIVACIDADE.md): dados, finalidade, quem lê e retenção, com as decisões que pedem o responsável por privacidade.
 - [docs/DIFERENCAS.md](docs/DIFERENCAS.md): onde o comportamento mudou de propósito e o que pede decisão.
 - [docs/AUDITORIA.md](docs/AUDITORIA.md): achados da auditoria técnica, o que foi corrigido e os riscos que ficam.
 - [progresso/ESTADO.md](progresso/ESTADO.md): situação atual e bloqueios.
