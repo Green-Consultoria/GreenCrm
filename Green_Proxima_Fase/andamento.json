@@ -299,9 +299,9 @@
     "id": "G38",
     "fase": "05",
     "nome": "Fechamento mensal",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_revisao",
+    "evidencia": "docs/evolucao/G38.md; D-080; tests/integration/g38-fechamento.test.ts; tests/e2e/j33-fechamento.spec.ts",
+    "proxima_acao": "Financeiro validar os totais de uma amostra real e explicar as diferenças (repetidas migradas e cancelamentos pendentes); sem dados de homologação o item não vai a validado."
   },
   {
     "id": "G39",

@@ -12,6 +12,7 @@ export * as tasks from "./services/tasks";
 export * as queries from "./services/queries";
 export * as grades from "./services/grades";
 export * as commissions from "./services/commissions";
+export * as closing from "./services/closing";
 export * as operations from "./services/operations";
 export * as sales from "./services/sales";
 export * as implantation from "./services/implantation";

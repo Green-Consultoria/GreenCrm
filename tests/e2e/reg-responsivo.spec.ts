@@ -225,6 +225,7 @@ test("todas as telas cabem nas larguras", async ({ page }, info) => {
     ["V02-ficha-auditoria", `${lead}?aba=audit`], ["V08-funil", "/green_crm/kanban"], ["V20-tarefas", "/green_crm/tasks"],
     ["V17-cotacoes", "/green_crm/quotes"], ["V44-comparador", `/green_crm/quote/${ids.quote}`], ["V19-vendas", "/green_crm/sales"],
     ["V03-venda-implantacao", `/green_crm/sales/${ids.sale}`], ["V13-comissoes", "/green_crm/commissions"],
+    ["G38-fechamento", "/green_crm/closing?mes=3&ano=2026"], ["G38-fechamento-ocorrencias", "/green_crm/closing?mes=3&ano=2026&aba=ocorrencias"],
     ["V12-grades", "/green_crm/commission_grades"], ["V49-grade", `/green_crm/commission_grade/${ids.grade}`],
     ["V50-versao-da-grade", `/green_crm/commission_grade_version/${ids.version}`], ["V09-campanhas", "/green_crm/ad_campaigns"],
     ["V10-conjuntos", "/green_crm/ad_sets"], ["V11-criativos", "/green_crm/ads"], ["V45-roi", "/green_crm/roi"],

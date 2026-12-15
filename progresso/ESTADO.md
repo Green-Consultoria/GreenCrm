@@ -44,7 +44,11 @@ Padrão visual do novo front (Green CRM.html, pedido do usuário em 2026-12-15):
 atalhos no rodapé, menu completo em folha lateral e janelas em folha. Sem mudança de regra, dado ou permissão.
 Arquivos: apps/web/src/{theme.css,shell.tsx,contour.tsx,logo.tsx,theme-mode.ts,theme-button.tsx,app.tsx,main.tsx,ui.tsx,
 session.tsx}, apps/web/public/{tema.js,fonts/}, apps/web/index.html; testes j15, j20, reg-responsivo (E2E_SCHEME=dark).
-Próximo: G38 (fechamento mensal). A suíte completa do navegador não roda inteira desde o G31: rodar
+G38 (fechamento mensal) em revisão, sem migração (docs/evolucao/G38.md, D-080): serviço packages/db/src/services/closing.ts,
+rotas GET /api/closing, /closing/sales e /closing/occurrences, página /green_crm/closing (menu Financeiro), testes
+tests/integration/g38-fechamento.test.ts (21) e tests/e2e/j33-fechamento.spec.ts. Prova: vitest g38 + matriz de rotas 30/30;
+navegador J33 4/4; reg-responsivo 4/4 em claro e 4/4 em escuro (inclui as telas novas). O aceite do financeiro (validar
+totais de amostra real) depende de dados de homologação e continua pendente. Próximo: G40 (fila e resiliência). A suíte completa do navegador não roda inteira desde o G31: rodar
 antes do relatório final.
 
 ## Decisões reversíveis da fase 3

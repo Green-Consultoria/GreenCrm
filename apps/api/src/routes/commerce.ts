@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { commissions, implantation, listResponse, notFound, operations, queries, quotes, sales, scope, type Database } from "@green/db";
+import { closing, commissions, implantation, listResponse, notFound, operations, queries, quotes, sales, scope, type Database } from "@green/db";
 import { can, toInt } from "@green/domain";
 import { body, done, param, query, saved } from "./util";
 
@@ -60,6 +60,10 @@ export function commerceRoutes(app: FastifyInstance, db: Database) {
   app.get("/commissions", async (r) => listResponse(db, r.user, "commission", commissions.installmentList(r.user, query(r)), query(r)));
   app.get("/commissions/pending-sales", async (r) => listResponse(db, r.user, "pending_sale", commissions.pendingSales(r.user), query(r)));
   app.get("/commissions/summary", async (r) => ({ success: true, data: await commissions.totals(db, r.user, query(r)) }));
+  // G38: fechamento mensal, só leitura. O financeiro decide o que corrigir, pelas operações de sempre.
+  app.get("/closing", async (r) => ({ success: true, data: await closing.report(db, r.user, query(r)) }));
+  app.get("/closing/sales", async (r) => listResponse(db, r.user, "closing_sale", closing.salesList(r.user, query(r)), query(r)));
+  app.get("/closing/occurrences", async (r) => listResponse(db, r.user, "closing_occurrence", closing.occurrencesList(r.user, query(r)), query(r)));
   app.get("/sales/:id/commissions", async (r) => {
     const sale = await scope.guardFinance(db, r.user, param(r));
     return {

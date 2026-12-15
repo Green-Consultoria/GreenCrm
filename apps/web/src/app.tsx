@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router";
-import { ChartColumn, ClipboardList, DollarSign, FileText, Inbox, Lock, Megaphone, RefreshCw, Settings, Share2, UserCog, ShoppingCart, SlidersHorizontal, SquareCheck, SquareKanban, TriangleAlert, Users } from "lucide-react";
+import { ChartColumn, ClipboardCheck, ClipboardList, DollarSign, FileText, Inbox, Lock, Megaphone, RefreshCw, Settings, Share2, UserCog, ShoppingCart, SlidersHorizontal, SquareCheck, SquareKanban, TriangleAlert, Users } from "lucide-react";
 import { useSession } from "./session";
 import { CommandPalette, Dock, Header, MenuSheet, type NavItem } from "./shell";
 import { AdsPage, RoiPage } from "./pages/ads";
+import { ClosingPage } from "./pages/closing";
 import { CommissionsPage } from "./pages/commissions";
 import { DashboardPage } from "./pages/dashboard";
 import { DataQualityPage } from "./pages/data-quality";
@@ -75,6 +76,7 @@ export function App() {
     ] },
     { title: "Financeiro", items: [
       { to: "/green_crm/commissions", label: "Comissões", icon: DollarSign, show: me.abilities.viewCommissions },
+      { to: "/green_crm/closing", label: "Fechamento mensal", icon: ClipboardCheck, show: me.abilities.viewCommissions },
       { to: "/green_crm/commission_grades", label: "Grades de comissão", icon: SlidersHorizontal, show: me.abilities.viewCommissions },
     ] },
     { title: "Marketing", items: [
@@ -93,7 +95,7 @@ export function App() {
     || (location.pathname === "/usuarios" && !me.abilities.admin)
     // O menu só mostra o que a pessoa abre; o endereço digitado à mão recebe o mesmo aviso.
     || (location.pathname === "/green_crm/triage" && !me.abilities.transferLeads)
-    || (/^\/green_crm\/commission/.test(location.pathname) && !me.abilities.viewCommissions)
+    || (/^\/green_crm\/(commission|closing)/.test(location.pathname) && !me.abilities.viewCommissions)
     || (location.pathname === "/green_crm/passwords" && !me.abilities.viewPasswords)
     || (/^\/green_crm\/(ad|roi)/.test(location.pathname) && !me.abilities.viewMarketing);
   const active = (to: string) =>
@@ -160,6 +162,7 @@ export function App() {
             <Route path="/green_crm/sales" element={<SalesPage />} />
             <Route path="/green_crm/sales/:id" element={<SaleRecordPage />} />
             <Route path="/green_crm/commissions" element={<CommissionsPage />} />
+            <Route path="/green_crm/closing" element={<ClosingPage />} />
             <Route path="/green_crm/commission_grades" element={<GradesPage />} />
             <Route path="/green_crm/commission_grade/:id" element={<GradePage />} />
             <Route path="/green_crm/commission_grade_version/:id" element={<VersionPage />} />

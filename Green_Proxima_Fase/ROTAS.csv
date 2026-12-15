@@ -82,6 +82,9 @@ POST;/api/sales/:id/recalculate;RECALCULATE;sales.recalcular;Consultor e equipe 
 GET;/api/commissions;VIEW_COMMISSIONS;commissions.ler;Via venda e autorização financeira. Preservar consultor histórico;g09-matriz-rotas
 GET;/api/commissions/pending-sales;VIEW_COMMISSIONS;commissions.ler;Via venda e autorização financeira. Preservar consultor histórico;g09-matriz-rotas
 GET;/api/commissions/summary;VIEW_COMMISSIONS;commissions.ler;Via venda e autorização financeira. Preservar consultor histórico;g09-matriz-rotas
+GET;/api/closing;VIEW_COMMISSIONS;closing.ler;Via venda e autorização financeira. Só leitura, competência obrigatória. Preservar consultor histórico;g38-fechamento
+GET;/api/closing/sales;VIEW_COMMISSIONS;closing.ler;Via venda e autorização financeira. Só leitura, competência obrigatória. Preservar consultor histórico;g38-fechamento
+GET;/api/closing/occurrences;VIEW_COMMISSIONS;closing.ler;Via venda e autorização financeira. Só leitura, competência obrigatória. Preservar consultor histórico;g38-fechamento
 GET;/api/commissions/:id;VIEW_COMMISSIONS;commissions.ler;Via venda e autorização financeira. Preservar consultor histórico;g09-matriz-rotas
 GET;/api/sales/:id/commissions;VIEW_COMMISSIONS;commissions.ler;Via venda e autorização financeira. Preservar consultor histórico e acesso à venda;g09-matriz-rotas
 POST;/api/commissions/generate;COMMISSIONS;commissions.gerar;Via venda e autorização financeira. Preservar consultor histórico;g09-matriz-rotas
