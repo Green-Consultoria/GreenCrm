@@ -6,7 +6,7 @@ import { formatDate, formatMoney, formatNumber } from "@green/domain";
 import { del, post, qs } from "../api";
 import { useSession } from "../session";
 import { DataTable, type Column } from "../table";
-import { Badge, Field, FormModal, IconButton, Modal, moneyInput, Options, Page, useAction, useApi, useFields, useFresh, useModal } from "../ui";
+import { Badge, Field, FormModal, IconButton, Modal, moneyInput, Options, Page, SimpleTable, useAction, useApi, useFields, useFresh, useModal } from "../ui";
 
 type Kind = "campaign" | "adset" | "ad";
 
@@ -53,8 +53,11 @@ function AdForm({ kind, record, options, onClose }: { kind: Kind; record?: any; 
           {input("Thumb do criativo (URL)", "creative_thumb_url", 12)}
         </>
       )}
-      <h5 className="mt-2">Métricas (preenchimento manual / futura API)</h5>
+      <h5 className="mt-2">Métricas declaradas (digitadas)</h5>
+      <p className="text-off small">Só o investimento e o período entram nos cálculos do CRM. Os demais campos são anotação.</p>
       {input("Investimento (R$)", "spend", 6)}
+      {input("Gasto de", "spend_from", 3, "date")}
+      {input("Gasto até", "spend_to", 3, "date")}
       {input("Leads", "leads", 6, "number")}
       {input("Impressões", "impressions", 6, "number")}
       {input("Alcance", "reach", 6, "number")}
@@ -77,7 +80,7 @@ export function AdsPage({ kind }: { kind: Kind }) {
   const options = useAdOptions();
   const filters = useFields({});
   const [applied, setApplied] = useState<Record<string, unknown>>({});
-  const list = useApi<{ data: any[] }>(`/ads/${kind}${qs(applied)}`);
+  const list = useApi<{ data: any[]; unattributed?: any[] }>(`/ads/${kind}${qs(applied)}`);
 
   const text = (title: string, key: string): Column<any> => ({ title, value: (r) => r[key] || "-" });
   const money = (title: string, key: string): Column<any> => ({ title, className: "text-end", value: (r) => formatMoney(r[key]), sort: (r) => Number(r[key] ?? 0) });
@@ -110,8 +113,14 @@ export function AdsPage({ kind }: { kind: Kind }) {
     count("Vendas", "sales_count"),
     ...(kind !== "adset" ? [money("Comissão prevista", "expected_commission")] : []),
     ...(kind === "campaign" ? [{ title: "ROI", className: "text-center", value: (r: any) => (r.roi === null ? "-" : `${formatNumber(r.roi)}x`), sort: (r: any) => Number(r.roi ?? 0) }] : []),
-    count("Vendas nos registros", "record_sales"),
-    money("Comissão nos registros", "record_commission"),
+    { title: "Período do gasto", value: (r) => (r.spend_from || r.spend_to ? `${r.spend_from ? formatDate(r.spend_from) : "início"} a ${r.spend_to ? formatDate(r.spend_to) : "hoje"}` : "todo o histórico") },
+    count("Leads no CRM", "record_leads"),
+    count("Vendas no CRM", "record_sales"),
+    ...(me.abilities.viewCommissions ? [money("Prevista no CRM", "record_commission"), money("Recebida no CRM", "record_received")] : []),
+    { title: "Custo por lead no CRM", className: "text-end", value: (r) => (r.record_cpl === null ? "Indisponível" : formatMoney(r.record_cpl)), sort: (r) => Number(r.record_cpl ?? -1) },
+    ...(me.abilities.viewCommissions
+      ? [{ title: "Retorno no CRM", className: "text-end", value: (r: any) => (r.record_return === null ? "Indisponível" : `${formatNumber(r.record_return)}%`), sort: (r: any) => Number(r.record_return ?? -1e9) }]
+      : []),
     actions,
   ];
 
@@ -126,7 +135,10 @@ export function AdsPage({ kind }: { kind: Kind }) {
       }
     >
       <div className="green-crm-content-panel">
-        <div className="text-off mb-2">Investimento, leads, vendas, comissão prevista e ROI são digitados. As colunas "nos registros" vêm das vendas dos leads com o mesmo ID externo.</div>
+        <div className="text-off mb-2">
+          Colunas sem "no CRM" são digitadas no cadastro. As "no CRM" são calculadas dos leads atribuídos pelo ID da Meta e criados no período do gasto.
+          Retorno é o recebido menos o investimento, dividido pelo investimento; não é lucro. Sem investimento ou sem leads, o indicador fica indisponível.
+        </div>
         <form className="row align-items-end" onSubmit={(e) => { e.preventDefault(); setApplied({ ...filters.values }); }}>
           {kind !== "campaign" && <Field label="Campanha" col={3}><select className="form-select" {...filters.bind("campaign_id")}><Options items={options.data?.campaigns ?? []} blank="- Campanha -" /></select></Field>}
           <Field label="Status" col={3}><select className="form-select" {...filters.bind("status")}><Options items={STATUS_OPTIONS} blank="Status" /></select></Field>
@@ -137,6 +149,17 @@ export function AdsPage({ kind }: { kind: Kind }) {
           </div>
         </form>
         <DataTable columns={columns} rows={list.data?.data} error={list.error} onRefresh={() => list.refetch()} />
+        {!!list.data?.unattributed?.length && (
+          <section className="green-crm-section-panel mt-3" aria-label="Leads não atribuídos" data-testid="ads-unattributed">
+            <h4>Leads não atribuídos a nenhuma campanha cadastrada</h4>
+            <p className="text-off">Vieram de anúncio, mas o ID da campanha, do conjunto ou do anúncio não está no cadastro. Cadastre o ID externo para atribuí-los.</p>
+            <SimpleTable
+              head={["ID da campanha", "Nome informado pela Meta", "Leads", "Vendas"]}
+              empty=""
+              rows={list.data.unattributed.map((r, i) => ({ key: i, cells: [r.campaign_id || "sem identificação", r.campaign_name || "-", r.leads, r.sales] }))}
+            />
+          </section>
+        )}
       </div>
     </Page>
   );

@@ -60,10 +60,10 @@ Cada item tem teste de regressão em `tests/integration/` (ou `tests/e2e/` quand
 
 ## Mantido como no sistema antigo (pede decisão sua)
 
-1. "Bônus manual" e "Multiplicador manual" da venda não geram comissão: entram no texto das observações (o PHP faz o mesmo).
+1. "Bônus manual" e "Multiplicador manual" da venda não geram comissão: entram no texto das observações (o PHP faz o mesmo). Desde o G37 a tela diz que é só anotação.
 2. A ficha permite marcar o lead como Vendido ou Perdido sem venda nem motivo; o funil exige os dois.
 3. Aceitar uma cotação leva o lead para "Proposta aceita"/"Negociação" mesmo que já esteja vendido.
-4. Investimento, impressões, leads, vendas, comissão prevista e ROI dos anúncios são digitados; ao lado, a tela mostra o que os registros dizem.
+4. Investimento, impressões, leads, vendas, comissão prevista e ROI dos anúncios são digitados; ao lado, a tela mostra o que os registros dizem (G37: colunas separadas, "no CRM", e a legenda diz qual é qual).
 5. Excluir um lead mantém as vendas e tarefas dele.
 6. Venda no dia 29, 30 ou 31: a parcela de um mês sem esse dia passa para o seguinte, que pode ficar com duas e o
    anterior sem nenhuma (a simulação avisa).

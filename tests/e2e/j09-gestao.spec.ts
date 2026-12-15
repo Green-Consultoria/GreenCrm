@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createLead, dialog, goTo, login, submit, watchErrors } from "./helpers";
+import { apiSession, createLead, dialog, goTo, login, submit, watchErrors } from "./helpers";
 
 test("J04 e J09 · reajuste gera follow-up que aparece e é concluído nas tarefas", async ({ page, request }, info) => {
   const errors = watchErrors(page);
@@ -46,6 +46,18 @@ test("J09 · pendências apontam o lead e anúncios são cadastrados pela tela",
   await submit(page);
   const row = page.getByRole("row").filter({ hasText: campaign });
   await expect(row).toContainText("R$ 1.250,00");
+  // G37: sem leads atribuídos o custo por lead não é calculado, e o período é o histórico inteiro.
+  await expect(row).toContainText("Indisponível");
+  await expect(row).toContainText("todo o histórico");
+  await expect(page.getByText("Colunas sem \"no CRM\" são digitadas no cadastro.")).toBeVisible();
+
+  // Um lead de anúncio sem cadastro correspondente aparece só em contagem.
+  const sources = (await (await apiSession(request)).get("/lookups")).sources;
+  await createLead(request, `Anúncio sem cadastro ${info.project.name}`, { source_id: sources.find((s: any) => s.title === "Facebook Lead Ads").id });
+  await page.reload();
+  const unattributed = page.getByTestId("ads-unattributed");
+  await expect(unattributed).toContainText("Leads não atribuídos a nenhuma campanha cadastrada");
+  await page.screenshot({ path: info.outputPath("campanhas.png") });
 
   await row.getByRole("button", { name: "Editar" }).click();
   await dialog(page).getByLabel("Status").selectOption("active");

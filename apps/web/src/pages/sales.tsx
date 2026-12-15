@@ -297,8 +297,8 @@ function SaleForm({ title, data, leadId, lookups, onClose }: { title: string; da
         <button type="button" className="btn btn-default w-100" onClick={() => loadPreview()}><Search size={16} /> Prever comissão</button>
       </div>
       {preview && <div className="col-12"><CommissionPreview preview={preview} /></div>}
-      <Field label="Bônus manual" col={6}>{input("bonus_amount", { placeholder: "R$ 0,00", inputMode: "decimal" })}</Field>
-      <Field label="Multiplicador manual" col={6}>{input("total_commission_multiplier", { placeholder: "Use só sem grade" })}</Field>
+      <Field label="Bônus manual" col={6} hint="Só anotação: vai para as observações e não entra no cálculo.">{input("bonus_amount", { placeholder: "R$ 0,00", inputMode: "decimal" })}</Field>
+      <Field label="Multiplicador manual" col={6} hint="Só anotação: vai para as observações e não entra no cálculo.">{input("total_commission_multiplier", { placeholder: "Ex.: 2,8" })}</Field>
       </>)}
       <Field label="Status" col={6}><select className="form-select" {...f.bind("status")}><Options blank={false} items={[[opened.live, live], ["Cancelada", "Cancelada"], ["Estornada", "Estornada"]].map(([id, shown]) => ({ id: id!, label: SALE_STATUSES[shown as keyof typeof SALE_STATUSES]?.label ?? shown! }))} /></select></Field>
       {!!sale.id && !["Cancelada", "Estornada"].includes(sale.status) && ["Cancelada", "Estornada"].includes(f.values.status) && (

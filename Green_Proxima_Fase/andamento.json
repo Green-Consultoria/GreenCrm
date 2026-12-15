@@ -291,9 +291,9 @@
     "id": "G37",
     "fase": "05",
     "nome": "Marketing e retorno",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_revisao",
+    "evidencia": "docs/evolucao/G37.md; D-078; F17; tests/integration/g37-marketing.test.ts; tests/e2e/j09-gestao.spec.ts",
+    "proxima_acao": "Marketing e financeiro conferirem a regra de atribuição, o período do gasto e a legenda das colunas."
   },
   {
     "id": "G38",

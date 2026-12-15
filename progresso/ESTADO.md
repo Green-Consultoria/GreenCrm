@@ -37,9 +37,9 @@ G24 a G31 em revisão (docs/evolucao/G24.md a G31.md; migrações 0013 a 0017). 
 F12 e F13 tratados no G31.
 
 Em curso: passo 6 (G32 a G38). Mudança monetária ou migração de saldos depende de autorização de negócio.
-G32 a G36 em revisão (docs/evolucao/G32.md a G36.md; migrações 0018 e 0019), sem mudar cálculo de comissão;
-unidade e integração 460/460; navegador (J09, J32, paridade, telas) 46/46.
-Próximo: G37 (marketing e retorno, com F17). A suíte completa do navegador não roda inteira desde o G31: rodar
+G32 a G37 em revisão (docs/evolucao/G32.md a G37.md; migrações 0018 a 0020), sem mudar cálculo de comissão;
+unidade e integração 466/466; navegador (J09, J32, paridade, telas) verde.
+Próximo: padrão visual do novo front (Green CRM.html, pedido do usuário em 2026-12-15) e depois G38 (fechamento mensal). A suíte completa do navegador não roda inteira desde o G31: rodar
 antes do relatório final.
 
 ## Decisões reversíveis da fase 3

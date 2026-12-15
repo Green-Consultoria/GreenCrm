@@ -40,7 +40,10 @@ export function managementRoutes(app: FastifyInstance, db: Database) {
     campaigns: (await ads.listAds(db, r.user, "campaign")).map((a) => ({ id: a.id, label: a.name })),
     adsets: (await ads.listAds(db, r.user, "adset")).map((a) => ({ id: a.id, label: a.name })),
   }));
-  app.get("/ads/:kind", async (r) => ({ data: await ads.listAds(db, r.user, kind(r), { ...query(r), id: undefined }) }));
+  app.get("/ads/:kind", async (r) => ({
+    data: await ads.listAds(db, r.user, kind(r), { ...query(r), id: undefined }),
+    ...(kind(r) === "campaign" ? { unattributed: await ads.unattributedAds(db) } : {}),
+  }));
   app.get("/ads/:kind/:id", async (r) => {
     const record = await ads.getAd(db, r.user, kind(r), param(r));
     if (!record) throw notFound("Registro inválido.");
