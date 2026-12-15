@@ -9,6 +9,14 @@ async function capture(page: Page, info: TestInfo, name: string) {
   await page.screenshot({ path: process.env.GREEN_CAPTURAS ? `docs/evolucao/capturas/${file}` : info.outputPath(file) });
 }
 
+/** Abre a busca rápida pelo botão do topo e devolve o campo. */
+async function openSearch(page: Page) {
+  await page.getByRole("button", { name: "Buscar cliente ou página" }).click();
+  const field = page.getByRole("searchbox", { name: "Ir para cliente" });
+  await expect(field).toBeFocused();
+  return field;
+}
+
 test("sessão vencida avisa e volta ao mesmo endereço; sair não deixa o endereço para a próxima pessoa", async ({ page }, info) => {
   const errors = watchErrors(page);
   await login(page);
@@ -40,25 +48,27 @@ test("menu por rotina, busca de cliente e volta à mesma página da lista", asyn
   await createLead(request, `Sozinho ${info.project.name}`);
 
   await login(page);
-  if (info.project.name === "mobile") await page.getByRole("button", { name: "Abrir menu" }).click();
+  // Atalhos no rodapé: os quatro primeiros que a pessoa abre; o resto fica no menu.
+  await expect(page.getByRole("navigation", { name: "Atalhos" }).getByRole("link")).toHaveText(["Meu dia", "Leads", "Funil / Kanban", "Vendas"]);
+  await expect(page.getByRole("navigation", { name: "Atalhos" }).getByRole("link", { name: "Meu dia" })).toHaveAttribute("aria-current", "page");
+  // O rótulo mais comprido (Funil / Kanban) ainda deixa o rodapé inteiro na tela, no celular também.
+  await page.goto("/green_crm/kanban");
+  const dock = page.getByRole("navigation", { name: "Atalhos" });
+  await expect(dock.getByRole("link", { name: "Funil / Kanban" })).toHaveAttribute("aria-current", "page");
+  const box = (await dock.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await page.goto("/green_crm/my_day");
+  await page.getByRole("button", { name: "Abrir menu" }).click();
+  await expect(page.getByRole("button", { name: "Abrir menu" })).toHaveAttribute("aria-expanded", "true");
   await expect(mainMenu(page).getByRole("heading")).toHaveText(["Rotina", "Negócios", "Financeiro", "Marketing", "Gestão e sistema"]);
   await capture(page, info, "11-menu");
-  if (info.project.name === "mobile") {
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("button", { name: "Abrir menu" })).toHaveAttribute("aria-expanded", "false");
-  } else {
-    // Numa tela de 900px o último item cabe inteiro acima de "Recolher menu".
-    const last = await mainMenu(page).getByRole("link", { name: "Usuários e permissões" }).boundingBox();
-    const collapse = await page.getByRole("button", { name: "Recolher menu" }).boundingBox();
-    expect(last!.y + last!.height).toBeLessThanOrEqual(collapse!.y);
-    await page.getByRole("button", { name: "Recolher menu" }).click();
-    await page.reload();
-    await expect(page.getByRole("button", { name: "Recolher menu" })).toHaveAttribute("aria-pressed", "true");
-    // Recolhido, o item continua com o mesmo nome.
-    await expect(mainMenu(page).getByRole("link", { name: "Vendas", exact: true })).toBeVisible();
-    await capture(page, info, "12-menu-recolhido");
-    await page.getByRole("button", { name: "Recolher menu" }).click();
-  }
+  // Com o menu aberto o último item continua ao alcance (a folha rola) e Esc devolve o foco ao botão.
+  await mainMenu(page).getByRole("link", { name: "Usuários e permissões" }).scrollIntoViewIfNeeded();
+  await expect(mainMenu(page).getByRole("link", { name: "Usuários e permissões" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Abrir menu" })).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("button", { name: "Abrir menu" })).toBeFocused();
 
   await goTo(page, "Leads");
   await page.getByRole("searchbox", { name: "Buscar clientes" }).fill(tag);
@@ -81,12 +91,13 @@ test("menu por rotina, busca de cliente e volta à mesma página da lista", asyn
   await expect(page.getByText("Página 2 de 2")).toBeVisible();
   await expect(page.getByRole("searchbox", { name: "Buscar clientes" })).toHaveValue(tag);
 
-  await page.getByRole("searchbox", { name: "Ir para cliente" }).fill(tag);
+  const search = await openSearch(page);
+  await search.fill(tag);
   await expect(page.getByRole("button", { name: "Ver os 27 na lista" })).toBeVisible();
   await capture(page, info, "13-busca-cliente");
   // O código que a lista mostra em "Cod Cliente" também encontra o cliente.
   const code = (await api.get(`/leads?search=${encodeURIComponent(`Sozinho ${info.project.name}`)}`)).data[0].client_code as string;
-  await page.getByRole("searchbox", { name: "Ir para cliente" }).fill(code);
+  await search.fill(code);
   await expect(page.getByRole("list", { name: "Clientes encontrados" }).getByRole("button")).toHaveCount(1);
   await page.getByRole("button", { name: new RegExp(`Sozinho ${info.project.name}`) }).click();
   await expect(page.getByRole("heading", { name: `Sozinho ${info.project.name}` })).toBeVisible();
@@ -100,6 +111,45 @@ test("quem não alcança o cliente não o encontra pela busca do topo", async ({
   const email = `so-meus-${info.project.name}@example.test`;
   expect((await api.post("/users", { first_name: "So", email, status: "active", password: E2E.password, permissions: ["green_crm_view"], scopes: { carteira: "own" } })).status).toBe(200);
   await login(page, email);
-  await page.getByRole("searchbox", { name: "Ir para cliente" }).fill(name);
+  await (await openSearch(page)).fill(name);
   await expect(page.getByRole("list", { name: "Clientes encontrados" })).toHaveText("Nenhum cliente no seu alcance.");
+});
+
+test("busca rápida por teclado, páginas e ações; tema claro e escuro lembrado neste aparelho", async ({ page }, info) => {
+  const errors = watchErrors(page);
+  await login(page);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+
+  // Ctrl K abre, as páginas aparecem filtradas e Enter vai para a escolhida.
+  await page.keyboard.press("Control+K");
+  const field = page.getByRole("searchbox", { name: "Ir para cliente" });
+  await expect(field).toBeFocused();
+  await field.fill("Cotações");
+  await expect(page.getByRole("list", { name: "Páginas" }).getByRole("button")).toHaveText(["Cotações"]);
+  // Espera a busca de clientes terminar (nenhum com esse nome): a primeira linha é a página.
+  await expect(page.getByRole("list", { name: "Clientes encontrados" })).toHaveText("Nenhum cliente no seu alcance.");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/green_crm\/quotes$/);
+  await expect(page.getByRole("dialog", { name: "Busca rápida" })).toHaveCount(0);
+
+  // "/" também abre, e Esc fecha sem ir a lugar nenhum.
+  await page.keyboard.press("/");
+  await expect(page.getByRole("dialog", { name: "Busca rápida" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Busca rápida" })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/green_crm\/quotes$/);
+
+  // Tema: a ação da busca e o botão do topo trocam e a escolha sobrevive à recarga.
+  await page.getByRole("button", { name: "Buscar cliente ou página" }).click();
+  await page.getByRole("list", { name: "Ações" }).getByRole("button", { name: "Usar tema escuro" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator("html")).toHaveAttribute("data-bs-theme", "dark");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await capture(page, info, "14-tema-escuro");
+  await page.getByRole("button", { name: "Usar tema claro" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  expect(errors).toEqual([]);
 });

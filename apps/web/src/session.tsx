@@ -4,7 +4,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import type { Abilities } from "@green/domain";
 import { api, ApiError, configureApi } from "./api";
+import { Logo } from "./logo";
 import { forgetLocalData } from "./memory";
+import { ThemeButton } from "./theme-button";
 
 interface AppConfig {
   authMode: "local" | "supabase";
@@ -190,8 +192,9 @@ function Login({ onSubmit, supabase, initialError }: { onSubmit: (email: string,
 
   return (
     <main className="green-login">
-      <form className="card p-4" onSubmit={submit}>
-        <h1 className="green-login-brand">Green CRM</h1>
+      <div className="green-login-theme"><ThemeButton /></div>
+      <form className="green-login-card" onSubmit={submit}>
+        <h1 className="green-login-brand"><Logo />green<span> CRM</span></h1>
         <p className="text-off">Entre para ver a sua carteira.</p>
         {message && <div className={`alert alert-${message.kind}`} role="alert">{message.text}</div>}
         {message?.text === NO_ACCESS && <p className="small">A conta pode estar desativada ou sem perfil no Green CRM. Fale com um administrador.</p>}
@@ -216,7 +219,7 @@ function NewPassword({ supabase, onDone }: { supabase: SupabaseClient; onDone: (
   return (
     <main className="green-login">
       <form
-        className="card p-4"
+        className="green-login-card"
         onSubmit={async (event) => {
           event.preventDefault();
           const { error: failure } = await supabase.auth.updateUser({ password });

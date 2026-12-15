@@ -1,0 +1,6 @@
+Bricolage Grotesque (variável: peso, largura e tamanho óptico), subconjuntos latin e latin-ext.
+Licença: SIL Open Font License 1.1 (OFL.txt, baixado junto). Sem alterações nos arquivos.
+
+Os arquivos .woff2 e OFL.txt não ficam no Git (são de terceiros). Traga-os com:  pnpm fontes
+(o `pnpm build` e os testes de navegador já chamam o script). Sem eles a tela usa a fonte do sistema.
+A fonte é servida do próprio endereço porque a política de segurança da API (CSP) só aceita 'self'.

@@ -20,6 +20,8 @@ const SIZES: Record<string, [width: number, height: number][]> = {
   mobile: [[390, 844]],
 };
 const SHOTS = process.env.SHOTS_DIR;
+// E2E_SCHEME=dark roda o inventário no tema escuro (contraste e largura também valem lá).
+test.use({ colorScheme: process.env.E2E_SCHEME === "dark" ? "dark" : "light" });
 const LONG = "Nome bastante comprido para testar quebra de linha em telas estreitas";
 const ids = { lead: 0, quote: 0, sale: 0, grade: 0, version: 0 };
 let leadName = "";
@@ -253,7 +255,7 @@ test("todas as telas cabem nas larguras", async ({ page }, info) => {
     card.insertAdjacentHTML("beforeend", '<div style="width:40px;overflow:hidden"><button style="width:200px">cortado</button></div><div style="width:3000px">estouro</div>'));
   expect(await beyond(page, "main")).not.toEqual([]);
   expect(await cut(page, "main")).toContain('button "cortado"');
-  await page.locator("main .green-inner-card").first().evaluate((card) => card.insertAdjacentHTML("beforeend", '<p style="color:#bbb">apagado</p>'));
+  await page.locator("main .green-inner-card").first().evaluate((card, faded) => card.insertAdjacentHTML("beforeend", `<p style="color:${faded}">apagado</p>`), process.env.E2E_SCHEME === "dark" ? "#3a4a42" : "#bbb");
   expect((await faint(page, "main")).join()).toContain('"apagado"');
   expect(errors).toEqual([]);
 });
@@ -263,6 +265,8 @@ async function windowFits(page: Page, info: TestInfo, name: string, problems: un
   await expect(dialog(page)).toBeVisible();
   await page.waitForLoadState("networkidle");
   await expect(dialog(page)).not.toContainText("Carregando…");
+  // A folha entra deslizando: só se mede depois que a animação terminou.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined))));
   await eachSize(page, info, async (width) => {
     await shot(page, width, name, false);
     const overflow = await dialog(page).evaluate((node) => {

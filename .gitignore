@@ -12,6 +12,9 @@ test-results/
 supabase/.temp/
 .pgdata/
 .tmp/
+# Fonte de terceiros (OFL): pnpm fontes traz; ver apps/web/public/fonts/LEIA-ME.txt
+apps/web/public/fonts/*.woff2
+apps/web/public/fonts/OFL.txt
 # Exportações do sistema antigo e relatórios de carga
 green.sql
 *.dump

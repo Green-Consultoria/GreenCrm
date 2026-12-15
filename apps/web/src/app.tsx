@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Navigate, NavLink, Route, Routes, useLocation } from "react-router";
-import { ChartColumn, ClipboardList, DollarSign, FileText, Inbox, Lock, LogOut, Megaphone, Menu, PanelLeftClose, PanelLeftOpen, RefreshCw, Settings, Share2, UserCog, ShoppingCart, SlidersHorizontal, SquareCheck, SquareKanban, TriangleAlert, Users, type LucideIcon } from "lucide-react";
-import { ClientSearch } from "./client-search";
+import { Navigate, Route, Routes, useLocation } from "react-router";
+import { ChartColumn, ClipboardList, DollarSign, FileText, Inbox, Lock, Megaphone, RefreshCw, Settings, Share2, UserCog, ShoppingCart, SlidersHorizontal, SquareCheck, SquareKanban, TriangleAlert, Users } from "lucide-react";
 import { useSession } from "./session";
+import { CommandPalette, Dock, Header, MenuSheet, type NavItem } from "./shell";
 import { AdsPage, RoiPage } from "./pages/ads";
 import { CommissionsPage } from "./pages/commissions";
 import { DashboardPage } from "./pages/dashboard";
@@ -24,12 +24,10 @@ import { SalesPage } from "./pages/sales";
 import { SettingsPage } from "./pages/settings";
 import { TasksPage } from "./pages/tasks";
 
-interface Item {
-  to: string;
-  label: string;
-  icon: LucideIcon;
-  show?: boolean;
-}
+type Item = NavItem & { show?: boolean };
+
+/** Atalhos do rodapé: os quatro primeiros desta lista que a pessoa abre. O resto fica no menu. */
+const DOCK = ["/green_crm/my_day", "/green_crm/leads", "/green_crm/kanban", "/green_crm/sales", "/green_crm/commissions", "/green_meta_leads", "/usuarios"];
 
 const watchConnection = (changed: () => void) => {
   window.addEventListener("online", changed);
@@ -44,31 +42,21 @@ const NoAccess = () => <div className="alert alert-warning" role="alert">Seu usu
 
 export function App() {
   const { me, entered, logout } = useSession();
-  const [open, setOpen] = useState(false);
-  // Preferência de cada pessoa neste aparelho; não guarda nada além do sim ou não.
-  const preference = `green.menu.${me.user.id}`;
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(preference) === "1");
-  const toggleCollapsed = () => {
-    localStorage.setItem(preference, collapsed ? "0" : "1");
-    setCollapsed(!collapsed);
-  };
+  const [menu, setMenu] = useState(false);
+  const [search, setSearch] = useState(false);
   const online = useSyncExternalStore(watchConnection, () => navigator.onLine);
-  const menu = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const content = useRef<HTMLElement>(null);
-  const close = () => {
-    setOpen(false);
+  const closeMenu = () => {
+    setMenu(false);
     toggle.current?.focus();
   };
-  // Gaveta do celular: o foco entra nela ao abrir e volta ao botão ao fechar.
-  useEffect(() => {
-    if (!open) return;
-    menu.current?.querySelector("a")?.focus();
-    const escape = (e: KeyboardEvent) => e.key === "Escape" && close();
-    document.addEventListener("keydown", escape);
-    return () => document.removeEventListener("keydown", escape);
-  }, [open]);
   const location = useLocation();
+  // Mudou de página: menu e busca saem da frente.
+  useEffect(() => {
+    setMenu(false);
+    setSearch(false);
+  }, [location.pathname]);
 
   // Agrupado por rotina; um grupo sem nada que a pessoa abra não aparece.
   const groups: { title: string; items: Item[] }[] = [
@@ -115,41 +103,33 @@ export function App() {
     (to.endsWith("/quotes") && location.pathname.startsWith("/green_crm/quote/")) ||
     (to.endsWith("/commission_grades") && location.pathname.startsWith("/green_crm/commission_grade"));
 
+  const visible = groups.flatMap((group) => group.items);
+  const dock = DOCK.map((to) => visible.find((item) => item.to === to)).filter((item): item is NavItem => !!item).slice(0, 4);
+  const menuActive = visible.some((item) => active(item.to)) && !dock.some((item) => active(item.to));
+
+  // Ctrl K (ou "/" fora de um campo) abre a busca rápida.
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      const typing = /INPUT|TEXTAREA|SELECT/.test((document.activeElement as HTMLElement | null)?.tagName ?? "") || (document.activeElement as HTMLElement | null)?.isContentEditable;
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setMenu(false);
+        setSearch((value) => !value);
+      } else if (event.key === "/" && !typing && ![...document.querySelectorAll("[role=dialog]")].some((layer) => layer.getClientRects().length)) {
+        event.preventDefault();
+        setSearch(true);
+      }
+    };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, []);
+
   return (
-    <div className={`green-layout ${collapsed ? "is-collapsed" : ""}`}>
+    <div className="green-app">
       <a className="green-skip" href="#conteudo" onClick={(e) => { e.preventDefault(); content.current?.focus(); }}>Ir para o conteúdo</a>
-      <nav ref={menu} className={`green-sidebar ${open ? "is-open" : ""}`} aria-label="Menu principal">
-        <div className="green-brand">Green<span className="green-nav-text"> CRM</span></div>
-        {groups.map((group) => (
-          <div key={group.title} className="green-nav-group">
-            <h2 className="green-nav-title" id={`menu-${group.title}`}>{group.title}</h2>
-            <ul aria-labelledby={`menu-${group.title}`}>
-              {group.items.map((item) => (
-                <li key={item.to}>
-                  <NavLink to={item.to} end={item.to === "/green_crm"} title={collapsed ? item.label : undefined} className={active(item.to) ? "active" : ""} onClick={() => setOpen(false)}>
-                    <item.icon size={17} aria-hidden /> <span className="green-nav-text">{item.label}</span>
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-        <button type="button" className="green-collapse" aria-pressed={collapsed} onClick={toggleCollapsed}>
-          {collapsed ? <PanelLeftOpen size={17} aria-hidden /> : <PanelLeftClose size={17} aria-hidden />} <span className="green-nav-text">Recolher menu</span>
-        </button>
-      </nav>
-      {open && <button type="button" className="green-backdrop" aria-label="Fechar menu" onClick={close} />}
-      <div className="green-main">
-        <header className="green-topbar">
-          <button ref={toggle} type="button" className="btn btn-default green-menu-toggle" aria-label="Abrir menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-            <Menu size={18} />
-          </button>
-          {me.abilities.viewCrm && <ClientSearch />}
-          <span className="ms-auto green-user-name">{me.user.name}</span>
-          <button type="button" className="btn btn-default btn-sm" onClick={logout}><LogOut size={15} /> Sair</button>
-        </header>
-        {!online && <div className="alert alert-warning green-offline" role="status">Sem conexão. O que está na tela pode estar desatualizado; nada é gravado até a conexão voltar.</div>}
-        <main id="conteudo" ref={content} tabIndex={-1} className="green-crm-page green-content">
+      <Header home={home} canSearch onSearch={() => setSearch(true)} onLogout={logout} />
+      {!online && <div className="alert alert-warning green-offline" role="status">Sem conexão. O que está na tela pode estar desatualizado; nada é gravado até a conexão voltar.</div>}
+      <main id="conteudo" ref={content} tabIndex={-1} className="green-crm-page green-content">
           {/* Quem acabou de entrar num endereço que não é seu vai para o próprio início. */}
           {blocked && home !== "/sem-acesso" && location.pathname !== home && (entered || location.pathname === "/green_crm") ? <Navigate to={home} replace /> : blocked ? <NoAccess /> : (
           <Routes>
@@ -187,8 +167,10 @@ export function App() {
             <Route path="*" element={<div className="alert alert-warning">Página não encontrada.</div>} />
           </Routes>
           )}
-        </main>
-      </div>
+      </main>
+      <Dock items={dock} isActive={active} menuOpen={menu} menuActive={menuActive} toggle={toggle} onMenu={() => { setSearch(false); setMenu(true); }} />
+      <MenuSheet groups={groups} isActive={active} open={menu} onClose={closeMenu} />
+      {search && <CommandPalette groups={groups} canSearch={me.abilities.viewCrm} onClose={() => setSearch(false)} onLogout={logout} />}
     </div>
   );
 }

@@ -25,7 +25,9 @@ test("triagem: compara com o mínimo, une o cadastro e depois mantém as duas op
   await dialog(page).getByRole("button", { name: "Unir" }).click();
   await expect(page.getByText("Decisão registrada.")).toBeVisible();
 
-  // Unidos os cadastros, a pergunta passa a ser sobre a oportunidade.
+  // Unidos os cadastros, a pergunta passa a ser sobre a oportunidade. A busca era pelo nome da entrada nova e
+  // deixa de valer: os dois lados agora têm o mesmo nome (sem limpar, o resultado dependia de a busca já ter rodado).
+  await search.fill("");
   const repeated = page.getByRole("row").filter({ hasText: "outra oportunidade aberta" }).filter({ hasText: first });
   await expect(repeated).toHaveCount(1);
   await repeated.getByRole("button", { name: "É outra" }).click();

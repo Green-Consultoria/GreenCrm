@@ -90,6 +90,7 @@ export function Modal({ title, onClose, size = "lg", children }: { title: string
     <div className="green-modal-backdrop green-crm-page">
       <div className={`modal-dialog ${size === "md" ? "" : `modal-${size}`}`}>
         <div className="modal-content" role="dialog" aria-modal="true" aria-labelledby={heading} ref={dialog}>
+          <div className="green-handle" aria-hidden="true" />
           <div className="modal-header">
             <h4 className="modal-title fs-5" id={heading}>{title}</h4>
             <button type="button" className="btn btn-default btn-sm" aria-label="Fechar janela" onClick={onClose}><X size={16} /></button>

@@ -39,7 +39,12 @@ F12 e F13 tratados no G31.
 Em curso: passo 6 (G32 a G38). Mudança monetária ou migração de saldos depende de autorização de negócio.
 G32 a G37 em revisão (docs/evolucao/G32.md a G37.md; migrações 0018 a 0020), sem mudar cálculo de comissão;
 unidade e integração 466/466; navegador (J09, J32, paridade, telas) verde.
-Próximo: padrão visual do novo front (Green CRM.html, pedido do usuário em 2026-12-15) e depois G38 (fechamento mensal). A suíte completa do navegador não roda inteira desde o G31: rodar
+Padrão visual do novo front (Green CRM.html, pedido do usuário em 2026-12-15): aplicado ao sistema todo, em revisão
+(docs/evolucao/PADRAO-VISUAL.md, D-079): fonte local, claro e escuro, fundo de curvas de nível, topo com busca Ctrl K,
+atalhos no rodapé, menu completo em folha lateral e janelas em folha. Sem mudança de regra, dado ou permissão.
+Arquivos: apps/web/src/{theme.css,shell.tsx,contour.tsx,logo.tsx,theme-mode.ts,theme-button.tsx,app.tsx,main.tsx,ui.tsx,
+session.tsx}, apps/web/public/{tema.js,fonts/}, apps/web/index.html; testes j15, j20, reg-responsivo (E2E_SCHEME=dark).
+Próximo: G38 (fechamento mensal). A suíte completa do navegador não roda inteira desde o G31: rodar
 antes do relatório final.
 
 ## Decisões reversíveis da fase 3
