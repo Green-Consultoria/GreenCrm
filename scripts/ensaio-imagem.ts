@@ -30,8 +30,9 @@ const check = (passed: boolean, name: string, detail: unknown = "") => {
   console.log(`${passed ? "OK   " : "FALHA"} ${name}${passed || detail === "" ? "" : `: ${typeof detail === "string" ? detail : JSON.stringify(detail)}`}`);
 };
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+// Passo de 1 s: as rotas de saúde têm limite de 120 por minuto (G41) e um laço mais rápido receberia 429, não o estado.
 async function until(test: () => Promise<boolean> | boolean, ms = 60_000) {
-  for (const end = Date.now() + ms; Date.now() < end; await wait(500)) if (await Promise.resolve(test()).catch(() => false)) return true;
+  for (const end = Date.now() + ms; Date.now() < end; await wait(1000)) if (await Promise.resolve(test()).catch(() => false)) return true;
   return false;
 }
 

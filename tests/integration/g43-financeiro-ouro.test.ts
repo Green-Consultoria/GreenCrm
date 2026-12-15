@@ -8,12 +8,12 @@
  *    tests/ouro/autorizacoes.json, com quem autorizou e por quê, para o conteúdo exato do arquivo (hash). Mudança de regra
  *    monetária é decisão de negócio, não de quem programa.
  */
-import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestApp, type Session, type TestApp } from "../support/app";
 import { naAgenda, naParcela } from "../support/financeiro";
+import { goldenGate, validAuthorization, type Authorization } from "../support/ouro";
 
 const GOLDEN = "tests/ouro/financeiro.json";
 const AUTH = "tests/ouro/autorizacoes.json";
@@ -112,7 +112,33 @@ beforeAll(async () => {
 afterAll(async () => t.close());
 
 const text = () => `${JSON.stringify(golden, null, 2)}\n`;
-const hash = (content: string) => createHash("sha256").update(content.replace(/\r\n/g, "\n")).digest("hex").slice(0, 16);
+
+describe("G43 · autorização de mudança de valor (regras)", () => {
+  const before = { vendas: { S1: [{ expected_amount: "100.00" }] } };
+  const after = { vendas: { S1: [{ expected_amount: "100.01" }] } };
+  const hash = goldenGate(before, after, []).hash;
+  const entry = { hash, autorizado_por: "Diretoria financeira", motivo: "Nova regra de arredondamento acordada com a operadora" };
+
+  it("sem mudança, ou na primeira versão, nada é exigido", () => {
+    expect(goldenGate(before, JSON.parse(JSON.stringify(before)), [])).toMatchObject({ changed: false, authorized: true });
+    expect(goldenGate(undefined, after, [])).toMatchObject({ changed: false, authorized: true });
+  });
+
+  it("valor diferente sem autorização bloqueia, e a mensagem traz o hash a autorizar", () => {
+    const result = goldenGate(before, after, []);
+    expect(result).toMatchObject({ changed: true, authorized: false });
+    expect(result.hash).toMatch(/^[0-9a-f]{16}$/);
+  });
+
+  it("só vale a autorização completa e para este conteúdo exato", () => {
+    expect(goldenGate(before, after, [entry]).authorized).toBe(true);
+    expect(goldenGate(before, after, [{ ...entry, hash: "0".repeat(16) }]).authorized).toBe(false);
+    expect(goldenGate(before, after, [{ ...entry, autorizado_por: "" }]).authorized).toBe(false);
+    expect(goldenGate(before, after, [{ ...entry, motivo: "ok" }]).authorized).toBe(false);
+    // Outro valor novo exige nova autorização: a anterior não vale para ele.
+    expect(goldenGate(before, { vendas: { S1: [{ expected_amount: "100.02" }] } }, [entry]).authorized).toBe(false);
+  });
+});
 
 describe("G43 · valores fixos", () => {
   it("as contas conferidas à mão fecham, antes de comparar com o arquivo", () => {
@@ -137,13 +163,9 @@ describe("G43 · valores fixos", () => {
   });
 
   it("o arquivo de autorizações é uma lista de {hash, autorizado_por, motivo}", () => {
-    const list = JSON.parse(readFileSync(file(AUTH), "utf8")) as { hash: string; autorizado_por: string; motivo: string }[];
+    const list = JSON.parse(readFileSync(file(AUTH), "utf8")) as Authorization[];
     expect(Array.isArray(list)).toBe(true);
-    for (const entry of list) {
-      expect(entry.hash).toMatch(/^[0-9a-f]{16}$/);
-      expect(entry.autorizado_por.trim().length).toBeGreaterThanOrEqual(5);
-      expect(entry.motivo.trim().length).toBeGreaterThanOrEqual(10);
-    }
+    for (const entry of list) expect(validAuthorization(entry), JSON.stringify(entry)).toBe(true);
   });
 
   it.runIf(process.env.GREEN_BASE_REF)("a versão publicada (GREEN_BASE_REF) contra esta: valor diferente só com autorização de negócio para este conteúdo", () => {
@@ -159,8 +181,7 @@ describe("G43 · valores fixos", () => {
     } catch {
       return; // a versão publicada ainda não tinha o arquivo: esta é a primeira
     }
-    if (JSON.stringify(JSON.parse(published)) === JSON.stringify(golden)) return;
-    const list = JSON.parse(readFileSync(file(AUTH), "utf8")) as { hash: string }[];
-    expect(list.map((entry) => entry.hash), `os valores mudaram em relação a ${ref}: registre a autorização de negócio para o hash ${hash(text())} em ${AUTH}`).toContain(hash(text()));
+    const result = goldenGate(JSON.parse(published), golden, JSON.parse(readFileSync(file(AUTH), "utf8")) as Authorization[]);
+    expect(result.authorized, `os valores mudaram em relação a ${ref}: registre a autorização de negócio (hash, autorizado_por, motivo) para o hash ${result.hash} em ${AUTH}`).toBe(true);
   });
 });

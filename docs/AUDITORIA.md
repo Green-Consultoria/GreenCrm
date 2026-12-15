@@ -58,6 +58,7 @@ Cada item tem teste de regressão em `tests/integration/` (ou `tests/e2e/` quand
 | 12 | O build depende do site do SheetJS; `pnpm add`/`update` apagam o hash do lockfile. | O teste acusa a falta do hash. |
 | 13 | Backup e restauração: ensaiados no G42 só em base sintética local (as 42 tabelas voltam iguais, cofre legível com a chave certa, rotação na cópia); o ensaio com o backup do provedor e com volume real falta. Perder `VAULT_KEYS` continua perdendo as senhas. | [RECUPERACAO.md](RECUPERACAO.md) e itens de operação em [DEPLOY.md](DEPLOY.md). |
 | 14 | Privacidade: base de tratamento, prazos de retenção, pedidos de titulares e prazo dos backups sem definição; contato do cliente visível ao Financeiro; nenhuma rotina de expurgo. | [PRIVACIDADE.md](PRIVACIDADE.md), "Decisões pendentes". |
+| 15 | Release (G43): os portões rodam e bloqueiam localmente (provado com quebras deliberadas), mas os jobs do CI **nunca foram executados** (sem GitHub nem Docker aqui) e ainda não são verificações obrigatórias do repositório; a imagem Docker nunca foi construída. | [RELEASE.md](RELEASE.md), "O que o CI não faz sozinho". Tornar os jobs obrigatórios e rodar `pnpm ensaio:imagem` onde houver Docker é item de homologação. |
 
 ## Mantido como no sistema antigo (pede decisão sua)
 

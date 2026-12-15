@@ -139,7 +139,7 @@ salto só (`trustProxy`).
 
 ## 6. Operação
 
-- **Versão nova:** backup, `pnpm db:migrate`, `pnpm deploy:check`, publicar os dois serviços. Os processos não
+- **Versão nova:** antes, os portões de [RELEASE.md](RELEASE.md) (`pnpm release:conferir <versão publicada>`); depois backup, `pnpm db:migrate`, `pnpm deploy:check`, publicar os dois serviços. Os processos não
   migram sozinhos e não recebem a credencial do dono.
 - **Monitorar de fora:** o `/health` do Railway só vale no momento do deploy. Aponte um monitor externo para
   `/health` (web e banco) **e** para `/health/worker` (consumidor da fila), cada um com o seu alerta, e acompanhe,

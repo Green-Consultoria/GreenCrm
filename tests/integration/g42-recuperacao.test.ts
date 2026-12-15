@@ -148,7 +148,9 @@ describe("G42 · backup e restauração", () => {
       for (const path of ["/api/leads", "/api/sales", "/api/commissions/summary", "/api/dashboard"]) {
         const [a, b] = [await original.get(path), await copy.get(path)];
         expect([key, path, b.status]).toEqual([key, path, a.status]);
-        expect(JSON.stringify(b.body), `${key} ${path}`).toBe(JSON.stringify(a.body));
+        // O painel traz a hora em que foi montado, que muda entre uma chamada e outra; nenhum registro é tocado por isso.
+        const same = (body: any) => JSON.stringify(path === "/api/dashboard" ? { ...body, updated_at: undefined } : body);
+        expect(same(b.body), `${key} ${path}`).toBe(same(a.body));
       }
     }
     // O isolamento entre consultores continua: Caio não lê a oportunidade da Ana na base restaurada.

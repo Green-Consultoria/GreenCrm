@@ -68,10 +68,17 @@ scripts/ensaio-recuperacao.ts, `pnpm ensaio:recuperacao`, docs/RECUPERACAO.md). 
 20, g42-inventario 6, g42-recuperacao 8); navegador J05, J27, J12 e paridade 48/48; ensaio 17 OK; lint e typecheck limpos.
 Pendente com o responsável por privacidade: base de tratamento, prazos, pedidos de titulares, contato do cliente para o
 financeiro, prazo dos backups. Pendente em homologação: restauração do backup do Supabase e rotação de VAULT_KEYS em cópia.
-Próxima ação: G43 (qualidade de release: contratos antigos x novos, testes por papel e jornada, migração que falha de forma
-controlada, CI e Docker; Docker e pg_dump não existem nesta máquina, então o build da imagem vira script e fluxo de CI para
-homologação). Depois, roteiros G44–G49 (só preparar). A suíte completa do navegador não roda inteira desde o G31: rodar
-antes do relatório final.
+G42 commitado em cca23d3. G43 (qualidade de release) em revisão, sem migração e sem mudança para as pessoas (docs/evolucao/G43.md,
+docs/RELEASE.md): guarda de migração (packages/db/src/migration-guard.ts, `pnpm migracoes:compat`), contrato da API antigo x novo
+(tests/contratos/), valores financeiros fixos com autorização de negócio (tests/ouro/), inspeção da imagem, portões nomeados
+(`pnpm release:portao <nome> <ref>`, `pnpm release:conferir <ref>`) e CI por portão (.github/workflows/ci.yml).
+Prova: seis portões OK contra HEAD; seis quebras deliberadas barradas (e revertidas); ensaio:producao 25 OK, com web e worker
+independentes; vitest completo 632 aprovados e 2 pulados por desenho (só rodam nos portões, com a referência). Parte 1 commitada
+em 143b701. Não há Docker nesta máquina: a imagem nunca foi construída (`pnpm ensaio:imagem` sai com 3 sem Docker) e os jobs do
+CI nunca rodaram; tornar os jobs obrigatórios e definir quem aprova quebra são itens de homologação.
+Próxima ação: roteiros G44–G49 (só preparar: ambiente isolado, Meta de teste, ensaio de migração, piloto, corte e retorno,
+acompanhamento), separando o que bloqueia homologação do que bloqueia produção. Depois, relatório final: suíte do navegador em
+partes, node conferir.mjs, README e instruções de demonstração.
 
 ## Decisões reversíveis da fase 3
 1. Alcance por domínio (carteira, vendas, financeiro): nenhum, próprios, equipes gerenciadas, todos. Cargo,

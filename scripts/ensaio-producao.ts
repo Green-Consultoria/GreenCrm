@@ -69,8 +69,9 @@ function start(script: string, env: Record<string, string>) {
   };
 }
 
-async function until(test: () => Promise<boolean> | boolean, ms = 30_000) {
-  for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 200))) {
+// `step` de 1 s nas rotas de saúde: elas têm limite de 120 por minuto (G41) e um laço mais rápido receberia 429, não o estado.
+async function until(test: () => Promise<boolean> | boolean, ms = 30_000, step = 200) {
+  for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, step))) {
     if (await Promise.resolve(test()).catch(() => false)) return true;
   }
   return false;
@@ -206,11 +207,11 @@ try {
   await api.stop();
   check(await until(async () => (await beat()) > before, 15_000), "web parado: o worker continua gravando o sinal");
   api = start("api.js", web);
-  check(await until(async () => (await health("/health")) === 200), "web de volta sem reiniciar o worker", api.output());
+  check(await until(async () => (await health("/health")) === 200, 30_000, 1000), "web de volta sem reiniciar o worker", api.output());
   await worker.stop();
   const downSince = Date.now();
   check((await health("/health")) === 200, "worker parado: /health do web segue 200");
-  check(await until(async () => (await health("/health/worker")) === 503, 60_000), `worker parado: /health/worker vira 503 em ${Math.round((Date.now() - downSince) / 1000)} s (limite de 30 s)`);
+  check(await until(async () => (await health("/health/worker")) === 503, 90_000, 1000), `worker parado: /health/worker vira 503 em ${Math.round((Date.now() - downSince) / 1000)} s (limite de 30 s)`);
   check((await health("/health")) === 200, "worker parado há mais que o limite: /health do web continua 200 (o deploy não cai por causa da fila)");
 
   const logs = logsBefore + api.output();

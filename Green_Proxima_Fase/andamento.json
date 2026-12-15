@@ -339,9 +339,9 @@
     "id": "G43",
     "fase": "06",
     "nome": "Qualidade de release",
-    "estado": "pendente",
-    "evidencia": "",
-    "proxima_acao": ""
+    "estado": "em_revisao",
+    "evidencia": "docs/evolucao/G43.md; docs/RELEASE.md; pnpm release:conferir HEAD (6 portões OK); quebras deliberadas barradas (permissão, arredondamento, migração incompatível e editada, campo do contrato, USER do Dockerfile, .dockerignore); tests/integration/g43-migracao.test.ts (23), g43-contratos (19), g43-financeiro-ouro (7), g43-imagem (21), unit/base-ref (3); pnpm ensaio:producao 25 OK (web e worker independentes); vitest completo 632 aprovados e 2 pulados por desenho",
+    "proxima_acao": "Em homologação, onde houver GitHub e Docker: tornar os jobs do CI obrigatórios, definir quem aprova quebra (CODEOWNERS), executar o CI pela primeira vez e rodar pnpm ensaio:imagem (a imagem nunca foi construída)."
   },
   {
     "id": "G44",
