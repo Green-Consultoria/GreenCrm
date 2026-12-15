@@ -142,7 +142,7 @@ try {
   const meta = { META_PAGE_ID: "1", META_APP_SECRET: "segredo-de-ensaio", META_WEBHOOK_VERIFY_TOKEN: "verificacao-de-ensaio" };
   const web = {
     NODE_ENV: "production", HOST: "127.0.0.1", PORT: String(port), DATABASE_URL: url("green_web", "web"), AUTH_MODE: "supabase", SUPABASE_URL: supabase,
-    SUPABASE_PUBLISHABLE_KEY: "sb_publishable_ensaio", VAULT_KEYS: `1:${randomBytes(32).toString("base64")}`, ...meta,
+    SUPABASE_PUBLISHABLE_KEY: "sb_publishable_ensaio", VAULT_KEYS: `1:${randomBytes(32).toString("base64")}`, WORKER_STALE_SECONDS: "30", ...meta,
   };
 
   const report = await node("preflight.js", { ...web, WORKER_DATABASE_URL: url("green_queue", "fila") });
@@ -196,9 +196,24 @@ try {
   );
   const queued = await sql(url("dono", "dono"), "select status, attempts from green.meta_webhook_events");
   check(queued.length === 1 && queued[0].status === "pending" && queued[0].attempts === 0, "sem token, o evento permanece pendente", queued);
-  await worker.stop();
 
-  const logs = api.output();
+  // G43 · web e worker são independentes: cada um cai e volta sem arrastar o outro.
+  const health = async (path: string) => (await fetch(`${app}${path}`)).status;
+  const beat = async () => new Date((await sql(url("dono", "dono"), "select beat_at from green.worker_heartbeats"))[0].beat_at).getTime();
+  check((await health("/health/worker")) === 200, "worker vivo: /health/worker 200", await health("/health/worker"));
+  const before = await beat();
+  const logsBefore = api.output();
+  await api.stop();
+  check(await until(async () => (await beat()) > before, 15_000), "web parado: o worker continua gravando o sinal");
+  api = start("api.js", web);
+  check(await until(async () => (await health("/health")) === 200), "web de volta sem reiniciar o worker", api.output());
+  await worker.stop();
+  const downSince = Date.now();
+  check((await health("/health")) === 200, "worker parado: /health do web segue 200");
+  check(await until(async () => (await health("/health/worker")) === 503, 60_000), `worker parado: /health/worker vira 503 em ${Math.round((Date.now() - downSince) / 1000)} s (limite de 30 s)`);
+  check((await health("/health")) === 200, "worker parado há mais que o limite: /health do web continua 200 (o deploy não cai por causa da fila)");
+
+  const logs = logsBefore + api.output();
   check(!logs.includes(token) && !logs.includes("segredo-sintetico") && !logs.includes("verificacao-de-ensaio"), "logs sem token, senha ou segredo do webhook");
 
   await api.stop();

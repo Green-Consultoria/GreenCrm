@@ -1,0 +1,333 @@
+{
+  "vendas": {
+    "S1": [
+      {
+        "installment_no": 1,
+        "installment_label": "1ª",
+        "commission_type": "comissao",
+        "due_month": 3,
+        "due_year": 2026,
+        "due_date": "2026-03-10",
+        "commission_rate": "1.0000",
+        "base_amount": "1000.00",
+        "expected_amount": "1000.00",
+        "received_amount": "1000.00",
+        "difference_amount": "0.00",
+        "status": "Recebido",
+        "paid_at": "2026-03-12 10:00:00"
+      },
+      {
+        "installment_no": 2,
+        "installment_label": "2ª",
+        "commission_type": "comissao",
+        "due_month": 4,
+        "due_year": 2026,
+        "due_date": "2026-04-10",
+        "commission_rate": "1.0000",
+        "base_amount": "1000.00",
+        "expected_amount": "1000.00",
+        "received_amount": "1000.00",
+        "difference_amount": "0.00",
+        "status": "Recebido",
+        "paid_at": "2026-04-20 10:00:00"
+      },
+      {
+        "installment_no": 3,
+        "installment_label": "3ª",
+        "commission_type": "comissao",
+        "due_month": 5,
+        "due_year": 2026,
+        "due_date": "2026-05-10",
+        "commission_rate": "0.5000",
+        "base_amount": "1000.00",
+        "expected_amount": "500.00",
+        "received_amount": "600.00",
+        "difference_amount": "100.00",
+        "status": "Divergente",
+        "paid_at": "2026-05-11 10:00:00"
+      },
+      {
+        "installment_no": 4,
+        "installment_label": "4ª",
+        "commission_type": "comissao",
+        "due_month": 6,
+        "due_year": 2026,
+        "due_date": "2026-06-10",
+        "commission_rate": "0.3333",
+        "base_amount": "1000.00",
+        "expected_amount": "333.30",
+        "received_amount": "0.00",
+        "difference_amount": "0.00",
+        "status": "Cancelado",
+        "paid_at": null
+      }
+    ],
+    "S2": [
+      {
+        "installment_no": 1,
+        "installment_label": "1ª",
+        "commission_type": "comissao",
+        "due_month": 3,
+        "due_year": 2026,
+        "due_date": "2026-03-10",
+        "commission_rate": "1.0000",
+        "base_amount": "100.01",
+        "expected_amount": "100.01",
+        "received_amount": "100.01",
+        "difference_amount": "0.00",
+        "status": "Estornado",
+        "paid_at": "2026-03-15 10:00:00"
+      },
+      {
+        "installment_no": 2,
+        "installment_label": "2ª",
+        "commission_type": "comissao",
+        "due_month": 4,
+        "due_year": 2026,
+        "due_date": "2026-04-10",
+        "commission_rate": "1.0000",
+        "base_amount": "100.01",
+        "expected_amount": "100.01",
+        "received_amount": "0.00",
+        "difference_amount": "-100.01",
+        "status": "Previsto",
+        "paid_at": null
+      },
+      {
+        "installment_no": 3,
+        "installment_label": "3ª",
+        "commission_type": "comissao",
+        "due_month": 5,
+        "due_year": 2026,
+        "due_date": "2026-05-10",
+        "commission_rate": "0.5000",
+        "base_amount": "100.01",
+        "expected_amount": "50.01",
+        "received_amount": "0.00",
+        "difference_amount": "-50.01",
+        "status": "Previsto",
+        "paid_at": null
+      },
+      {
+        "installment_no": 4,
+        "installment_label": "4ª",
+        "commission_type": "comissao",
+        "due_month": 6,
+        "due_year": 2026,
+        "due_date": "2026-06-10",
+        "commission_rate": "0.3333",
+        "base_amount": "100.01",
+        "expected_amount": "33.33",
+        "received_amount": "0.00",
+        "difference_amount": "-33.33",
+        "status": "Previsto",
+        "paid_at": null
+      },
+      {
+        "installment_no": 5,
+        "installment_label": "Ajuste manual",
+        "commission_type": "ajuste",
+        "due_month": 5,
+        "due_year": 2026,
+        "due_date": "2026-05-10",
+        "commission_rate": null,
+        "base_amount": "100.01",
+        "expected_amount": "-20.00",
+        "received_amount": "0.00",
+        "difference_amount": "20.00",
+        "status": "Previsto",
+        "paid_at": null
+      },
+      {
+        "installment_no": 6,
+        "installment_label": "Ajuste manual",
+        "commission_type": "ajuste",
+        "due_month": 5,
+        "due_year": 2026,
+        "due_date": "2026-05-10",
+        "commission_rate": null,
+        "base_amount": "100.01",
+        "expected_amount": "40.00",
+        "received_amount": "0.00",
+        "difference_amount": "-40.00",
+        "status": "Previsto",
+        "paid_at": null
+      }
+    ],
+    "S3": [
+      {
+        "installment_no": 1,
+        "installment_label": "1ª",
+        "commission_type": "comissao",
+        "due_month": 3,
+        "due_year": 2026,
+        "due_date": "2026-03-10",
+        "commission_rate": "0.8000",
+        "base_amount": "12345.67",
+        "expected_amount": "9876.54",
+        "received_amount": "9876.53",
+        "difference_amount": "-0.01",
+        "status": "Recebido",
+        "paid_at": "2026-03-25 10:00:00"
+      }
+    ],
+    "S4": [
+      {
+        "installment_no": 1,
+        "installment_label": "1ª",
+        "commission_type": "comissao",
+        "due_month": 4,
+        "due_year": 2026,
+        "due_date": "2026-04-10",
+        "commission_rate": "1.0000",
+        "base_amount": "999.99",
+        "expected_amount": "999.99",
+        "received_amount": "500.00",
+        "difference_amount": "-499.99",
+        "status": "Parcial",
+        "paid_at": "2026-04-20 10:00:00"
+      },
+      {
+        "installment_no": 2,
+        "installment_label": "2ª",
+        "commission_type": "comissao",
+        "due_month": 5,
+        "due_year": 2026,
+        "due_date": "2026-05-10",
+        "commission_rate": "1.0000",
+        "base_amount": "999.99",
+        "expected_amount": "999.99",
+        "received_amount": "0.00",
+        "difference_amount": "-999.99",
+        "status": "Previsto",
+        "paid_at": null
+      },
+      {
+        "installment_no": 3,
+        "installment_label": "3ª",
+        "commission_type": "comissao",
+        "due_month": 6,
+        "due_year": 2026,
+        "due_date": "2026-06-10",
+        "commission_rate": "0.5000",
+        "base_amount": "999.99",
+        "expected_amount": "500.00",
+        "received_amount": "0.00",
+        "difference_amount": "-500.00",
+        "status": "Previsto",
+        "paid_at": null
+      },
+      {
+        "installment_no": 4,
+        "installment_label": "4ª",
+        "commission_type": "comissao",
+        "due_month": 7,
+        "due_year": 2026,
+        "due_date": "2026-07-10",
+        "commission_rate": "0.3333",
+        "base_amount": "999.99",
+        "expected_amount": "333.30",
+        "received_amount": "0.00",
+        "difference_amount": "-333.30",
+        "status": "Previsto",
+        "paid_at": null
+      }
+    ]
+  },
+  "resumo_por_venda": {
+    "S1": {
+      "expected_amount_total": "2500.00",
+      "received_amount_total": "2600.00",
+      "open_amount_total": "0.00",
+      "difference_amount_total": "100.00"
+    },
+    "S2": {
+      "expected_amount_total": "203.35",
+      "received_amount_total": "0.00",
+      "open_amount_total": "203.35",
+      "difference_amount_total": "-203.35"
+    },
+    "S3": {
+      "expected_amount_total": "9876.54",
+      "received_amount_total": "9876.53",
+      "open_amount_total": "0.00",
+      "difference_amount_total": "-0.01"
+    },
+    "S4": {
+      "expected_amount_total": "2833.28",
+      "received_amount_total": "500.00",
+      "open_amount_total": "2333.28",
+      "difference_amount_total": "-2333.28"
+    }
+  },
+  "competencias": {
+    "2026-03": {
+      "fechamento": {
+        "expected": "10876.54",
+        "received": "10876.53",
+        "applied": "10876.53",
+        "surplus": "0.00",
+        "balance": "0.00",
+        "shortfall": "0.01",
+        "installments": 3
+      },
+      "conciliado": true,
+      "resumo": {
+        "expected_amount_total": "10876.54",
+        "received_amount_total": "10876.53",
+        "difference_amount_total": "-0.01"
+      }
+    },
+    "2026-04": {
+      "fechamento": {
+        "expected": "2100.00",
+        "received": "1500.00",
+        "applied": "1500.00",
+        "surplus": "0.00",
+        "balance": "600.00",
+        "shortfall": "0.00",
+        "installments": 3
+      },
+      "conciliado": true,
+      "resumo": {
+        "expected_amount_total": "2100.00",
+        "received_amount_total": "1500.00",
+        "difference_amount_total": "-600.00"
+      }
+    },
+    "2026-05": {
+      "fechamento": {
+        "expected": "1570.00",
+        "received": "600.00",
+        "applied": "500.00",
+        "surplus": "100.00",
+        "balance": "1070.00",
+        "shortfall": "0.00",
+        "installments": 5
+      },
+      "conciliado": true,
+      "resumo": {
+        "expected_amount_total": "1570.00",
+        "received_amount_total": "600.00",
+        "difference_amount_total": "-970.00"
+      }
+    },
+    "2026-06": {
+      "fechamento": {
+        "expected": "533.33",
+        "received": "0.00",
+        "applied": "0.00",
+        "surplus": "0.00",
+        "balance": "533.33",
+        "shortfall": "0.00",
+        "installments": 3
+      },
+      "conciliado": true,
+      "resumo": {
+        "expected_amount_total": "533.33",
+        "received_amount_total": "0.00",
+        "difference_amount_total": "-533.33"
+      }
+    }
+  }
+}

@@ -7,10 +7,17 @@ on:
 permissions:
   contents: read
 
+# Cada portão é um job com nome próprio. No GitHub, marque como "obrigatórios" (Settings → Branches → Branch protection →
+# Require status checks) os jobs: qualidade, portao-permissoes, portao-financeiro, portao-migracao, portao-contratos,
+# portao-recuperacao, testes, jornadas e imagem. Sem isso o CI avisa, mas não impede o merge.
+# Os portões que comparam com a versão publicada precisam do histórico (fetch-depth: 0) e de GREEN_BASE_REF.
+env:
+  CI: "true"
+
 jobs:
-  verificar:
+  qualidade:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       # A versão do pnpm vem de "packageManager" no package.json.
@@ -22,14 +29,125 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
-      # O PostgreSQL dos testes vem do pacote embedded-postgres: não há serviço externo.
-      - run: pnpm test
       - run: pnpm build
+
+  # Quebra de permissão: matriz de rotas, alcance por perfil, papéis do banco, privacidade.
+  portao-permissoes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm release:portao permissoes
+
+  # Desvio financeiro: cálculo, baixa, estorno, fechamento e valores fixos. Valor que muda em relação à versão publicada
+  # exige autorização de negócio registrada (tests/ouro/autorizacoes.json).
+  portao-financeiro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Versão publicada para comparação
+        run: echo "GREEN_BASE_REF=$(node scripts/base-ref.mjs)" >> "$GITHUB_ENV"
+        env: { EVENT: "${{ github.event_name }}", BASE: "${{ github.base_ref }}", BEFORE: "${{ github.event.before }}", REF: "${{ github.ref_name }}" }
+      - run: pnpm release:portao financeiro "$GREEN_BASE_REF"
+
+  # Migração incompatível: regras contra a versão publicada, falha controlada, atualização com dados e esquema.
+  portao-migracao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Versão publicada para comparação
+        run: echo "GREEN_BASE_REF=$(node scripts/base-ref.mjs)" >> "$GITHUB_ENV"
+        env: { EVENT: "${{ github.event_name }}", BASE: "${{ github.base_ref }}", BEFORE: "${{ github.event.before }}", REF: "${{ github.ref_name }}" }
+      - run: pnpm release:portao migracao "$GREEN_BASE_REF"
+
+  # Contratos antigos e novos: rotas, campos, tipos e permissões de cada rota.
+  portao-contratos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Versão publicada para comparação
+        run: echo "GREEN_BASE_REF=$(node scripts/base-ref.mjs)" >> "$GITHUB_ENV"
+        env: { EVENT: "${{ github.event_name }}", BASE: "${{ github.base_ref }}", BEFORE: "${{ github.event.before }}", REF: "${{ github.ref_name }}" }
+      - run: pnpm release:portao contratos "$GREEN_BASE_REF"
+
+  portao-recuperacao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm release:portao recuperacao
+      - run: pnpm ensaio:recuperacao
+
+  # O PostgreSQL dos testes vem do pacote embedded-postgres: não há serviço externo.
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+
+  # Jornadas no navegador, divididas em quatro partes para caber no tempo.
+  jornadas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm e2e
+      - run: pnpm e2e --shard=${{ matrix.parte }}/4
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: telas-que-falharam
+          name: telas-que-falharam-${{ matrix.parte }}
           path: test-results
           retention-days: 7
+
+  # A imagem: inspeção do Dockerfile, construção, contêineres separados para web e worker em ambiente limpo.
+  imagem:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm release:portao imagem
+      - run: pnpm ensaio:imagem
