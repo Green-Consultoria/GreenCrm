@@ -76,9 +76,11 @@ Prova: seis portões OK contra HEAD; seis quebras deliberadas barradas (e revert
 independentes; vitest completo 632 aprovados e 2 pulados por desenho (só rodam nos portões, com a referência). Parte 1 commitada
 em 143b701. Não há Docker nesta máquina: a imagem nunca foi construída (`pnpm ensaio:imagem` sai com 3 sem Docker) e os jobs do
 CI nunca rodaram; tornar os jobs obrigatórios e definir quem aprova quebra são itens de homologação.
-Próxima ação: roteiros G44–G49 (só preparar: ambiente isolado, Meta de teste, ensaio de migração, piloto, corte e retorno,
-acompanhamento), separando o que bloqueia homologação do que bloqueia produção. Depois, relatório final: suíte do navegador em
-partes, node conferir.mjs, README e instruções de demonstração.
+G43 commitado em a367915. Roteiros G44–G49 preparados (docs/HOMOLOGACAO.md): o que bloqueia homologação e produção por ID, contas
+de teste, passos com comando, evidência e aceite; scripts ensaiados localmente: `pnpm homologacao:cenario` e `pnpm homologacao:acesso`
+(tests/integration/g44-homologacao.test.ts, 7) e `pnpm meta:evento` (g45-evento-teste, 6). G44–G49 seguem `bloqueado` (ambiente,
+contas e autorização) e nenhum foi validado. G50–G53 não foram iniciados.
+Próxima ação: relatório final: suíte completa e do navegador em partes, node conferir.mjs, README e instruções de demonstração.
 
 ## Decisões reversíveis da fase 3
 1. Alcance por domínio (carteira, vendas, financeiro): nenhum, próprios, equipes gerenciadas, todos. Cargo,

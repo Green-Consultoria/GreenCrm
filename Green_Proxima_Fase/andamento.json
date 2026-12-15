@@ -349,7 +349,7 @@
     "nome": "Ambiente isolado",
     "estado": "bloqueado",
     "evidencia": "",
-    "proxima_acao": "Depende de ambientes e decisões fora desta máquina."
+    "proxima_acao": "Bloqueado por ambiente: projeto Supabase e Railway de homologação, contas de teste, domínio e quem opera. Preparado localmente (não executado fora desta máquina): roteiro em docs/HOMOLOGACAO.md, pnpm homologacao:cenario e pnpm homologacao:acesso (tests/integration/g44-homologacao.test.ts), pnpm deploy:check, pnpm ensaio:producao, pnpm ensaio:imagem."
   },
   {
     "id": "G45",
@@ -357,7 +357,7 @@
     "nome": "Meta de teste",
     "estado": "bloqueado",
     "evidencia": "",
-    "proxima_acao": "Depende de ambientes e decisões fora desta máquina."
+    "proxima_acao": "Bloqueado por app e página de teste da Meta e token de página de teste (G44 antes). Preparado: roteiro em docs/HOMOLOGACAO.md e pnpm meta:evento (reenvio assinado, recusa produção; tests/integration/g45-evento-teste.test.ts: uma entrega e uma repetição, um evento). O callback de produção não pode ser tocado."
   },
   {
     "id": "G46",
@@ -365,7 +365,7 @@
     "nome": "Ensaio de migração",
     "estado": "bloqueado",
     "evidencia": "",
-    "proxima_acao": "Depende de ambientes e decisões fora desta máquina."
+    "proxima_acao": "Bloqueado por cópia protegida e autorizada da base antiga e pela chave do sistema antigo. Preparado: roteiro em docs/HOMOLOGACAO.md, docs/MIGRACAO.md, pnpm legacy:sample e legacy:import --ensaio, pnpm ensaio:recuperacao. Sem dado real nesta máquina."
   },
   {
     "id": "G47",
@@ -373,7 +373,7 @@
     "nome": "Piloto assistido",
     "estado": "bloqueado",
     "evidencia": "",
-    "proxima_acao": "Depende de ambientes e decisões fora desta máquina."
+    "proxima_acao": "Bloqueado até G44 a G46 e por participantes e horário. Preparado: roteiros por papel e quadro de registro em docs/HOMOLOGACAO.md; contas de teste do cenário artificial."
   },
   {
     "id": "G48",
@@ -381,7 +381,7 @@
     "nome": "Corte e retorno",
     "estado": "bloqueado",
     "evidencia": "",
-    "proxima_acao": "Depende de ambientes e decisões fora desta máquina."
+    "proxima_acao": "Bloqueado até G47 e por aprovação escrita da virada, janela e plantão. Preparado: roteiro em docs/HOMOLOGACAO.md, docs/RECUPERACAO.md, pnpm release:conferir. O ensaio de retorno ao legado precisa do ambiente de homologação."
   },
   {
     "id": "G49",
@@ -389,7 +389,7 @@
     "nome": "Acompanhamento",
     "estado": "bloqueado",
     "evidencia": "",
-    "proxima_acao": "Depende de ambientes e decisões fora desta máquina."
+    "proxima_acao": "Bloqueado até o corte. Preparado: roteiro de revisões em 2 h, 24 h, 72 h e uma semana em docs/HOMOLOGACAO.md, painel da fila (G40) e /health/worker; dono de suporte, incidente e plantão a nomear."
   },
   {
     "id": "G50",
