@@ -1,5 +1,19 @@
 # Retomada
 
+## Preparação Supabase e execução do sistema (2026-12-21)
+
+O servidor MCP global `supabase` foi adicionado e autenticado via OAuth. `codex mcp list` confirma o servidor habilitado. O OAuth concedeu ao Codex leitura e gravação em todos os projetos atuais e futuros de Green Consultoria, escopo que o usuário aprovou. As skills Supabase e Postgres Best Practices estão instaladas em `.agents/skills/`.
+
+No projeto `hmmnyksysgjihjqceoty`, as 21 migrações locais foram aplicadas e os 21 checksums conferem. Os logins `green_web` e `green_queue` foram criados com senhas aleatórias, mantidas em `.env.green-web` e `.env.green-worker` (ignorados pelo Git). Ambos conectaram via TLS com o fuso e `search_path` esperados. Catálogos não financeiros semeados: 13 status, 8 origens, 6 operadoras e 13 planos. Regras e valores de comissão ficaram vazios por dependerem de aceite de negócio.
+
+O `pnpm deploy:check` passou em TLS, privilégios mínimos, migrações, RLS das tabelas do CRM, isolamento de `anon`/`authenticated`, cofre, consistência e JWKS. A única falha foi não haver administrador em `auth.users`/`green.profiles`; falta a conta escolhida e seu UUID. A integração Meta não está configurada (opcional).
+
+O schema `green` tem RLS em todas as tabelas e os papéis `anon` e `authenticated` não têm USAGE nem SELECT. O MCP sinalizou RLS desligado somente em `green_migrations.applied`; a tabela está em schema privado e sem acesso público. Não apliquei a recomendação, pois RLS sem política bloquearia as leituras dos papéis de runtime. O advisor também listou `public.rls_auto_enable()` como SECURITY DEFINER; a inspeção confirmou que é o event trigger `ensure_rls`, com `search_path=pg_catalog`.
+
+**Próxima ação:** a conta escolhida é `tiagowilly2003@gmail.com`, mas `auth.users` ainda estava vazio na última conferência. O usuário deve criar essa conta em Supabase → Authentication → Users e enviar somente o UUID; então vincular como administrador inicial e repetir `pnpm deploy:check`. Nenhuma senha da conta Auth foi gravada em arquivo. Nenhuma publicação/deploy foi executado.
+
+**Arquivos tocados:** `progresso/ESTADO.md`; instalação local em `.agents/skills/` e `skills-lock.json`; envs locais ignorados pelo Git.
+
 ## Fase 3 (2026-12-14): plano de produto em Green_Proxima_Fase/
 Estados por item: Green_Proxima_Fase/andamento.json. Evidências: docs/evolucao/. A migração (224 itens) segue
 como regressão.
