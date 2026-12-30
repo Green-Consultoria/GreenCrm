@@ -41,6 +41,8 @@
   color-scheme: dark;
 }
 :root {
+  /* Verde do triângulo do símbolo da Green Consultoria, igual nos dois temas (é a cor da marca, não da interface). */
+  --mark: #5D8136;
   --line-strong: color-mix(in srgb, var(--ink) 22%, var(--line));
   --hover: color-mix(in srgb, var(--ink) 4%, transparent);
   --tint: color-mix(in srgb, var(--brand) 13%, transparent);
@@ -94,7 +96,7 @@ pre { overflow-wrap: anywhere; white-space: pre-wrap; word-break: break-word; }
 .green-top { align-items: center; display: flex; gap: 12px; height: 76px; justify-content: space-between; }
 .green-brand { align-items: center; color: var(--ink); display: flex; font-size: 25px; font-variation-settings: "wght" 720, "wdth" 82; gap: 9px; letter-spacing: -0.045em; }
 .green-brand:hover { color: var(--ink); text-decoration: none; }
-.green-logo { color: var(--brand); flex: none; height: 30px; width: 30px; }
+.green-logo { color: var(--ink); flex: none; height: 30px; width: 30px; }
 .green-top-actions { align-items: center; display: flex; gap: 6px; position: relative; }
 .green-search-btn { align-items: center; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); background: color-mix(in srgb, var(--surface) 70%, transparent); border: 1px solid var(--line); border-radius: 999px; color: var(--ink-2); display: flex; gap: 10px; height: 44px; padding: 0 8px 0 14px; transition: border-color 0.2s; }
 .green-search-btn:hover { border-color: color-mix(in srgb, var(--brand) 45%, var(--line)); }
