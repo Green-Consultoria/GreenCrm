@@ -1,5 +1,25 @@
 # Retomada
 
+## Pendências do Cloud: login em produção (2026-12-30, em curso)
+
+Lista em `progresso/PENDENCIAS_CLOUD.md`. Diagnóstico do "Entrar não faz nada" em crm.greenconsultoria.com.br:
+1. Railway web → banco: a conexão direta é só IPv6 (`ENETUNREACH`). O Codex trocou o `DATABASE_URL` do web para o pool
+   de sessões `aws-2-us-east-1.pooler.supabase.com:5432` (usuário `green_web.<ref>`), mas não definiu `DATABASE_CA`: o TLS
+   falha. Localmente funciona porque o Windows tem `NODE_EXTRA_CA_CERTS` apontando para o `prod-ca-2021.crt` do Supabase.
+   Ensaio nas condições do Railway (pool, `DATABASE_CA` em uma linha, sem `NODE_EXTRA_CA_CERTS`): `pnpm deploy:check` sem
+   falhas, web e worker. Falta o usuário colar `DATABASE_CA` no web e no worker (e o URL do pool no worker).
+2. Perfil 1 (admin) apontava para a conta Auth apagada `7b3d7f63-…`; religado em 2026-12-30 à conta atual `04450cf0-…`
+   (UPDATE condicionado ao valor antigo, 1 linha). Desfazer: trocar os UUIDs.
+3. Tela: quando o Supabase aceita a senha e o `/me` falha, a mensagem não aparece (Login copia o erro só ao montar).
+   `ENETUNREACH` e erros de certificado viram 500 "Erro interno." em vez de 503 claro (é o "erro interno" da tela de reset).
+Feito localmente: bf985af (login e 503 de rede/TLS) e 2295d61 (símbolo da Green, docs/marca/). Roteiro dos painéis em
+docs/ATIVACAO-PRODUCAO.md. Token de verificação da Meta gerado em `.env.green-web`.
+Provas: vitest completo 649 aprovados e 2 pulados (63 arquivos); g41-operacao 18/18; J01 14/14 (os casos novos falham
+com o código antigo); reg-responsivo 4/4 claro e 4/4 escuro; lint e typecheck limpos; deploy:check em condições do Railway sem falhas.
+Produção (leitura): /health 503, webhook 503 "not configured", /health/worker 503.
+**Próxima ação:** o usuário aplica as seções 1 e 2 de ATIVACAO-PRODUCAO.md. Depois: `curl /health`, login e troca de senha.
+Meta depende dos dados da seção 3. Não testado: a tela de nova senha contra o Supabase real (o e2e roda em modo local).
+
 ## Preparação Supabase e execução do sistema (2026-12-21)
 
 O servidor MCP global `supabase` foi adicionado e autenticado via OAuth. `codex mcp list` confirma o servidor habilitado. O OAuth concedeu ao Codex leitura e gravação em todos os projetos atuais e futuros de Green Consultoria, escopo que o usuário aprovou. As skills Supabase e Postgres Best Practices estão instaladas em `.agents/skills/`.
