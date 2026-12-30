@@ -1,7 +1,7 @@
-/** Casca do Green: topo, atalhos no rodapé, menu completo em folha lateral e busca rápida (Ctrl K). */
+/** Casca do Green: topo, menu completo na base (só ícones ou com nomes) e busca rápida (Ctrl K). */
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { Link, NavLink, useLocation, useNavigate } from "react-router";
-import { LayoutGrid, LogOut, Moon, Search, Sun, X, type LucideIcon } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router";
+import { LogOut, Moon, PanelBottomClose, PanelBottomOpen, Search, Sun, type LucideIcon } from "lucide-react";
 import { api, qs } from "./api";
 import { Logo } from "./logo";
 import { rememberedLeadFilters } from "./memory";
@@ -37,24 +37,98 @@ export function Header({ home, canSearch, onSearch, onLogout }: { home: string; 
   );
 }
 
-export function Dock({ items, isActive, menuOpen, menuActive, onMenu, toggle }: {
-  items: NavItem[];
-  isActive: (to: string) => boolean;
-  menuOpen: boolean;
-  menuActive: boolean;
-  onMenu: () => void;
-  toggle: RefObject<HTMLButtonElement | null>;
-}) {
+const NAMES_KEY = "green-menu-nomes";
+// Na tela estreita os nomes tomam meia tela: valem até escolher a página e não ficam guardados.
+const narrow = () => typeof matchMedia === "function" && matchMedia("(max-width: 700px)").matches;
+const savedNames = () => {
+  try {
+    return !narrow() && localStorage.getItem(NAMES_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+
+/** Menu na base: todos os itens que a pessoa abre, agrupados por rotina. Só ícones ou, pelo botão, com os nomes. */
+export function Dock({ groups, isActive }: { groups: NavGroup[]; isActive: (to: string) => boolean }) {
+  const { pathname } = useLocation();
+  const nav = useRef<HTMLElement>(null);
+  const [named, setNamed] = useState(savedNames);
+  const [tip, setTip] = useState<{ label: string; x: number } | null>(null);
+
+  const toggleNames = () => {
+    const next = !named;
+    setNamed(next);
+    setTip(null);
+    if (!narrow()) {
+      try {
+        localStorage.setItem(NAMES_KEY, next ? "1" : "0");
+      } catch {
+        /* sem armazenamento: vale só nesta visita */
+      }
+    }
+  };
+
+  useEffect(() => {
+    setTip(null);
+    if (narrow()) setNamed(false);
+  }, [pathname]);
+
+  // O conteúdo reserva embaixo a altura do menu, com ou sem nomes; a fileira que não cabe esmaece nas pontas.
+  useEffect(() => {
+    if (typeof ResizeObserver === "undefined") return;
+    const node = nav.current!;
+    const track = node.firstElementChild as HTMLElement;
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() => {
+      root.style.setProperty("--dock-h", `${Math.ceil(node.getBoundingClientRect().height)}px`);
+      node.classList.toggle("is-scroll", track.scrollWidth > track.clientWidth + 1);
+    });
+    observer.observe(node);
+    observer.observe(track);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--dock-h");
+    };
+  }, []);
+
+  // Na fileira que rola de lado, a página aberta fica à vista.
+  useEffect(() => {
+    nav.current?.querySelector("[aria-current=page]")?.scrollIntoView?.({ block: "nearest", inline: "center" });
+  }, [pathname, named]);
+
+  // Só ícones: o nome aparece por cima ao passar o mouse ou chegar pelo teclado.
+  const show = (label: string) => (event: React.SyntheticEvent<HTMLElement>) => {
+    if (named) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    const frame = nav.current!.getBoundingClientRect();
+    setTip({ label, x: box.left + box.width / 2 - frame.left });
+  };
+  const hide = () => setTip(null);
+
   return (
-    <nav className="green-dock" aria-label="Atalhos">
-      {items.map((item) => (
-        <Link key={item.to} to={item.to} aria-label={item.label} title={item.label} aria-current={isActive(item.to) ? "page" : undefined}>
-          <item.icon size={22} aria-hidden /><span>{item.label}</span>
-        </Link>
-      ))}
-      <button ref={toggle} type="button" aria-label="Abrir menu" title="Menu" aria-expanded={menuOpen} aria-haspopup="dialog" aria-current={menuActive ? "page" : undefined} onClick={onMenu}>
-        <LayoutGrid size={22} aria-hidden /><span>Menu</span>
+    <nav ref={nav} className={`green-dock green-glass${named ? " is-named" : ""}`} aria-label="Menu principal" onPointerLeave={hide}>
+      <div className="green-dock-track" onScroll={hide}>
+        {groups.map((group) => (
+          <section key={group.title} className="green-dock-group" aria-labelledby={`menu-${group.title}`}>
+            <h2 className="green-dock-title" id={`menu-${group.title}`}>{group.title}</h2>
+            <ul>
+              {group.items.map((item) => (
+                <li key={item.to}>
+                  <Link to={item.to} aria-current={isActive(item.to) ? "page" : undefined}
+                    onPointerEnter={show(item.label)} onFocus={(event) => event.currentTarget.matches(":focus-visible") && show(item.label)(event)} onBlur={hide}>
+                    <item.icon size={20} aria-hidden /><span>{item.label}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+      <button type="button" className="green-dock-toggle" aria-pressed={named} title={named ? "Mostrar só os ícones" : "Mostrar os nomes"} onClick={toggleNames}>
+        {named ? <PanelBottomClose size={20} aria-hidden /> : <PanelBottomOpen size={20} aria-hidden />}
+        <span>Mostrar nomes</span>
       </button>
+      {tip && <span className="green-dock-tip" style={{ left: tip.x }} aria-hidden="true">{tip.label}</span>}
     </nav>
   );
 }
@@ -77,40 +151,6 @@ function useLayer(layer: RefObject<HTMLElement | null>, onClose: () => void, fir
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
   }, [layer, onClose, first, open]);
-}
-
-/** Fica sempre na página (oculto quando fechado): quem lê a página vê os itens que a pessoa pode abrir. */
-export function MenuSheet({ groups, isActive, open, onClose }: { groups: NavGroup[]; isActive: (to: string) => boolean; open: boolean; onClose: () => void }) {
-  const panel = useRef<HTMLElement>(null);
-  useLayer(panel, onClose, "nav a", open);
-  return (
-    <div className="green-layer" hidden={!open}>
-      <div className="green-scrim" aria-hidden="true" onClick={onClose} />
-      <aside ref={panel} className="green-sheet" role="dialog" aria-modal="true" aria-label="Menu">
-        <div className="green-handle" aria-hidden="true" />
-        <div className="green-sheet-head">
-          <span className="green-sheet-title">Menu</span>
-          <button type="button" className="green-icon-btn" aria-label="Fechar menu" onClick={onClose}><X size={20} aria-hidden /></button>
-        </div>
-        <nav aria-label="Menu principal">
-          {groups.map((group) => (
-            <section key={group.title} className="green-nav-group">
-              <h2 className="green-nav-title" id={`menu-${group.title}`}>{group.title}</h2>
-              <ul aria-labelledby={`menu-${group.title}`}>
-                {group.items.map((item) => (
-                  <li key={item.to}>
-                    <NavLink to={item.to} end={item.to === "/green_crm"} className={isActive(item.to) ? "active" : ""} onClick={onClose}>
-                      <item.icon size={18} aria-hidden /><span>{item.label}</span>
-                    </NavLink>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-        </nav>
-      </aside>
-    </div>
-  );
 }
 
 interface Hit { id: number; client_name: string; client_code: string | null; lead_code: string | null; owner_name: string | null }

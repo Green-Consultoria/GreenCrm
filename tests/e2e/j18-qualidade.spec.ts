@@ -54,9 +54,7 @@ test("abas, ordenação, filtros rápidos e colunas pelo teclado", async ({ page
   await expect(history).toHaveAttribute("aria-selected", "true");
   await expect(page).toHaveURL(/aba=history/);
 
-  // Menu: o item de navegação abre pela tecla (no celular, depois de abrir a gaveta).
-  const toggle = page.getByRole("button", { name: "Abrir menu" });
-  if (await toggle.isVisible()) await press(toggle);
+  // Menu da base: o item de navegação abre pela tecla, nas duas larguras.
   await press(mainMenu(page).getByRole("link", { name: "Leads", exact: true }));
   await expect(page.getByRole("heading", { name: "Clientes / Capa comercial" })).toBeVisible();
 

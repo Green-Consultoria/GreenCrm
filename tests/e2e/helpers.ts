@@ -24,9 +24,8 @@ export async function drag(page: Page, source: Locator, target: Locator) {
 
 export const mainMenu = (page: Page) => page.getByRole("navigation", { name: "Menu principal", includeHidden: true });
 
+/** Todos os itens ficam no menu da base; no celular a fileira rola até o item. */
 export async function goTo(page: Page, label: string) {
-  const toggle = page.getByRole("button", { name: "Abrir menu" });
-  if (await toggle.isVisible()) await toggle.click();
   await mainMenu(page).getByRole("link", { name: label, exact: true }).click();
 }
 

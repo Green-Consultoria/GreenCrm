@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router";
 import { ChartColumn, ClipboardCheck, ClipboardList, DollarSign, FileText, Inbox, Lock, Megaphone, RefreshCw, Settings, Share2, UserCog, ShoppingCart, SlidersHorizontal, SquareCheck, SquareKanban, TriangleAlert, Users } from "lucide-react";
 import { useSession } from "./session";
-import { CommandPalette, Dock, Header, MenuSheet, type NavItem } from "./shell";
+import { CommandPalette, Dock, Header, type NavItem } from "./shell";
 import { AdsPage, RoiPage } from "./pages/ads";
 import { ClosingPage } from "./pages/closing";
 import { CommissionsPage } from "./pages/commissions";
@@ -27,9 +27,6 @@ import { TasksPage } from "./pages/tasks";
 
 type Item = NavItem & { show?: boolean };
 
-/** Atalhos do rodapé: os quatro primeiros desta lista que a pessoa abre. O resto fica no menu. */
-const DOCK = ["/green_crm/my_day", "/green_crm/leads", "/green_crm/kanban", "/green_crm/sales", "/green_crm/commissions", "/green_meta_leads", "/usuarios"];
-
 const watchConnection = (changed: () => void) => {
   window.addEventListener("online", changed);
   window.addEventListener("offline", changed);
@@ -43,19 +40,12 @@ const NoAccess = () => <div className="alert alert-warning" role="alert">Seu usu
 
 export function App() {
   const { me, entered, logout } = useSession();
-  const [menu, setMenu] = useState(false);
   const [search, setSearch] = useState(false);
   const online = useSyncExternalStore(watchConnection, () => navigator.onLine);
-  const toggle = useRef<HTMLButtonElement>(null);
   const content = useRef<HTMLElement>(null);
-  const closeMenu = () => {
-    setMenu(false);
-    toggle.current?.focus();
-  };
   const location = useLocation();
-  // Mudou de página: menu e busca saem da frente.
+  // Mudou de página: a busca sai da frente.
   useEffect(() => {
-    setMenu(false);
     setSearch(false);
   }, [location.pathname]);
 
@@ -105,17 +95,12 @@ export function App() {
     (to.endsWith("/quotes") && location.pathname.startsWith("/green_crm/quote/")) ||
     (to.endsWith("/commission_grades") && location.pathname.startsWith("/green_crm/commission_grade"));
 
-  const visible = groups.flatMap((group) => group.items);
-  const dock = DOCK.map((to) => visible.find((item) => item.to === to)).filter((item): item is NavItem => !!item).slice(0, 4);
-  const menuActive = visible.some((item) => active(item.to)) && !dock.some((item) => active(item.to));
-
   // Ctrl K (ou "/" fora de um campo) abre a busca rápida.
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       const typing = /INPUT|TEXTAREA|SELECT/.test((document.activeElement as HTMLElement | null)?.tagName ?? "") || (document.activeElement as HTMLElement | null)?.isContentEditable;
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setMenu(false);
         setSearch((value) => !value);
       } else if (event.key === "/" && !typing && ![...document.querySelectorAll("[role=dialog]")].some((layer) => layer.getClientRects().length)) {
         event.preventDefault();
@@ -171,8 +156,7 @@ export function App() {
           </Routes>
           )}
       </main>
-      <Dock items={dock} isActive={active} menuOpen={menu} menuActive={menuActive} toggle={toggle} onMenu={() => { setSearch(false); setMenu(true); }} />
-      <MenuSheet groups={groups} isActive={active} open={menu} onClose={closeMenu} />
+      <Dock groups={groups} isActive={active} />
       {search && <CommandPalette groups={groups} canSearch={me.abilities.viewCrm} onClose={() => setSearch(false)} onLogout={logout} />}
     </div>
   );

@@ -29,6 +29,7 @@
     "ouro:atualizar": "node scripts/release.mjs atualizar ouro",
     "ensaio:imagem": "tsx scripts/ensaio-imagem.ts",
     "meta:evento": "tsx scripts/meta-evento-teste.ts",
+    "meta:conferir": "tsx scripts/meta-conferir.ts",
     "homologacao:cenario": "tsx scripts/homologacao-cenario.ts",
     "homologacao:acesso": "tsx scripts/homologacao-acesso.ts",
     "ensaio:producao": "tsx scripts/ensaio-producao.ts",

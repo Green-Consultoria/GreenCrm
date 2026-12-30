@@ -68,6 +68,25 @@ No painel da Meta (na janela autorizada da virada): Webhooks → objeto **Page**
 `leadgen`. Em seguida, assine a página no app (`POST /<page-id>/subscribed_apps?subscribed_fields=leadgen` com o token
 da página).
 
+**Antes de colar no Railway, confira os dados (só leitura, nada é gravado na Meta nem no CRM):** preencha em
+`.env.green-web` (ignorado pelo Git) `META_APP_ID`, `META_APP_SECRET`, `META_PAGE_ID` e `META_PAGE_ACCESS_TOKEN`, e rode
+
+```
+pnpm meta:conferir --env .env.green-web
+```
+
+Ele diz, sem mostrar token nem segredo: se o token é **da página** certa (e não o do usuário), de qual app ele saiu (tem
+de ser o mesmo do `META_APP_SECRET`, senão a assinatura dos avisos não bate), se vence, quais permissões faltam, se o app
+já está assinado em `leadgen` na página e quais formulários de Lead Ads existem, com os IDs para Configurações. Sai com
+código 1 se houver falha. `META_APP_ID` só serve a este script; o Railway não precisa dele. Se o app tiver ligado
+"Exigir prova do segredo do app" (appsecret_proof), desligue: o worker não envia a prova.
+
+Depois de colar no Railway e o deploy terminar, o mesmo comando faz o aperto de mão do webhook como a Meta fará:
+
+```
+pnpm meta:conferir --env .env.green-web --webhook https://crm.greenconsultoria.com.br/green_meta_leads/webhook
+```
+
 Conferência, na ordem:
 1. `curl "https://crm.greenconsultoria.com.br/green_meta_leads/webhook?hub.mode=subscribe&hub.verify_token=<token>&hub.challenge=123"` responde `123`. Hoje responde `503 Webhook is not configured`.
 2. `curl https://crm.greenconsultoria.com.br/health/worker` responde `{"status":"ok",...}`. Hoje responde `503`.

@@ -48,27 +48,46 @@ test("menu por rotina, busca de cliente e volta à mesma página da lista", asyn
   await createLead(request, `Sozinho ${info.project.name}`);
 
   await login(page);
-  // Atalhos no rodapé: os quatro primeiros que a pessoa abre; o resto fica no menu.
-  await expect(page.getByRole("navigation", { name: "Atalhos" }).getByRole("link")).toHaveText(["Meu dia", "Leads", "Funil / Kanban", "Vendas"]);
-  await expect(page.getByRole("navigation", { name: "Atalhos" }).getByRole("link", { name: "Meu dia" })).toHaveAttribute("aria-current", "page");
-  // O rótulo mais comprido (Funil / Kanban) ainda deixa o rodapé inteiro na tela, no celular também.
-  await page.goto("/green_crm/kanban");
-  const dock = page.getByRole("navigation", { name: "Atalhos" });
-  await expect(dock.getByRole("link", { name: "Funil / Kanban" })).toHaveAttribute("aria-current", "page");
-  const box = (await dock.boundingBox())!;
-  expect(box.x).toBeGreaterThanOrEqual(0);
-  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
-  await page.goto("/green_crm/my_day");
-  await page.getByRole("button", { name: "Abrir menu" }).click();
-  await expect(page.getByRole("button", { name: "Abrir menu" })).toHaveAttribute("aria-expanded", "true");
-  await expect(mainMenu(page).getByRole("heading")).toHaveText(["Rotina", "Negócios", "Financeiro", "Marketing", "Gestão e sistema"]);
+  // Menu na base: todos os itens, por rotina, sem botão que abra outro menu.
+  const dock = mainMenu(page);
+  await expect(page.getByRole("button", { name: "Abrir menu" })).toHaveCount(0);
+  await expect(dock.getByRole("heading")).toHaveText(["Rotina", "Negócios", "Financeiro", "Marketing", "Gestão e sistema"]);
+  await expect(dock.getByRole("link")).toHaveCount(18);
+  await expect(dock.getByRole("link", { name: "Meu dia" })).toHaveAttribute("aria-current", "page");
+  // Só ícones: os nomes não aparecem, e o menu inteiro fica dentro da tela (no celular a fileira rola).
+  const names = page.getByRole("button", { name: "Mostrar nomes" });
+  await expect(names).toHaveAttribute("aria-pressed", "false");
+  await expect(dock.getByText("Leads", { exact: true })).toHaveCSS("position", "absolute");
+  const inside = async () => {
+    const box = (await dock.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  };
+  await inside();
+  // O último item alcança-se pela fileira e marca a página.
+  await dock.getByRole("link", { name: "Usuários e permissões" }).click();
+  await expect(page).toHaveURL(/\/usuarios$/);
+  await expect(dock.getByRole("link", { name: "Usuários e permissões" })).toHaveAttribute("aria-current", "page");
+  await expect(dock.getByRole("link", { name: "Usuários e permissões" })).toBeInViewport();
   await capture(page, info, "11-menu");
-  // Com o menu aberto o último item continua ao alcance (a folha rola) e Esc devolve o foco ao botão.
-  await mainMenu(page).getByRole("link", { name: "Usuários e permissões" }).scrollIntoViewIfNeeded();
-  await expect(mainMenu(page).getByRole("link", { name: "Usuários e permissões" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "Abrir menu" })).toHaveAttribute("aria-expanded", "false");
-  await expect(page.getByRole("button", { name: "Abrir menu" })).toBeFocused();
+
+  // Com nomes: aparecem os títulos e os nomes; o conteúdo reserva a altura do menu e o fim da página não fica coberto.
+  await names.click();
+  await expect(names).toHaveAttribute("aria-pressed", "true");
+  await expect(dock.getByText("Leads", { exact: true })).toBeVisible();
+  await expect(dock.getByRole("heading", { name: "Financeiro" })).toBeVisible();
+  await inside();
+  await capture(page, info, "11-menu-nomes");
+  const narrow = page.viewportSize()!.width <= 700;
+  await dock.getByRole("link", { name: "Leads", exact: true }).click();
+  await expect(page).toHaveURL(/\/green_crm\/leads$/);
+  // No celular os nomes valem até escolher a página; na tela larga a escolha fica guardada neste aparelho.
+  await expect(names).toHaveAttribute("aria-pressed", narrow ? "false" : "true");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Mostrar nomes" })).toHaveAttribute("aria-pressed", narrow ? "false" : "true");
+  if (!narrow) await page.getByRole("button", { name: "Mostrar nomes" }).click();
+  await expect(page.getByRole("button", { name: "Mostrar nomes" })).toHaveAttribute("aria-pressed", "false");
+  await page.goto("/green_crm/my_day");
 
   await goTo(page, "Leads");
   await page.getByRole("searchbox", { name: "Buscar clientes" }).fill(tag);

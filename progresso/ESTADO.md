@@ -1,6 +1,24 @@
 # Retomada
 
-## Pendências do Cloud: login em produção (2026-12-30, em curso)
+## Menu na base e preparação da Meta (2026-12-30, em curso)
+
+Login em produção confirmado pelo usuário (DATABASE_CA colado no Railway). Pedido novo: tirar o botão "Menu" que abre a
+folha lateral; todos os itens no dock da base, em modo só ícones e modo expandido com nomes (botão para alternar,
+lembrado); vidro ("liquid glass") no dock e no topo; fundo de curvas de nível melhorado. Depois: preparar a conexão
+com os leads do Facebook.
+Feito: `Dock` (apps/web/src/shell.tsx) com todos os grupos, nav "Menu principal", botão "Mostrar nomes" (aria-pressed,
+guardado em localStorage `green-menu-nomes` só na tela larga; até 700 px vale até a próxima página), balão com o nome
+no modo ícones, `--dock-h` reservando o espaço embaixo. `MenuSheet` e o botão "Abrir menu" removidos. `.green-glass` e
+brilhos `.green-aurora` (parados, sem filter: blur) em theme.css; contour.tsx com dois morros, traço em degradê e
+pausa com janela aberta (com brilho animado e blur o e2e do desktop estourava 60 s). Meta: `pnpm meta:conferir`
+(scripts/meta-conferir.ts, só leitura) + tests/unit/meta-conferir.test.ts; roteiro em docs/ATIVACAO-PRODUCAO.md §3;
+linha `META_APP_ID=` vazia em `.env.green-web`.
+Provas: typecheck e lint limpos; meta-conferir 5/5; e2e j15/j18/j20/reg-responsivo claro 20 ok + 2 desktop por tempo
+na rodada paralela (isolados passam: 3,8 s e 52 s); repetida a rodada clara completa: 23 ok, 1 pulado (9,8 min);
+reg-responsivo escuro 4/4.
+**Próxima ação:** Meta espera App ID, App Secret, Page ID e token da página; então `pnpm meta:conferir --env .env.green-web`.
+
+## Pendências do Cloud: login em produção (2026-12-30, resolvido no painel pelo usuário)
 
 Lista em `progresso/PENDENCIAS_CLOUD.md`. Diagnóstico do "Entrar não faz nada" em crm.greenconsultoria.com.br:
 1. Railway web → banco: a conexão direta é só IPv6 (`ENETUNREACH`). O Codex trocou o `DATABASE_URL` do web para o pool
