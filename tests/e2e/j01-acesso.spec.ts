@@ -63,6 +63,41 @@ test("J01 · conta inativa não entra", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible();
 });
 
+test("J01 · senha aceita mas o CRM recusa ou está sem banco: o formulário mostra o motivo, em vez de não fazer nada", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible();
+  // Só a carga da pessoa (/me) falha: o passo da senha passou, como no Supabase com o banco do CRM fora do alcance.
+  const failMe = (status: number, body: object) =>
+    page.route("**/api/me", (route) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) }));
+  await failMe(503, { success: false, code: "database_unavailable", message: "O banco de dados está indisponível no momento. Tente de novo em instantes." });
+  await page.getByLabel("E-mail").fill("admin@example.test");
+  await page.getByLabel("Senha").fill(E2E.password);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("alert")).toHaveText("O banco de dados está indisponível no momento. Tente de novo em instantes.");
+  await expect(page.getByRole("button", { name: "Entrar" })).toBeEnabled();
+
+  await page.unroute("**/api/me");
+  await failMe(403, { success: false, code: "no_access", message: "Acesso não autorizado para este usuário." });
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Acesso não autorizado para este usuário.");
+  await expect(page.getByText("A conta pode estar desativada ou sem perfil no Green CRM.")).toBeVisible();
+
+  // Resolvido o problema, o mesmo formulário entra.
+  await page.unroute("**/api/me");
+  await page.getByLabel("Senha").fill(E2E.password);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("button", { name: "Sair" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("J01 · link de senha vencido ou já usado explica o que fazer e limpa o endereço", async ({ page }) => {
+  await page.goto("/#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired");
+  await expect(page.getByRole("alert")).toContainText("O link para definir a senha expirou ou já foi usado.");
+  await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible();
+  expect(new URL(page.url()).hash).toBe("");
+});
+
 test("J01 · sessão revogada bloqueia a próxima operação e volta ao login", async ({ page }, info) => {
   const email = `revogado-${info.project.name}@example.test`;
   await login(page, email);

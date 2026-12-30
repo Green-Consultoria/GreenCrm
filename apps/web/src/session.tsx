@@ -33,6 +33,21 @@ export const useAbilities = () => useSession().me.abilities;
 const KEY = "green.token";
 const EXPIRED = "Sua sessão expirou. Entre novamente para continuar de onde parou.";
 const NO_ACCESS = "Acesso não autorizado para este usuário.";
+const LINK_FAILED = "O link para definir a senha expirou ou já foi usado. Informe o e-mail e use “Esqueci minha senha” para receber outro.";
+
+/**
+ * O Supabase devolve o link vencido ou já usado como erro no endereço (#error_code=… ou ?error_code=…).
+ * Lê uma vez e limpa o endereço; a leitura fica guardada porque o React pode chamar o inicializador duas vezes.
+ */
+let linkFailure: string | undefined;
+function linkError(): string {
+  if (linkFailure !== undefined) return linkFailure;
+  const failed = [window.location.hash.slice(1), window.location.search.slice(1)]
+    .map((part) => new URLSearchParams(part))
+    .some((params) => params.has("error_code") || params.has("error_description"));
+  if (failed) window.history.replaceState(null, "", window.location.pathname);
+  return (linkFailure = failed ? LINK_FAILED : "");
+}
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
@@ -40,6 +55,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   const [status, setStatus] = useState<"loading" | "login" | "recovery" | "ready">("loading");
   const [error, setError] = useState("");
+  // Aviso do link de senha vencido: separado do erro, que o /me sem sessão (401) limpa na carga inicial.
+  const [notice, setNotice] = useState(linkError);
+  // Chegou pelo link de redefinir senha: a tela de nova senha não pode ser trocada pelo /me que responde depois.
+  const recovering = useRef(false);
   const [entered, setEntered] = useState(false);
   const navigate = useNavigate();
 
@@ -66,15 +85,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     reset();
   };
 
-  const load = async () => {
+  /** Carrega a pessoa. Devolve a mensagem da falha (vazia se entrou), para o formulário mostrar logo após o "Entrar". */
+  const load = async (): Promise<string> => {
     try {
-      setMe(await api<Me>("/me"));
+      const next = await api<Me>("/me");
+      if (recovering.current) return "";
+      setMe(next);
       setError("");
+      setNotice("");
       setStatus("ready");
+      return "";
     } catch (e) {
-      if (e instanceof ApiError && e.status !== 401) setError(e.message);
-      else setError("");
+      if (recovering.current) return "";
+      const message = e instanceof Error ? e.message : "Não foi possível concluir a operação.";
+      setError(e instanceof ApiError && e.status !== 401 ? message : "");
       setStatus("login");
+      return message;
     }
   };
 
@@ -128,7 +154,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       onForbidden: () => void recheck(),
     });
     const subscription = supabase?.auth.onAuthStateChange((event) => {
-      if (event === "PASSWORD_RECOVERY") setStatus("recovery");
+      if (event === "PASSWORD_RECOVERY") {
+        recovering.current = true;
+        setStatus("recovery");
+      }
     });
     void load();
     return () => subscription?.data.subscription.unsubscribe();
@@ -144,12 +173,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       </div>
     );
   }
-  if (status === "recovery") return <NewPassword supabase={supabase!} onDone={load} />;
+  if (status === "recovery") {
+    return (
+      <NewPassword
+        supabase={supabase!}
+        onDone={async () => {
+          recovering.current = false;
+          await load();
+        }}
+      />
+    );
+  }
 
   return (
     <Login
       supabase={supabase}
-      initialError={error}
+      initialError={error || notice}
       onSubmit={async (email, password) => {
         if (supabase) {
           const { error: failure } = await supabase.auth.signInWithPassword({ email, password });
@@ -158,7 +197,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           const { token } = await api<{ token: string }>("/auth/local-login", { body: { email, password } });
           sessionStorage.setItem(KEY, token);
         }
-        await load();
+        // A senha passou, mas o CRM pode recusar (sem perfil, conta inativa) ou estar sem banco: a mensagem vai ao formulário.
+        const failure = await load();
+        if (failure) throw new Error(failure);
         setEntered(true);
       }}
     />

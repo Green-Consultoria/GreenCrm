@@ -254,6 +254,24 @@ describe("G41 · banco lento, ocupado ou fora do ar", () => {
     await database.close();
   });
 
+  it("TLS recusado (servidor sem TLS, certificado não reconhecido): login e /me respondem 503 claro, não 500", async () => {
+    // Como no Railway com o pool do Supabase e sem DATABASE_CA: a conexão cai no aperto de mão, não numa consulta.
+    const database = createDatabase({ connectionString: apiUrl(), ssl: true, max: 1 });
+    const app = await appWith(database);
+    const responses = [
+      await app.inject({ method: "POST", url: "/api/auth/local-login", payload: { email: "admin@example.test", password: PASSWORD } }),
+      await request(app, "GET", "/api/me"),
+    ];
+    for (const res of responses) {
+      expect(res.statusCode, res.body).toBe(503);
+      expect(res.json()).toEqual({ success: false, code: "database_unavailable", message: expect.stringContaining("banco de dados está indisponível") });
+      expect(res.body).not.toMatch(/SSL|TLS|certificate|127\.0\.0\.1|api_login|postgres/i);
+    }
+    expect((await app.inject({ method: "GET", url: "/health" })).json()).toEqual({ status: "unavailable" });
+    await app.close();
+    await database.close();
+  });
+
   it("só falha de tempo, trava e conexão vira 503: erro de consulta ou de programa segue como 500 genérico", () => {
     const pg = (code: string, message = "x") => Object.assign(new Error(message), { code });
     expect(databaseFailure(pg("57014", "canceling statement due to statement timeout"), false)?.code).toBe("database_timeout");
@@ -261,6 +279,13 @@ describe("G41 · banco lento, ocupado ou fora do ar", () => {
     for (const error of [pg("ECONNREFUSED"), pg("ECONNRESET"), pg("57P01"), pg("08006"), pg("53300"), new Error("Connection terminated unexpectedly"), new Error("timeout exceeded when trying to connect"), Object.assign(new AggregateError([pg("ECONNREFUSED")]), { code: "" })]) {
       expect(databaseFailure(error, false)?.code, String(error.message)).toBe("database_unavailable");
     }
+    // Rede sem rota (conexão direta do Supabase só em IPv6 vista de um provedor IPv4) e certificado do banco não
+    // reconhecido (DATABASE_CA ausente): é o banco inalcançável, não erro de programa.
+    for (const code of ["ENETUNREACH", "EHOSTUNREACH", "SELF_SIGNED_CERT_IN_CHAIN", "UNABLE_TO_VERIFY_LEAF_SIGNATURE", "UNABLE_TO_GET_ISSUER_CERT_LOCALLY", "DEPTH_ZERO_SELF_SIGNED_CERT", "CERT_HAS_EXPIRED", "ERR_TLS_CERT_ALTNAME_INVALID"]) {
+      expect(databaseFailure(pg(code, "x"), false)?.code, code).toBe("database_unavailable");
+    }
+    expect(databaseFailure(Object.assign(new AggregateError([pg("ENETUNREACH"), pg("ENETUNREACH")]), { code: "" }), false)?.code).toBe("database_unavailable");
+    expect(databaseFailure(new Error("The server does not support SSL connections"), false)?.code).toBe("database_unavailable");
     expect(databaseFailure(pg("42601", "syntax error"), true)).toBeNull();
     expect(databaseFailure(pg("23505"), true)).toBeNull();
     expect(databaseFailure(new TypeError("undefined is not a function"), true)).toBeNull();
