@@ -16,7 +16,22 @@ linha `META_APP_ID=` vazia em `.env.green-web`.
 Provas: typecheck e lint limpos; meta-conferir 5/5; e2e j15/j18/j20/reg-responsivo claro 20 ok + 2 desktop por tempo
 na rodada paralela (isolados passam: 3,8 s e 52 s); repetida a rodada clara completa: 23 ok, 1 pulado (9,8 min);
 reg-responsivo escuro 4/4.
-**Próxima ação:** Meta espera App ID, App Secret, Page ID e token da página; então `pnpm meta:conferir --env .env.green-web`.
+2027-01-01: usuário informou App ID 2390482904823654, Page ID 780375078496146 e formulários 2522142454869526,705714405358912;
+IDs gravados em `.env.green-web` e `.env.green-worker`. App aparece "Não publicado" na Meta. Produção (leitura): /health 200,
+webhook 503 "not configured", /health/worker 503 `worker_never_started`.
+App Secret gravado em `.env.green-web`. Ele passou por chats: o usuário decidiu usá-lo na fase de testes; **redefinir antes do definitivo**.
+App do gestor de tráfego é outro e não deve ser tocado.
+Usuário do sistema `green-crm` criado; token da página 780375078496146 (não vence) gravado nos dois envs; `meta:conferir` sem falhas.
+**Há duas páginas "Green Consultoria":** 780375078496146 (formulários 2522142454869526 e 705714405358912, 0 leads) e 826099060583427
+(formulário 3306306312882818 "[Z] [Form Saúde Atualizado] - 26/05/26", 308 leads; mais três com 0). O CRM aceita uma página só.
+Decisão do usuário: puxar tudo, de todas as páginas e formulários. Feito (D-084): `META_PAGE_ID` com várias páginas,
+token do usuário do sistema trocado pelo de cada página (`withPage`), Form IDs vazio = todos os formulários, recorte por
+`filtering`, janela padrão 90 dias, `meta:conferir` por página. Envs locais com as duas páginas e o token do `green-crm`.
+Os 308 leads disponíveis vão de 2026-10-04 a 2027-01-01, sem ad_id/campanha; cópia em `.tmp/meta-copia/` (dados pessoais, fora do Git).
+Provas (IDs R120–R129): vitest completo em 2 metades, 655 ok, 2 pulados e 1 contrato desatualizado (`page_count`), atualizado e
+repetido ok; e2e j11/j12/j21/paridade/reg-responsivo 27/27 desktop e 27/27 celular; tipos, lint e build ok; `meta:conferir` real sem falhas.
+**Próxima ação:** conta de anúncios para o `green-crm`; publicar o código (push só com autorização); variáveis e worker no Railway;
+webhook e assinatura das páginas; definir se os leads antigos entram no fluxo normal. Só então sincronizar.
 
 ## Pendências do Cloud: login em produção (2026-12-30, resolvido no painel pelo usuário)
 

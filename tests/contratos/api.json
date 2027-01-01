@@ -1363,6 +1363,7 @@
         "app_secret_configured": "boolean",
         "form_ids": "string",
         "graph_version": "string",
+        "page_count": "number",
         "page_id_configured": "boolean",
         "queue": "object",
         "queue_health": "object",

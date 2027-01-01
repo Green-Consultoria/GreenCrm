@@ -1,7 +1,7 @@
 /** Porte de Meta_lead_webhook_queue_service, Meta_lead_sync_service e dos modelos do plugin. */
 import { can, mapMetaLead, META_ID, metaNotes, parseDate, toInt, type MappedLead, type MetaLead, type WebhookEvent } from "@green/domain";
 import { Where, type Database, type Db, type Row } from "../db";
-import { describeGraphFailure, graphGet, graphUrl, MetaGraphError, type MetaEnv } from "../meta-graph";
+import { describeGraphFailure, graphGet, graphUrl, MetaGraphError, withPage, type MetaEnv } from "../meta-graph";
 import { all, shownDate, type ListSql } from "../paging";
 import { getSetting, saveSetting } from "../users";
 import { audit, logChanges } from "./audit";
@@ -91,7 +91,7 @@ export function failEvent(db: Db, event: Row, error: unknown) {
 
 export async function processBatch(database: Database, env: MetaEnv, limit = 10, shouldStop: () => boolean = () => false) {
   const result = { processed: 0, failed: 0 };
-  if (!env.accessToken || !env.pageId) return result;
+  if (!env.accessToken || !env.pageIds.length) return result;
   await releaseStaleLocks(database);
   for (let i = 0; i < Math.max(1, Math.min(50, limit)) && !shouldStop(); i++) {
     const event = await claimNext(database);
@@ -109,11 +109,11 @@ export async function processBatch(database: Database, env: MetaEnv, limit = 10,
 }
 
 export async function ingestWebhookLead(database: Database, env: MetaEnv, event: Row): Promise<string> {
-  if (!env.pageId || event.page_id !== env.pageId) throw new Error("page_not_configured");
+  if (!env.pageIds.includes(event.page_id)) throw new Error("page_not_configured");
   if (!env.accessToken) throw new Error("page_token_not_configured");
   if (!META_ID.test(event.leadgen_id)) throw new Error("invalid_leadgen_id");
 
-  const lead = await graphGet(env, graphUrl(env, [event.leadgen_id], { fields: "id,created_time,field_data,ad_id,form_id" }));
+  const lead = await withPage(env, event.page_id, (page) => graphGet(page, graphUrl(page, [event.leadgen_id], { fields: "id,created_time,field_data,ad_id,form_id" })));
   if (String(lead.id ?? "") !== event.leadgen_id) throw new Error("lead_fetch_mismatch");
   lead.page_id = event.page_id;
   lead.form_id ||= event.form_id ?? undefined;
@@ -242,9 +242,12 @@ export async function processLead(database: Database, lead: MetaLead, userId: nu
 
 // ---- Sincronização manual e reprocessamento ----
 
+/** A Meta só devolve leads dos últimos 90 dias: sem outra escolha, busca tudo o que ela libera. */
+const DEFAULT_SINCE_DAYS = 90;
+
 export async function syncSettings(db: Db) {
   const formIds = (await getSetting(db, "green_meta_form_ids")).trim();
-  return { formIds, forms: formIds.split(",").map((f) => f.trim()).filter(Boolean), sinceDays: toInt(await getSetting(db, "green_meta_since_days")) || 30 };
+  return { formIds, forms: formIds.split(",").map((f) => f.trim()).filter(Boolean), sinceDays: toInt(await getSetting(db, "green_meta_since_days")) || DEFAULT_SINCE_DAYS };
 }
 
 /** G41: quais formulários e quantos dias a sincronização busca definem o que entra no CRM; a mudança fica registrada. */
@@ -252,34 +255,86 @@ export function saveSyncSettings(database: Database, input: Input, userId: numbe
   return database.tx(async (db) => {
     const before = await syncSettings(db);
     const formIds = String(input.green_meta_form_ids ?? "").trim();
-    const sinceDays = toInt(input.green_meta_since_days) || 30;
+    const sinceDays = toInt(input.green_meta_since_days) || DEFAULT_SINCE_DAYS;
     await saveSetting(db, "green_meta_form_ids", formIds);
     await saveSetting(db, "green_meta_since_days", String(sinceDays));
     await logChanges(db, "settings", 0, { form_ids: before.formIds, since_days: before.sinceDays }, { form_ids: formIds, since_days: sinceDays }, userId, "meta_settings_saved");
   });
 }
 
-async function fetchFormLeads(env: MetaEnv, forms: string[], sinceDays: number, onPage: () => Promise<unknown>, maxPages = 100): Promise<MetaLead[]> {
-  if (!env.accessToken) throw new Error("Token de acesso do Facebook (Page Access Token) não configurado.");
-  if (!forms.length) throw new Error("Nenhum Form ID configurado.");
-  const all: MetaLead[] = [];
-  for (const formId of forms) {
-    let url = graphUrl(env, [formId, "leads"], {
-      limit: 100,
-      fields: "id,created_time,field_data,ad_id,ad_name,adset_id,adset_name,campaign_id,campaign_name,form_id,platform",
-      since: Math.floor(Date.now() / 1000) - sinceDays * 86400,
-    });
-    for (let page = 0; url && page < maxPages; page++) {
-      const response = await graphGet(env, url);
-      for (const lead of (Array.isArray(response.data) ? response.data : []) as MetaLead[]) {
-        lead.form_id ||= formId;
-        all.push(lead);
-      }
-      url = String(response.paging?.next ?? "");
+interface FormTarget { id: string; name?: string; pageId?: string }
+
+/** Todos os formulários de Lead Ads de uma página, inclusive os arquivados, que ainda podem ter leads. */
+async function pageForms(env: MetaEnv, pageId: string, onPage: () => Promise<unknown>, maxPages = 50): Promise<FormTarget[]> {
+  const forms: FormTarget[] = [];
+  let url = graphUrl(env, [pageId, "leadgen_forms"], { fields: "id,name", limit: 100 });
+  for (let page = 0; url && page < maxPages; page++) {
+    const response = await graphGet(env, url);
+    for (const form of (Array.isArray(response.data) ? response.data : []) as Row[]) {
+      if (META_ID.test(String(form.id ?? ""))) forms.push({ id: String(form.id), name: form.name ? String(form.name) : undefined, pageId });
+    }
+    url = String(response.paging?.next ?? "");
+    await onPage();
+  }
+  return forms;
+}
+
+async function formLeads(env: MetaEnv, form: FormTarget, sinceDays: number, onPage: () => Promise<unknown>, maxPages = 100): Promise<MetaLead[]> {
+  const leads: MetaLead[] = [];
+  let url = graphUrl(env, [form.id, "leads"], {
+    limit: 100,
+    fields: "id,created_time,field_data,ad_id,ad_name,adset_id,adset_name,campaign_id,campaign_name,form_id,platform",
+    // A Graph ignora "since" nesta consulta; o recorte por data só vale em "filtering" (D-084).
+    filtering: JSON.stringify([{ field: "time_created", operator: "GREATER_THAN", value: Math.floor(Date.now() / 1000) - sinceDays * 86400 }]),
+  });
+  for (let page = 0; url && page < maxPages; page++) {
+    const response = await graphGet(env, url);
+    for (const lead of (Array.isArray(response.data) ? response.data : []) as MetaLead[]) {
+      lead.form_id ||= form.id;
+      lead.form_name ||= form.name;
+      lead.page_id ||= form.pageId;
+      leads.push(lead);
+    }
+    url = String(response.paging?.next ?? "");
+    await onPage();
+  }
+  return leads;
+}
+
+/**
+ * Sem Form IDs configurados, busca todos os formulários de todas as páginas. Uma página ou um formulário recusado não
+ * impede os demais: conta como falha. Se nada pôde ser lido, a primeira recusa encerra a sincronização.
+ */
+async function fetchLeads(env: MetaEnv, forms: string[], sinceDays: number, onPage: () => Promise<unknown>): Promise<{ leads: MetaLead[]; failures: number }> {
+  if (!env.accessToken || !env.pageIds.length) throw new Error("Página ou token do Facebook não configurado.");
+  const leads: MetaLead[] = [];
+  if (forms.length && env.pageIds.length === 1) {
+    for (const id of forms) leads.push(...(await formLeads(env, { id }, sinceDays, onPage)));
+    return { leads, failures: 0 };
+  }
+  const errors: MetaGraphError[] = [];
+  const missing = new Set(forms);
+  let read = 0;
+  const attempt = async (run: () => Promise<void>) => {
+    try {
+      await run();
+      read++;
+    } catch (error) {
+      if (!(error instanceof MetaGraphError)) throw error;
+      errors.push(error);
       await onPage();
     }
+  };
+  for (const pageId of env.pageIds) {
+    let found: FormTarget[] = [];
+    await attempt(() => withPage(env, pageId, async (page) => void (found = await pageForms(page, pageId, onPage))));
+    for (const form of found) {
+      if (forms.length && !missing.delete(form.id)) continue;
+      await attempt(() => withPage(env, pageId, async (page) => void leads.push(...(await formLeads(page, form, sinceDays, onPage)))));
+    }
   }
-  return all;
+  if (!read && errors.length) throw errors[0]!;
+  return { leads, failures: errors.length + missing.size };
 }
 
 // A sincronização manual é pedida pela tela e executada pelo worker, um pedido por vez.
@@ -339,7 +394,8 @@ export async function processSyncQueue(database: Database, env: MetaEnv, shouldS
   let message: string;
   try {
     const { forms, sinceDays } = await syncSettings(database);
-    const leads = await fetchFormLeads(env, forms, sinceDays, alive);
+    const { leads, failures } = await fetchLeads(env, forms, sinceDays, alive);
+    totals.errors += failures;
     await save({ total: leads.length, message: "Gravando os leads no CRM." });
     for (const lead of leads) {
       // Desligamento do worker: devolve o pedido sem gastar tentativa. Repetir um lead não duplica.
@@ -357,7 +413,7 @@ export async function processSyncQueue(database: Database, env: MetaEnv, shouldS
       await save({ ...totals, locked_at: new Date().toISOString() });
     }
     status = totals.errors ? "partial" : "success";
-    message = `processed=${totals.processed} created=${totals.created} updated=${totals.updated} duplicate_updates=${totals.duplicate_updates} errors=${totals.errors}`;
+    message = `processed=${totals.processed} created=${totals.created} updated=${totals.updated} duplicate_updates=${totals.duplicate_updates} errors=${totals.errors}${failures ? ` (formulários ou páginas sem acesso: ${failures})` : ""}`;
   } catch (error) {
     status = "failed";
     message = error instanceof MetaGraphError ? describeGraphFailure(error, env.timeoutMs) : "Falha na sincronização. Verifique a configuração da integração.";

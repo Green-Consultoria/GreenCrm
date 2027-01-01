@@ -1,3 +1,5 @@
+import { metaPageIds } from "@green/domain";
+
 /**
  * Cliente mínimo da Graph API. Os erros levam apenas status HTTP e código da Graph:
  * a URL contém o token de acesso e nunca pode chegar a logs ou ao banco.
@@ -27,7 +29,8 @@ export function describeGraphFailure(error: MetaGraphError, timeoutMs: number): 
 }
 
 export interface MetaEnv {
-  pageId: string;
+  pageIds: string[];
+  /** Com uma página, o token dela; com várias, o do usuário do sistema, trocado pelo de cada página em pageEnv. */
   accessToken: string;
   /** Padrão do plugin; conferir na Meta antes da homologação. */
   graphVersion: string;
@@ -43,7 +46,7 @@ const timeout = (value: string | undefined) => {
 };
 
 export const metaEnv = (env: Record<string, string | undefined>): MetaEnv => ({
-  pageId: (env.META_PAGE_ID ?? "").trim(),
+  pageIds: metaPageIds(env.META_PAGE_ID),
   accessToken: (env.META_PAGE_ACCESS_TOKEN ?? "").trim(),
   graphVersion: (env.META_GRAPH_API_VERSION ?? "").trim() || "v27.0",
   graphBaseUrl: (env.META_GRAPH_BASE_URL ?? "").trim().replace(/\/+$/, "") || "https://graph.facebook.com",
@@ -80,4 +83,29 @@ export async function graphGet(env: MetaEnv, url: string, timeoutMs = env.timeou
     throw new MetaGraphError(status || null, Number.isFinite(code) ? code : null);
   }
   return json;
+}
+
+const pageTokens = new WeakMap<MetaEnv, Map<string, string>>();
+
+/**
+ * Executa com o token da página. Com uma página só, o token configurado já é o dela. Com várias, ele é trocado pelo de
+ * cada página, guardado só na memória do processo e esquecido se a Meta o recusar.
+ */
+export async function withPage<T>(env: MetaEnv, pageId: string, run: (page: MetaEnv) => Promise<T>): Promise<T> {
+  if (env.pageIds.length < 2) return run(env);
+  const tokens = pageTokens.get(env) ?? new Map<string, string>();
+  pageTokens.set(env, tokens);
+  let accessToken = tokens.get(pageId);
+  if (!accessToken) {
+    const page = await graphGet(env, graphUrl(env, [pageId], { fields: "id,access_token" }));
+    if (String(page.id ?? "") !== pageId || typeof page.access_token !== "string" || !page.access_token) throw new MetaGraphError();
+    accessToken = page.access_token as string;
+    tokens.set(pageId, accessToken);
+  }
+  try {
+    return await run({ ...env, accessToken });
+  } catch (error) {
+    if (error instanceof MetaGraphError && error.graphCode === 190) tokens.delete(pageId);
+    throw error;
+  }
 }

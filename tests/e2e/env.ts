@@ -1,6 +1,7 @@
 export const E2E = {
-  port: 4173,
-  pgPort: 54330,
+  // E2E_PORT, E2E_PG_PORT e E2E_SEM_BUILD permitem rodar os dois tamanhos de tela ao mesmo tempo.
+  port: Number(process.env.E2E_PORT) || 4173,
+  pgPort: Number(process.env.E2E_PG_PORT) || 54330,
   database: "green_e2e",
   password: "senha-de-teste-123",
   // Um formulário sintético por tamanho de tela: o banco é o mesmo nas duas execuções.

@@ -2,7 +2,7 @@ import { execSync, spawn } from "node:child_process";
 
 export default async function globalSetup() {
   execSync("node scripts/baixar-fonte.mjs", { stdio: "inherit" });
-  execSync("npx vite build apps/web", { stdio: "inherit" });
+  if (!process.env.E2E_SEM_BUILD) execSync("npx vite build apps/web", { stdio: "inherit" });
   const child = spawn(process.execPath, ["--import", "tsx", "tests/e2e/server.ts"], { stdio: ["pipe", "pipe", "inherit"] });
   await new Promise<void>((ready, fail) => {
     const timer = setTimeout(() => fail(new Error("Servidor de testes não respondeu em 120s.")), 120_000);

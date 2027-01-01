@@ -43,7 +43,7 @@ const stop = (reason: string) => {
 process.on("SIGTERM", () => stop("SIGTERM"));
 process.on("SIGINT", () => stop("SIGINT"));
 
-if (!env.accessToken || !env.pageId) console.warn("Worker: META_PAGE_ACCESS_TOKEN/META_PAGE_ID ausentes; os eventos ficam na fila.");
+if (!env.accessToken || !env.pageIds.length) console.warn("Worker: META_PAGE_ACCESS_TOKEN/META_PAGE_ID ausentes; os eventos ficam na fila.");
 const migrations = await listMigrations();
 await meta.heartbeat(db, 0, 0, true).catch(() => console.warn("Worker: ainda sem acesso à tabela de sinal."));
 console.log("Worker: iniciado.");

@@ -233,7 +233,7 @@ export function MetaLeadsPage() {
         {overview.data && !overview.data.token_configured && (
           <div className="alert alert-warning">
             Page Access Token de produção ainda não configurado no ambiente do servidor.{" "}
-            {admin ? <>Acesse <Link to="/green_meta_leads/settings">Configurações</Link> para definir os Form IDs; credenciais são mantidas somente no ambiente do servidor.</> : "Solicite a um administrador que configure a integração."}
+            {admin ? <>Acesse <Link to="/green_meta_leads/settings">Configurações</Link> para conferir a integração; credenciais são mantidas somente no ambiente do servidor.</> : "Solicite a um administrador que configure a integração."}
           </div>
         )}
         <QueueAlerts health={overview.data?.queue_health} />
@@ -278,8 +278,8 @@ function SettingsForm({ data }: { data: any }) {
     }}>
       <div className="row">
         <div className="col-12 mb-3">Versão da Graph API: <strong>{data.graph_version}</strong> (variável META_GRAPH_API_VERSION)</div>
-        <Field label="Form IDs" col={8} hint="IDs dos formulários de Lead Ads, separados por vírgula."><input className="form-control" placeholder="1234567890, 0987654321" {...f.bind("green_meta_form_ids")} /></Field>
-        <Field label="Janela de busca (dias)" col={4}><input className="form-control" type="number" min={1} {...f.bind("green_meta_since_days")} /></Field>
+        <Field label="Form IDs" col={8} hint="Vazio: busca todos os formulários das páginas configuradas. Para limitar, informe os IDs separados por vírgula."><input className="form-control" placeholder="1234567890, 0987654321" {...f.bind("green_meta_form_ids")} /></Field>
+        <Field label="Janela de busca (dias)" col={4} hint="A Meta só libera os últimos 90 dias."><input className="form-control" type="number" min={1} {...f.bind("green_meta_since_days")} /></Field>
       </div>
       <button type="submit" className="btn btn-primary"><Check size={16} /> Salvar formulários</button>
     </form>
@@ -319,7 +319,7 @@ export function MetaSettingsPage() {
                 <strong>App Secret:</strong> {data.app_secret_configured ? "configurado" : "pendente"}<br />
                 <strong>Token de verificação:</strong> {data.verify_token_configured ? "configurado no ambiente" : "pendente"}<br />
                 <strong>Page Access Token:</strong> {data.token_configured ? "configurado" : "pendente"}<br />
-                <strong>ID da Página:</strong> {data.page_id_configured ? "configurado" : "pendente"}
+                <strong>ID da Página:</strong> {data.page_count > 1 ? `${data.page_count} páginas configuradas` : data.page_id_configured ? "configurado" : "pendente"}
               </div>
               <div className="green-crm-section-panel">
                 <h4>Fila e worker</h4>

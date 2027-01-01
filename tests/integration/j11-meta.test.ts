@@ -221,7 +221,8 @@ describe("J11 · tela, sincronização e permissões", () => {
 
   it("sincroniza os formulários com paginação e conta duplicados", async () => {
     await admin.post("/api/meta/settings", { green_meta_form_ids: "", green_meta_since_days: "" });
-    expect(await sync()).toMatchObject({ status: "failed", message: "Falha na sincronização. Verifique a configuração da integração." });
+    expect(await sync()).toMatchObject({ status: "failed", message: expect.stringContaining("A Meta recusou o pedido.") });
+    expect((await admin.get("/api/meta/settings")).body.since_days).toBe(90);
 
     graph.forms.set("55", ["3001", "3002", "3003"].map((id) => fakeLead(id, { full_name: `Sync ${id}`, email: `s${id}@example.test` }, { campaign_name: "Campanha Sintética" })));
     await admin.post("/api/meta/settings", { green_meta_form_ids: " 55 , ", green_meta_since_days: "7" });
@@ -237,7 +238,10 @@ describe("J11 · tela, sincronização e permissões", () => {
     const raw = (await t.owner.one("select green_lead_id from green.meta_raw_leads where facebook_lead_id='3001'"))!;
     // F01: quem sincroniza não vira responsável; a oportunidade espera a triagem, como no webhook.
     expect(await t.owner.one("select owner_id, team_id, created_by from green.leads where id=$1", [raw.green_lead_id])).toEqual({ owner_id: null, team_id: null, created_by: admin.id });
-    const since = Number(graph.requests.find((u) => u.searchParams.has("since"))!.searchParams.get("since"));
+    // D-084: a Graph ignora "since"; o recorte vai em "filtering".
+    const [filter] = JSON.parse(graph.requests.filter((u) => u.pathname.endsWith("/55/leads")).find((u) => u.searchParams.has("filtering"))!.searchParams.get("filtering")!);
+    expect(filter).toMatchObject({ field: "time_created", operator: "GREATER_THAN" });
+    const since = filter.value;
     expect(Math.round((Date.now() / 1000 - since) / 86400)).toBe(7);
   });
 
@@ -294,6 +298,57 @@ describe("J11 · tela, sincronização e permissões", () => {
     expect((await admin.post("/api/meta/reprocess", { id })).body).toEqual({ success: true, message: "Lead reprocessado (created)." });
     expect((await admin.post("/api/meta/reprocess", { id: 999999 })).body.message).toBe("Lead bruto não encontrado.");
     expect((await admin.post("/api/meta/reprocess", {})).body.message).toBe("Lead inválido.");
+  });
+
+  it("D-084 · várias páginas: webhook e todos os formulários, cada um com o token da sua página", async () => {
+    const [P1, P2] = ["780000000000011", "780000000000012"];
+    const many = { ...envVars, META_PAGE_ID: `${P1}, ${P2}` };
+    const manyEnv = metaEnv(many);
+    graph.pages.set(P1, { token: "token-pagina-1", forms: [{ id: "611", name: "Saúde" }, { id: "612", name: "Vazio" }] });
+    graph.pages.set(P2, { token: "token-pagina-2", forms: [{ id: "621", name: "Dental" }] });
+    graph.forms.set("611", ["6101", "6102", "6103"].map((id) => fakeLead(id, { nome_completo: `Página 1 ${id}`, email: `p${id}@example.test` })));
+    graph.forms.set("621", [fakeLead("6201", { nome_completo: "Página 2", email: "p6201@example.test" })]);
+    const app = await buildApp({ db: t.apiDb, config: loadConfig({ NODE_ENV: "test", DATABASE_URL: t.url, AUTH_MODE: "local", LOCAL_AUTH_SECRET: "x".repeat(32), ...many }) });
+    try {
+      // Webhook: as duas páginas entram na fila; uma terceira, não.
+      await t.owner.query("delete from green.meta_webhook_events");
+      for (const [id, page] of [["6301", P1], ["6302", P2], ["6303", "999"]] as const) {
+        graph.leads.set(id, fakeLead(id, { nome_completo: `Aviso ${id}`, email: `a${id}@example.test` }));
+        const payload = JSON.stringify({ object: "page", entry: [{ id: page, changes: [{ field: "leadgen", value: { leadgen_id: id, page_id: page } }] }] });
+        expect((await post(payload, sign(payload), app)).statusCode).toBe(200);
+      }
+      graph.requests.length = 0;
+      expect(await meta.processBatch(t.workerDb, manyEnv, 10)).toEqual({ processed: 2, failed: 0 });
+      const tokenOf = (path: string) => graph.requests.find((u) => u.pathname === `/v27.0/${path}`)?.searchParams.get("access_token");
+      expect([tokenOf("6301"), tokenOf("6302")]).toEqual(["token-pagina-1", "token-pagina-2"]);
+
+      // Sem Form IDs: descobre todos; repetir não duplica.
+      await admin.post("/api/meta/settings", { green_meta_form_ids: "", green_meta_since_days: "" });
+      const run = async () => { await admin.post("/api/meta/sync"); return meta.processSyncQueue(t.workerDb, manyEnv); };
+      expect(await run()).toMatchObject({ status: "success", created: 4, errors: 0 });
+      expect(await run()).toMatchObject({ status: "success", created: 0, duplicate_updates: 4 });
+      expect(await t.owner.one("select facebook_page_id, form_name from green.meta_raw_leads where facebook_lead_id='6201'")).toEqual({ facebook_page_id: P2, form_name: "Dental" });
+
+      // Um formulário recusado não impede os demais, e a falha aparece.
+      graph.forms.set("621", [fakeLead("6202", { nome_completo: "Depois da falha", email: "p6202@example.test" })]);
+      graph.failures.set("611", { status: 403, code: 10 });
+      expect(await run()).toMatchObject({ status: "partial", created: 1, errors: 1 });
+      expect((await lastRun()).message).toContain("sem acesso: 1");
+
+      // Com Form IDs, só os informados; um ID que não é de nenhuma página conta como falha.
+      graph.failures.delete("611");
+      await admin.post("/api/meta/settings", { green_meta_form_ids: "621,404404", green_meta_since_days: "" });
+      expect(await run()).toMatchObject({ status: "partial", processed: 1, duplicate_updates: 1, errors: 1 });
+
+      // Token da página recusado é esquecido e buscado de novo na próxima vez.
+      graph.pages.get(P2)!.token = "token-pagina-2-novo";
+      await admin.post("/api/meta/settings", { green_meta_form_ids: "", green_meta_since_days: "" });
+      expect(await run()).toMatchObject({ status: "partial" });
+      expect(await run()).toMatchObject({ status: "success" });
+    } finally {
+      await app.close();
+      graph.pages.clear();
+    }
   });
 
   it("o processo do worker consome a fila e registra o heartbeat", async () => {

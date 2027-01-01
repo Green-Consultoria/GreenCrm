@@ -50,7 +50,10 @@ senha", e a troca entra no sistema. Se o link estiver vencido ou já tiver sido 
    Manager, que não vence com a troca de senha de ninguém.
 5. **Token de verificação do webhook** (`META_WEBHOOK_VERIFY_TOKEN`): já foi gerado e está em `.env.green-web`. O
    mesmo valor vai no Railway e no painel da Meta.
-6. **IDs dos formulários** de Lead Ads, informados depois em Leads Meta Ads → Configurações.
+   **Várias páginas:** `META_PAGE_ID` aceita os IDs separados por vírgula, e o token passa a ser o **do usuário do
+   sistema** com acesso a todas elas (o worker obtém o de cada página). Assine cada página no app.
+6. **Formulários:** em Leads Meta Ads → Configurações, Form IDs vazio busca todos os das páginas configuradas. A janela
+   é de até 90 dias, o limite da Meta. Para vir campanha e anúncio, o usuário do sistema precisa da conta de anúncios.
 7. **Versão da Graph:** `v27.0` (`META_GRAPH_API_VERSION`) é a mais recente (04/11/2026), e o padrão do projeto vale.
 
 Onde cada valor vai no Railway (G41, credenciais por processo):

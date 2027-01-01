@@ -12,6 +12,7 @@
  */
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { metaPageIds } from "@green/domain";
 
 export type Level = "ok" | "aviso" | "falha";
 export interface Check { level: Level; item: string; detail: string }
@@ -50,7 +51,9 @@ export async function conferirMeta(env: Record<string, string | undefined>, opti
   const appId = value("META_APP_ID");
   const secret = value("META_APP_SECRET");
   const verify = value("META_WEBHOOK_VERIFY_TOKEN");
-  const pageId = value("META_PAGE_ID");
+  const pageIds = metaPageIds(value("META_PAGE_ID"));
+  const pageId = pageIds[0] ?? "";
+  const many = pageIds.length > 1;
   const token = value("META_PAGE_ACCESS_TOKEN");
   const version = value("META_GRAPH_API_VERSION") || "v27.0";
 
@@ -76,8 +79,21 @@ export async function conferirMeta(env: Record<string, string | undefined>, opti
   };
 
   if (token && pageId) {
-    const me = await get("me", { fields: "id,name", access_token: token });
-    if (!me.ok) add("falha", "Token da página", `${graphError(me.json, me.status)} Gere de novo o token da página.`);
+    /** Páginas a conferir, cada uma com o token dela. */
+    const pages: { id: string; token: string; tag: string }[] = [];
+    if (many) {
+      for (const id of pageIds) {
+        const page = await get(id, { fields: "id,name,access_token", access_token: token });
+        if (page.ok && String(page.json.id) === id && page.json.access_token) {
+          add("ok", `Página ${id}`, `${page.json.name ?? "sem nome"}: acesso confirmado.`);
+          pages.push({ id, token: page.json.access_token, tag: ` (${id})` });
+        } else add("falha", `Página ${id}`, page.ok ? "a Meta não devolveu o token dela. Com várias páginas, use o token do usuário do sistema com acesso a todas." : graphError(page.json, page.status));
+      }
+    } else pages.push({ id: pageId, token, tag: "" });
+
+    const me = many ? null : await get("me", { fields: "id,name", access_token: token });
+    if (!me) { /* várias páginas: conferidas acima */ }
+    else if (!me.ok) add("falha", "Token da página", `${graphError(me.json, me.status)} Gere de novo o token da página.`);
     else if (String(me.json.id) !== pageId) add("falha", "Token da página", `o token é do objeto ${me.json.id} (${me.json.name ?? "sem nome"}), não da página ${pageId}. Use o token DA PÁGINA, não o do usuário.`);
     else add("ok", "Token da página", `é da página ${me.json.name ?? pageId} (${pageId}).`);
 
@@ -100,22 +116,24 @@ export async function conferirMeta(env: Record<string, string | undefined>, opti
       }
     }
 
-    const subscribed = await get(`${pageId}/subscribed_apps`, { access_token: token });
-    if (!subscribed.ok) add("aviso", "Assinatura da página", graphError(subscribed.json, subscribed.status));
-    else {
-      const apps: any[] = Array.isArray(subscribed.json.data) ? subscribed.json.data : [];
-      const mine = apps.find((app) => !appId || String(app.id) === appId);
-      const fields: string[] = mine?.subscribed_fields ?? [];
-      if (mine && fields.includes("leadgen")) add("ok", "Assinatura da página", `app ${mine.id} assinado em leadgen.`);
-      else add("aviso", "Assinatura da página", "o app ainda não recebe leadgen desta página. Assine na janela da virada (ATIVACAO-PRODUCAO.md, seção 3).");
-    }
+    for (const page of pages) {
+      const subscribed = await get(`${page.id}/subscribed_apps`, { access_token: page.token });
+      if (!subscribed.ok) add("aviso", `Assinatura da página${page.tag}`, graphError(subscribed.json, subscribed.status));
+      else {
+        const apps: any[] = Array.isArray(subscribed.json.data) ? subscribed.json.data : [];
+        const mine = apps.find((app) => !appId || String(app.id) === appId);
+        const fields: string[] = mine?.subscribed_fields ?? [];
+        if (mine && fields.includes("leadgen")) add("ok", `Assinatura da página${page.tag}`, `app ${mine.id} assinado em leadgen.`);
+        else add("aviso", `Assinatura da página${page.tag}`, "o app ainda não recebe leadgen desta página. Assine na janela da virada (ATIVACAO-PRODUCAO.md, seção 3).");
+      }
 
-    const forms = await get(`${pageId}/leadgen_forms`, { fields: "id,name,status", limit: "50", access_token: token });
-    if (!forms.ok) add("falha", "Formulários", `${graphError(forms.json, forms.status)} Sem leads_retrieval ou sem acesso aos anúncios da página.`);
-    else {
-      const list: any[] = Array.isArray(forms.json.data) ? forms.json.data : [];
-      add(list.length ? "ok" : "aviso", "Formulários", list.length ? `${list.length} encontrado(s). Informe os IDs em Leads Meta Ads → Configurações:` : "nenhum formulário de Lead Ads nesta página.");
-      for (const form of list) add("ok", "  formulário", `${form.id} · ${form.name ?? "sem nome"} · ${form.status ?? "?"}`);
+      const forms = await get(`${page.id}/leadgen_forms`, { fields: "id,name,status", limit: "50", access_token: page.token });
+      if (!forms.ok) add("falha", `Formulários${page.tag}`, `${graphError(forms.json, forms.status)} Sem leads_retrieval ou sem acesso aos anúncios da página.`);
+      else {
+        const list: any[] = Array.isArray(forms.json.data) ? forms.json.data : [];
+        add(list.length ? "ok" : "aviso", `Formulários${page.tag}`, list.length ? `${list.length} encontrado(s). Em Leads Meta Ads → Configurações, deixe Form IDs vazio para buscar todos, ou informe os que quiser:` : "nenhum formulário de Lead Ads nesta página.");
+        for (const form of list) add("ok", "  formulário", `${form.id} · ${form.name ?? "sem nome"} · ${form.status ?? "?"}`);
+      }
     }
   }
 

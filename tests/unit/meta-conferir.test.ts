@@ -70,6 +70,21 @@ describe("meta:conferir", () => {
     expect(checks.find((check) => check.item === "Assinatura da página")?.level).toBe("aviso");
   });
 
+  it("várias páginas: confere cada uma com o token dela e aponta a que não tem acesso", async () => {
+    const { fetchImpl, calls } = graph({
+      ...healthy,
+      "/222": { body: { id: "222", name: "Uma", access_token: "token-222" } },
+      "/444": { body: { id: "444", name: "Outra", access_token: "token-444" } },
+      "/444/subscribed_apps": { body: { data: [] } },
+      "/444/leadgen_forms": { body: { data: [{ id: "901", name: "Dental", status: "ACTIVE" }] } },
+    });
+    const checks = await conferirMeta({ ...ENV, META_PAGE_ID: "222,444,555" }, { fetchImpl });
+    expect(failures(checks)).toEqual(["Página 555"]);
+    expect(checks.find((check) => check.item === "Assinatura da página (444)")?.level).toBe("aviso");
+    expect(calls.find((url) => url.pathname.endsWith("/444/leadgen_forms"))?.searchParams.get("access_token")).toBe("token-444");
+    expect(JSON.stringify(checks)).not.toMatch(/token-222|token-444/);
+  });
+
   it("variáveis vazias e webhook não configurado ou com outro token", async () => {
     const empty = await conferirMeta({}, { fetchImpl: graph({}).fetchImpl });
     expect(failures(empty)).toEqual(["META_APP_SECRET", "META_WEBHOOK_VERIFY_TOKEN", "META_PAGE_ID", "META_PAGE_ACCESS_TOKEN"]);

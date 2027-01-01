@@ -2,7 +2,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { listResponse, meta, metaEnv, notFound, queueHealth, BusinessError, type Database } from "@green/db";
-import { isPageWebhook, toInt, webhookEvents } from "@green/domain";
+import { isPageWebhook, metaPageIds, toInt, webhookEvents } from "@green/domain";
 import { workerThresholds, type Config } from "../config";
 import { body, done, param, query } from "./util";
 
@@ -57,10 +57,11 @@ export async function webhookRoutes(app: FastifyInstance, db: Database, config: 
         /* tratado abaixo */
       }
       if (!isPageWebhook(payload)) return text(reply, 400, "Invalid webhook payload");
-      if (!config.META_PAGE_ID) return text(reply, 503, "Webhook is not configured");
+      const pageIds = metaPageIds(config.META_PAGE_ID);
+      if (!pageIds.length) return text(reply, 503, "Webhook is not configured");
 
       // Lote com teto: quem passa disso é recuperado por "Sincronizar", e o log leva só a contagem.
-      const all = webhookEvents(payload, config.META_PAGE_ID);
+      const all = webhookEvents(payload, pageIds);
       const events = all.slice(0, WEBHOOK_MAX_EVENTS);
       if (all.length > events.length) request.log.warn({ ignored: all.length - events.length }, "eventos do webhook acima do teto");
       if (events.length) {
@@ -109,7 +110,8 @@ export function metaRoutes(app: FastifyInstance, db: Database, config: Config) {
       token_configured: !!env.accessToken,
       app_secret_configured: !!config.META_APP_SECRET,
       verify_token_configured: !!config.META_WEBHOOK_VERIFY_TOKEN,
-      page_id_configured: !!env.pageId,
+      page_id_configured: !!env.pageIds.length,
+      page_count: env.pageIds.length,
       webhook_url: `${r.protocol}://${r.host}${WEBHOOK_PATH}`,
       queue: await meta.queueStats(db),
       queue_health: await queueHealth.queueHealth(db, workerThresholds(config)),

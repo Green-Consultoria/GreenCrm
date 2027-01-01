@@ -11,14 +11,17 @@ export interface WebhookEvent {
 
 export const META_ID = /^[0-9]{1,80}$/;
 
+/** META_PAGE_ID aceita uma ou mais páginas, separadas por vírgula. */
+export const metaPageIds = (value: string | undefined): string[] => [...new Set((value ?? "").split(/[,;\s]+/).filter(Boolean))];
+
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const safeId = (v: unknown) => ((typeof v === "string" || typeof v === "number") && META_ID.test(String(v)) ? String(v) : null);
 
 export const isPageWebhook = (payload: unknown): payload is { object: "page"; entry: unknown[] } =>
   record(payload) && payload.object === "page" && Array.isArray(payload.entry);
 
-/** Somente mudanças "leadgen" da página configurada; o restante é ignorado sem erro. */
-export function webhookEvents(payload: { entry: unknown[] }, expectedPageId: string): WebhookEvent[] {
+/** Somente mudanças "leadgen" das páginas configuradas; o restante é ignorado sem erro. */
+export function webhookEvents(payload: { entry: unknown[] }, expectedPageIds: readonly string[]): WebhookEvent[] {
   const events: WebhookEvent[] = [];
   for (const entry of payload.entry) {
     if (!record(entry) || !Array.isArray(entry.changes)) continue;
@@ -28,7 +31,7 @@ export function webhookEvents(payload: { entry: unknown[] }, expectedPageId: str
       const value = change.value;
       const leadgenId = String(value.leadgen_id ?? "");
       const pageId = String(value.page_id ?? entryPage);
-      if (!META_ID.test(leadgenId) || pageId !== expectedPageId) continue;
+      if (!META_ID.test(leadgenId) || !expectedPageIds.includes(pageId)) continue;
       const seconds = Math.trunc(Number(value.created_time));
       events.push({
         leadgen_id: leadgenId,
