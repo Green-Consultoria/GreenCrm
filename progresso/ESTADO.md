@@ -30,8 +30,10 @@ token do usuário do sistema trocado pelo de cada página (`withPage`), Form IDs
 Os 308 leads disponíveis vão de 2026-10-04 a 2027-01-01, sem ad_id/campanha; cópia em `.tmp/meta-copia/` (dados pessoais, fora do Git).
 Provas (IDs R120–R129): vitest completo em 2 metades, 655 ok, 2 pulados e 1 contrato desatualizado (`page_count`), atualizado e
 repetido ok; e2e j11/j12/j21/paridade/reg-responsivo 27/27 desktop e 27/27 celular; tipos, lint e build ok; `meta:conferir` real sem falhas.
-**Próxima ação:** conta de anúncios para o `green-crm`; publicar o código (push só com autorização); variáveis e worker no Railway;
-webhook e assinatura das páginas; definir se os leads antigos entram no fluxo normal. Só então sincronizar.
+Usuário decidiu: os 308 entram todos no fluxo normal, e lead novo entra na hora. D-085: o worker verifica a fila a cada 3 s (antes, 60 s);
+vitest completo 657 ok e 2 pulados, tipos e lint ok. Conta de anúncios ainda não atribuída ao `green-crm` (me/adaccounts vazio).
+**Próxima ação:** autorização do push; variáveis e worker no Railway; webhook e assinatura das duas páginas; sincronizar com 90 dias;
+o que tiver expirado na Meta entra pela cópia de `.tmp/meta-copia/`.
 
 ## Pendências do Cloud: login em produção (2026-12-30, resolvido no painel pelo usuário)
 

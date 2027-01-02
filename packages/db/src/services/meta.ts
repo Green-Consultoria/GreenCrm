@@ -354,6 +354,9 @@ export function requestSync(database: Database, userId: number): Promise<{ run_i
 
 export const syncPending = async (db: Db) => !!(await db.one("select 1 from green.meta_sync_runs where status='queued' limit 1"));
 
+/** Há aviso do webhook pronto para processar (o que espera nova tentativa não conta). */
+export const eventsReady = async (db: Db) => !!(await db.one("select 1 from green.meta_webhook_events where status='pending' and available_at<=now() limit 1"));
+
 /** Execução sem sinal há muito tempo: o processo caiu. Volta à fila, até o limite de tentativas. */
 const releaseStaleSyncs = (db: Db) =>
   db.exec(

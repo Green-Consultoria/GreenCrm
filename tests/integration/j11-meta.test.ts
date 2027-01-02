@@ -351,6 +351,27 @@ describe("J11 · tela, sincronização e permissões", () => {
     }
   });
 
+  it("D-085 · aviso novo é processado em segundos, sem esperar o intervalo do worker", async () => {
+    await t.owner.query("delete from green.meta_webhook_events");
+    const url = new URL(t.url);
+    url.username = "worker_login";
+    url.password = "worker";
+    const child = spawn(process.execPath, ["--import", "tsx", "apps/worker/src/main.ts"], {
+      env: { ...process.env, ...envVars, DATABASE_URL: url.toString(), WORKER_INTERVAL_SECONDS: "600" },
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    try {
+      await new Promise<void>((resolve) => child.stdout.on("data", (d) => String(d).includes("Worker: iniciado.") && resolve()));
+      await new Promise((resolve) => setTimeout(resolve, 1500)); // o primeiro ciclo termina com a fila vazia
+      graph.leads.set("5100", fakeLead("5100", { full_name: "Lead na Hora", phone_number: "11933335100" }));
+      await deliver("5100");
+      await expect.poll(async () => (await queued("5100"))?.status, { timeout: 10_000, interval: 200 }).toBe("completed");
+    } finally {
+      child.kill();
+      await new Promise((resolve) => (child.exitCode === null && child.signalCode === null ? child.once("exit", resolve) : resolve(null)));
+    }
+  }, 40_000);
+
   it("o processo do worker consome a fila e registra o heartbeat", async () => {
     await t.owner.query("delete from green.meta_webhook_events");
     graph.leads.set("5001", fakeLead("5001", { full_name: "Processo Worker", phone_number: "11933330000" }));

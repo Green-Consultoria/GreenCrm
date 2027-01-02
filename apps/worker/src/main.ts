@@ -1,6 +1,6 @@
 /**
- * Processo independente que consome a fila do webhook da Meta: até 10 eventos por minuto,
- * como o queue_worker.php, e executa as sincronizações pedidas pela tela. Conecta com o papel restrito green_worker.
+ * Processo independente que consome a fila do webhook da Meta em lotes de até 10 eventos, poucos segundos depois
+ * de cada aviso (D-085), e executa as sincronizações pedidas pela tela. Conecta com o papel restrito green_worker.
  * Logs trazem só contagens e códigos, nunca dados de lead, URL ou token.
  */
 import { createDatabase, listMigrations, meta, metaEnv, pendingMigrations } from "@green/db";
@@ -50,6 +50,7 @@ console.log("Worker: iniciado.");
 
 while (!stopping) {
   const started = Date.now();
+  let healthy = false;
   try {
     const pending = await pendingMigrations(db, migrations);
     if (pending.length) {
@@ -57,6 +58,7 @@ while (!stopping) {
     } else {
       const result = await meta.processBatch(db, env, 10, () => stopping);
       await meta.heartbeat(db, result.processed, result.failed);
+      healthy = !!env.accessToken && env.pageIds.length > 0;
       if (result.processed || result.failed) console.log(`Worker: ${result.processed} processado(s), ${result.failed} com falha.`);
       const sync = await meta.processSyncQueue(db, env, () => stopping);
       if (sync) console.log(`Worker: sincronização ${sync.id} ${sync.status} (${sync.processed} lead(s), ${sync.errors} erro(s)).`);
@@ -65,7 +67,7 @@ while (!stopping) {
     console.error("Green Meta Leads webhook worker failed (internal_error).");
   }
   if (stopping) break;
-  // Um pedido de sincronização feito na tela não espera o intervalo da fila do webhook.
+  // Lead novo e sincronização pedida na tela não esperam o intervalo, que fica para o sinal de vida e as novas tentativas.
   await new Promise<void>((resolve) => {
     const done = () => {
       clearTimeout(timer);
@@ -73,7 +75,7 @@ while (!stopping) {
       resolve();
     };
     const timer = setTimeout(done, Math.max(0, interval - (Date.now() - started)));
-    const watch = setInterval(() => void meta.syncPending(db).then((pending) => pending && done()).catch(() => {}), 5000);
+    const watch = setInterval(() => void Promise.all([meta.syncPending(db), healthy && meta.eventsReady(db)]).then(([sync, events]) => (sync || events) && done()).catch(() => {}), 3000);
     wake = done;
   });
 }
